@@ -2,7 +2,7 @@
 
 Where the work stands, for whoever picks it up next, a compacted session included. Kept current during a run; the detail is in `docs/Tasks.md` (the newest numbered entry) and the mechanisms in `docs/PROJECT_DOCUMENTATION.md`.
 
-## State 2026-11-28 (Tasks 415, the user's list after playing 1.19.45 on the Quest 3; **1.19.46 INSTALLED**, hash checked, Defender clean; GitHub has v1.19.45)
+## State 2026-11-28 (Tasks 415, the user's list after playing 1.19.45 on the Quest 3; **1.19.47 INSTALLED** (1.19.46 plus a log line naming each gun whose fire animation is cancelled), hash checked, Defender clean; GitHub has v1.19.45)
 
 - Done in 1.19.46 (offline, not tried in the headset): the glove's trigger finger shows the pull; ejected pistol magazines thrown smoothly, a latched one drops from the well's mouth; weapon arms keep the support hand at a pass (the record shared across ArmIK instances); native semi guns' shots (the Garand) no longer cut at 0.3 s. Open: the dust cover not opening on a shot (WeaponSystem resets the fire trigger on CyclesByHand guns: check the Garand's CyclesByHand), the double barrel (ask what is wrong). Project Bugfix (NewApps/Ravenfield-Bugfix) is being worked by an Opus agent the user asked for.
 
