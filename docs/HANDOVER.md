@@ -2,6 +2,10 @@
 
 Where the work stands, for whoever picks it up next, a compacted session included. Kept current during a run; the detail is in `docs/Tasks.md` (the newest numbered entry) and the mechanisms in `docs/PROJECT_DOCUMENTATION.md`.
 
+## State 2026-11-28 (Tasks 415, the user's list after playing 1.19.45 on the Quest 3; **1.19.46 INSTALLED**, hash checked, Defender clean; GitHub has v1.19.45)
+
+- Done in 1.19.46 (offline, not tried in the headset): the glove's trigger finger shows the pull; ejected pistol magazines thrown smoothly, a latched one drops from the well's mouth; weapon arms keep the support hand at a pass (the record shared across ArmIK instances); native semi guns' shots (the Garand) no longer cut at 0.3 s. Open: the dust cover not opening on a shot (WeaponSystem resets the fire trigger on CyclesByHand guns: check the Garand's CyclesByHand), the double barrel (ask what is wrong). Project Bugfix (NewApps/Ravenfield-Bugfix) is being worked by an Opus agent the user asked for.
+
 ## State 2026-11-27 (work-until-limit 90, shotguns + bug hunt, Tasks 414; **1.19.45 INSTALLED** on Ravenfield EA40 (Steam build 26976655), hash checked, Defender clean; GitHub has v1.19.41)
 
 - EA40 checked: tools/check-game-update.ps1 all targets found, the mod compiles; autotest 14 (13 known + the game's Destructible.Die NRE, now guarded), netcheck 0; shotguns 0 problems (76 EAGLE, DOUBLE-BARREL, mw-m870, six M1878). 1.19.45 = 1.19.44 plus the guard, the split check's way out, Util.GuardedSteps. FIRST next time: PATRIOT TAC's h3vr tactical reload (fresh magazine NOT SEATED, 61 -> 31) from the deep run, reports/shots/weapons/autotest.txt.
