@@ -131,6 +131,13 @@ namespace RavenfieldVR.Weapons
             {
                 return;
             }
+            // A gun semi by its own design plays its clip once (the game spawns it with the loop off): that is its own single shot, tail
+            // and all, and it was cut to 0.3 s (the user, 2026-11-28: "M1 Garand shooting sounds are cut off"). Cut only a loop that plays
+            // on: a gun the player switched to semi, or one semi by its script with the loop still on.
+            if (!src.loop && !SemiByPlayer.Contains(w))
+            {
+                return;
+            }
             float cycle = Mathf.Clamp(w.configuration.cooldown, 0.06f, 0.3f);
             for (int i = Cuts.Count - 1; i >= 0; i--)
             {

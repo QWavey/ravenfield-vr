@@ -144,7 +144,9 @@ namespace RavenfieldVR.Weapons
             if (whereTaken && !_keptTaken)
             {
                 // The pass itself: the support arm's hand where it held the gun is kept, in the gun's frame.
-                _keptArmInGun = _supportOnGun ? _lastSupportInGun : (RigidPose?)null;
+                // (Read from the last frame of the hold before: a pass makes a new HeldWeapon and with it a new ArmIK, so this one's
+                // own record was always empty and the kept place never came; the user again, 2026-11-28. Only for the same weapon.)
+                _keptArmInGun = _supportOnGun && ReferenceEquals(_lastSupportWeapon, _held.Weapon) ? _lastSupportInGun : (RigidPose?)null;
             }
             _keptTaken = whereTaken;
             if (!whereTaken)
@@ -301,6 +303,7 @@ namespace RavenfieldVR.Weapons
                 if (_supportOnGun)
                 {
                     _lastSupportInGun = _held.Rig.GunBodyPose.Inverse().Multiply(target);
+                    _lastSupportWeapon = _held.Weapon;
                 }
                 Vector3 pole = offShoulder + down * 0.6f - zones.TorsoRight * (0.35f * side) - zones.TorsoForward * 0.2f;
                 SolveArm(_left, offShoulder, target, pole);
@@ -385,9 +388,14 @@ namespace RavenfieldVR.Weapons
         }
 
         private bool _saidGunOff, _saidSupportOff;
-        /// <summary>The support arm's hand on the gun at the last frame it held it (gun body frame), whether it did, and the pass's copy.</summary>
-        private RigidPose _lastSupportInGun;
-        private bool _supportOnGun, _keptTaken, _keptLeftHanded;
+        /// <summary>
+        /// The support arm's hand on the gun at the last frame it held it (gun body frame), whether it did, and the pass's copy. Shared by
+        /// every ArmIK (a pass makes a new one, which reads it on its first frame), with the weapon it was on.
+        /// </summary>
+        private static RigidPose _lastSupportInGun;
+        private static bool _supportOnGun, _keptLeftHanded;
+        private static Weapon _lastSupportWeapon;
+        private bool _keptTaken;
         private RigidPose? _keptArmInGun;
 
         /// <summary>The game's own reload is playing (the assisted reload): the hands go where its animation takes them, off the gun too.</summary>
