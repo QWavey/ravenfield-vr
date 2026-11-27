@@ -1374,15 +1374,15 @@ namespace RavenfieldVR.Rig
             return false;
         }
 
+        /// <summary>How much the trigger finger's outer joints curl past their rest at a full pull, whatever the solve stopped them at.</summary>
+        private const float TriggerPullCurl = 0.18f;
+
         /// <summary>
         /// Closes finger <paramref name="f"/> toward <paramref name="goal"/> one joint after another, as a real finger wraps
         /// a grip: the joints up to a segment that touches the model stop at the touch (found to a fraction of a degree),
         /// the joints beyond it keep closing. A segment already in the model with the finger open (the hand overlaps the
         /// model there anyway) does not stop it. Per-joint curls in <see cref="_solved"/>.
         /// </summary>
-        /// <summary>How much the trigger finger's outer joints curl past their rest at a full pull, whatever the solve stopped them at.</summary>
-        private const float TriggerPullCurl = 0.18f;
-
         private void SolveFinger(int f, float goal, float lockedKnuckle = -1f)
         {
             const int Steps = 10;
