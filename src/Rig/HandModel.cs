@@ -1044,8 +1044,11 @@ namespace RavenfieldVR.Rig
                             float r0 = _solved[0], r1 = _solved[1], r2 = _solved[2];
                             SolveFinger(1, 1f, r0);
                             _solved[0] = r0;
-                            _solved[1] = Mathf.Lerp(r1, Mathf.Max(r1, _solved[1]), pull);
-                            _solved[2] = Mathf.Lerp(r2, Mathf.Max(r2, _solved[2]), pull);
+                            // (And at least a pull's worth past where it rests: the trigger sits right under the finger, so the curl
+                            // onto it stopped at once and the glove's finger never showed the pull (the user, 2026-11-28: "when
+                            // pressing fire, my finger doesn't move"). The gun's trigger part turns back with the pull, the finger follows it.)
+                            _solved[1] = Mathf.Lerp(r1, Mathf.Max(r1 + TriggerPullCurl, _solved[1]), pull);
+                            _solved[2] = Mathf.Lerp(r2, Mathf.Max(r2 + TriggerPullCurl * 1.3f, _solved[2]), pull);
                         }
                     }
                     _fingerValid[f] = true;
@@ -1377,6 +1380,9 @@ namespace RavenfieldVR.Rig
         /// the joints beyond it keep closing. A segment already in the model with the finger open (the hand overlaps the
         /// model there anyway) does not stop it. Per-joint curls in <see cref="_solved"/>.
         /// </summary>
+        /// <summary>How much the trigger finger's outer joints curl past their rest at a full pull, whatever the solve stopped them at.</summary>
+        private const float TriggerPullCurl = 0.18f;
+
         private void SolveFinger(int f, float goal, float lockedKnuckle = -1f)
         {
             const int Steps = 10;

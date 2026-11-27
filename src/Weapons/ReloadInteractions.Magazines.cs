@@ -224,6 +224,13 @@ namespace RavenfieldVR.Weapons
             _almostSeated = null;
             if (prop != null && prop.Go != null && prop.HeldBy == null)
             {
+                // From the well's mouth, not from inside it: dropped where it waited, the gun's colliders pushed it out and it jumped
+                // (the user, 2026-11-28: "when I slightly push it up and let go of the mag it jumps up").
+                if (Rig != null && Rig.GunBody != null)
+                {
+                    prop.RailDepth = 0f;
+                    prop.RailPose(SeatPose).ApplyTo(prop.Go.transform);
+                }
                 prop.OnRail = false;
                 prop.Drop(Vector3.zero, Vector3.zero);
             }
@@ -261,7 +268,9 @@ namespace RavenfieldVR.Weapons
             }
             // The weapon may already be gone (replaced or destroyed by the game): the prop's own axis then.
             Vector3 insert = Rig.GunBody != null ? SeatPose.TransformDirection(prop.InsertDirLocal) : prop.InsertDirWorld;
-            prop.Drop(_sys.Rig.Dominant.Velocity - insert * 1.1f + Vector3.down * 0.25f, Random.insideUnitSphere * 1.5f);
+            // (The gun hand's smoothed throw, not this frame's raw tracking: one spike at the release threw the magazine behind the gun or
+            // up into the view; the user, 2026-11-28.)
+            prop.Drop(Vector3.ClampMagnitude(_sys.Rig.Dominant.ThrowVelocity(), 4f) - insert * 1.1f + Vector3.down * 0.25f, Random.insideUnitSphere * 1.5f);
         }
 
         /// <summary>Where magazines, shells and rockets go in; chambers on a break-open barrel or crane swing out with it.</summary>
@@ -1522,7 +1531,7 @@ namespace RavenfieldVR.Weapons
                 // the gun hand's speed alone lost a flick out of the well; scout, 2026-10-27).
                 Vector3 insert = SeatPose.TransformDirection(prop.InsertDirLocal);
                 float pulledOut = Mathf.Min(0f, Vector3.Dot(off.ThrowVelocity() - _sys.Rig.Dominant.ThrowVelocity(), insert));
-                prop.Drop(_sys.Rig.Dominant.Velocity + insert * pulledOut - insert * 0.6f, Vector3.zero);
+                prop.Drop(Vector3.ClampMagnitude(_sys.Rig.Dominant.ThrowVelocity(), 4f) + insert * pulledOut - insert * 0.6f, Vector3.zero); // (smoothed, as at the eject)
                 return;
             }
             prop.Drop(off.ThrowVelocity(), off.AngularVelocity);
