@@ -1682,7 +1682,8 @@ namespace RavenfieldVR.Weapons
             {
                 strength *= fd.Handgun ? oneHand : oneHand * (1f - VRConfig.TwoHandRecoilReduction.Value);
             }
-            if (sub == null && Rested(fd, kind))
+            _recoilRested = sub == null && Rested(fd, kind);
+            if (_recoilRested)
             {
                 strength = Mathf.Min(strength, VRConfig.RecoilStrength.Value) * RestedKick;
                 Log.InfoOnce("rested:" + fd.Key, $"{fd.Key}: fired laid on something solid, the kick halved ({(fd.BipodFoot.sqrMagnitude > 0f ? "on its bipod" : "under the support hand")}).");
@@ -1929,15 +1930,44 @@ namespace RavenfieldVR.Weapons
             return result;
         }
 
+        /// <summary>
+        /// The recoil spring's stiffness (critically damped) by how the gun is held: 90 one-handed long gun, 150 one hand otherwise (as
+        /// before), 210 with the second hand on it, 260 shouldered, 320 laid on something solid. Higher settles sooner.
+        /// </summary>
+        internal static float RecoveryStiffness(bool oneHandLong, bool supported, bool shouldered, bool rested)
+        {
+            if (rested)
+            {
+                return 320f;
+            }
+            if (shouldered)
+            {
+                return supported ? 260f : 200f;
+            }
+            if (supported)
+            {
+                return 210f;
+            }
+            return oneHandLong ? 90f : 150f;
+        }
+
+        /// <summary>The last shot was fired laid on something solid (its kick halved): its recovery is the rested one until it settles.</summary>
+        private bool _recoilRested;
+
         private void StepRecoil(float dt)
         {
             // Critically damped springs: snappy kick, quick settle. A long gun in one hand comes back down more slowly (and
             // climbs more: the kick is stronger one-handed, see _oneHandRecoil).
             // Softer than before (260 / 150): the kick stays in view long enough to be seen and felt, and comes back in about
             // a quarter second.
+            // Recovery by how it is held (H3VR's grip-state recovery: none, foregrip, two hands; docs/research/h3vr-gun-feel.md): one
+            // hand on a long gun slowest, a pistol in one hand as before, a second hand on it quicker, a stock in the shoulder quicker
+            // still, laid on something solid quickest. The push back settles a little before the muzzle's climb (the hands take it).
             bool oneHandLong = VRConfig.WeaponWeight.Value && !Rig.Data.Handgun && !Supported && !Shouldered;
-            float stiffness = oneHandLong ? 90f : 150f, damping = 2f * Mathf.Sqrt(stiffness);
-            _recoilPosVel += (-stiffness * _recoilPos - damping * _recoilPosVel) * dt;
+            float stiffness = RecoveryStiffness(oneHandLong, Supported, Shouldered, _recoilRested);
+            float posStiffness = stiffness * 1.25f;
+            float damping = 2f * Mathf.Sqrt(stiffness), posDamping = 2f * Mathf.Sqrt(posStiffness);
+            _recoilPosVel += (-posStiffness * _recoilPos - posDamping * _recoilPosVel) * dt;
             _recoilPos += _recoilPosVel * dt;
             _recoilRotVel += (-stiffness * _recoilRot - damping * _recoilRotVel) * dt;
             _recoilRot += _recoilRotVel * dt;
