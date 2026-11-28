@@ -299,7 +299,15 @@ namespace RavenfieldVR.Weapons
             for (int i = 0; i < Mathf.Min(count, 8); i++)
             {
                 Vector3 at = chambers + Random.insideUnitSphere * 0.012f;
-                Spawn(kind, live, at, Quaternion.LookRotation(-aim, Vector3.up), Vector3.down * Random.Range(0.3f, 0.9f) - aim * 0.4f, Random.insideUnitSphere * 8f, own);
+                Case c = Spawn(kind, live, at, Quaternion.LookRotation(-aim, Vector3.up), Vector3.down * Random.Range(0.3f, 0.9f) - aim * 0.4f, Random.insideUnitSphere * 8f, own);
+                if (c != null && live && VRConfig.LoseRoundOnRack.Value && (HandLoading.Enabled || HandLoading.ChamberEnabled))
+                {
+                    // Lost to the count as a racked-out round is, so it is the gun's again when picked up, as an ejected one is: a
+                    // double barrel opened with a shell unfired dropped it for good (scout, 2026-11-28, the user: "but double barrel"). Put
+                    // back at the pouch it goes to the gun's reserve.
+                    c.Key = held.ActiveRig.Data.Key;
+                    c.Owner = held.ActiveAmmo; // (let go at the pouch, back to this gun's reserve)
+                }
             }
         }
 
