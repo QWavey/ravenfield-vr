@@ -118,6 +118,7 @@ namespace RavenfieldVR.Core
         public static ConfigEntry<float> ScopeSteadying;
         public static ConfigEntry<float> AimSteadying;
         public static ConfigEntry<bool> WeaponWeight;
+        public static ConfigEntry<bool> ArmFatigue;
         public static ConfigEntry<bool> SkipDrawAnimation;
         public static ConfigEntry<HandsMode> Hands;
         public static ConfigEntry<GloveStyle> Glove;
@@ -382,6 +383,9 @@ namespace RavenfieldVR.Core
                 "Skip the weapon's draw animation in VR (you draw it with your hand); the game's draw delay before firing stays.");
             WeaponWeight = cfg.Bind("Weapons", "WeaponWeight", true,
                 "Long and heavy guns held in one hand droop a little and trail the wrist; supported by the other hand they follow it exactly.");
+            ArmFatigue = cfg.Bind("Weapons", "ArmFatigue", true,
+                "With WeaponWeight: a long gun held out in one hand for more than a few seconds tires the arm (it droops further and wavers a "
+                + "little); a second hand, the shoulder or lowering it rests the arm.");
             TwoHandRecoilReduction = cfg.Bind("Weapons", "TwoHandRecoilReduction", 0.4f,
                 new ConfigDescription("Fraction of recoil removed while holding the foregrip.", new AcceptableValueRange<float>(0f, 1f)));
             TwoHandedAiming = cfg.Bind("Weapons", "TwoHandedAiming", true, "Gripping the foregrip steers the barrel with both hands.");

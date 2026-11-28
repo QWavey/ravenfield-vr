@@ -2224,7 +2224,7 @@ namespace RavenfieldVR.Weapons
                 _fatigue = StepFatigue(_fatigue, sinceTired < 1f && _fatigueHolding, sinceTired);
             }
             // (Not in a pause: the match stands still, and so does the arm's tiring.)
-            _fatigueHolding = sagWant > 0f && Vector3.Dot(gunRot * d.AimAxis, Vector3.up) > -0.6f && Time.timeScale > 0f;
+            _fatigueHolding = sagWant > 0f && VRConfig.ArmFatigue.Value && Vector3.Dot(gunRot * d.AimAxis, Vector3.up) > -0.6f && Time.timeScale > 0f;
             _fatigue = StepFatigue(_fatigue, _fatigueHolding, dt);
             if (_sagWeight > 0f)
             {
