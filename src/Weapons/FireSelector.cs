@@ -122,7 +122,8 @@ namespace RavenfieldVR.Weapons
         {
             // (Also semi by the weapon's own script, the MW MP9's fire-mode key: only the mod's selector was cut to a shot, and its
             // automatic loop ran on for several shots on every semi one; the user, 2026-11-14.)
-            if (w == null || !(SemiByPlayer.Contains(w) || w.configuration != null && !w.configuration.auto) || w.audioMode != Weapon.AudioMode.Looped)
+            // (No configuration, nothing to cut by: a modded weapon without one threw at the cooldown below; review, 2026-11-28.)
+            if (w == null || w.configuration == null || !(SemiByPlayer.Contains(w) || !w.configuration.auto) || w.audioMode != Weapon.AudioMode.Looped)
             {
                 return;
             }
