@@ -1719,8 +1719,8 @@ namespace RavenfieldVR.Weapons
             // A suppressor's weight out at the muzzle holds its flip down a little (c.loud off: the game's suppressed guns).
             float muzzleWeight = c.loud ? 1f : SuppressedClimb;
             _recoilRotVel += new Vector2(-(180f * kick * climbShare * muzzleWeight + Random.Range(0f, 40f * random)), Random.Range(-25f, 25f) * random) * strength;
-            PeakShotImpulse = Mathf.Max(PeakShotImpulse, 180f * kick * climbShare * strength);
-            _burstClimb = AddBurstClimb(_burstClimb, kick * climbShare * strength, Random.Range(-1f, 1f) * random * strength);
+            PeakShotImpulse = Mathf.Max(PeakShotImpulse, 180f * kick * climbShare * muzzleWeight * strength);
+            _burstClimb = AddBurstClimb(_burstClimb, kick * climbShare * muzzleWeight * strength, Random.Range(-1f, 1f) * random * strength);
             // A little twist about the bore with each shot (H3VR's rotation kicks have roll too): a pistol in one hand most, held in
             // two hands or a shoulder much less.
             _recoilRollVel += Random.Range(-1f, 1f) * RollKick * kick * strength * (Supported || Shouldered ? 0.4f : 1f);
@@ -2018,6 +2018,9 @@ namespace RavenfieldVR.Weapons
         /// <summary>When <see cref="_fatigue"/> was last stepped (unscaled time).</summary>
         private float _fatigueAt;
 
+        /// <summary>The gun was held out the last frame <see cref="_fatigue"/> was stepped.</summary>
+        private bool _fatigueHolding;
+
         internal const float FatigueBuild = 20f, FatigueRest = 3f, FatigueSag = 0.6f, FatigueTremor = 0.6f;
 
         /// <summary>The arm's tiredness after <paramref name="dt"/> more seconds, holding a long gun out in one hand or not (the first 4 s cost nothing).</summary>
@@ -2072,7 +2075,11 @@ namespace RavenfieldVR.Weapons
                 _recoilRollVel += (-stiffness * _recoilRoll - damping * _recoilRollVel) * h;
                 _recoilRoll += _recoilRollVel * h;
             }
-            _recoilRoll = Mathf.Clamp(_recoilRoll, -8f, 8f);
+            if (Mathf.Abs(_recoilRoll) > 8f)
+            {
+                _recoilRoll = Mathf.Sign(_recoilRoll) * 8f;
+                _recoilRollVel = Mathf.Sign(_recoilRoll) == Mathf.Sign(_recoilRollVel) ? 0f : _recoilRollVel; // (the way out spent, as the climb's)
+            }
             _burstClimb *= Mathf.Exp(-BurstRecovery(stiffness) * dt);
             if (_recoilRested && _recoilRot.sqrMagnitude < 0.01f && _recoilRotVel.sqrMagnitude < 1f && _recoilPos.sqrMagnitude < 1e-6f)
             {
@@ -2201,9 +2208,12 @@ namespace RavenfieldVR.Weapons
             _fatigueAt = Time.unscaledTime;
             if (sinceTired > 0.2f)
             {
-                _fatigue = StepFatigue(_fatigue, false, sinceTired);
+                // A hitch of under a second goes on as the arm was; longer, the gun was put away and the arm rested (review, 2026-11-28).
+                _fatigue = StepFatigue(_fatigue, sinceTired < 1f && _fatigueHolding, sinceTired);
             }
-            _fatigue = StepFatigue(_fatigue, sagWant > 0f && Vector3.Dot(gunRot * d.AimAxis, Vector3.up) > -0.6f, dt);
+            // (Not in a pause: the match stands still, and so does the arm's tiring.)
+            _fatigueHolding = sagWant > 0f && Vector3.Dot(gunRot * d.AimAxis, Vector3.up) > -0.6f && Time.timeScale > 0f;
+            _fatigue = StepFatigue(_fatigue, _fatigueHolding, dt);
             if (_sagWeight > 0f)
             {
                 float w = _sagWeight * _sagWeight * (3f - 2f * _sagWeight);
