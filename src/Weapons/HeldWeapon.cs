@@ -2002,6 +2002,26 @@ namespace RavenfieldVR.Weapons
         internal static float SpreadKick(float spread) =>
             spread <= 0f ? 1f : Mathf.Lerp(1.1f, 0.9f, Mathf.InverseLerp(0.12f, 0.4f, spread));
 
+        /// <summary>
+        /// The arm tiring under a long gun held out in one hand (0 fresh, 1 tired): it builds over <see cref="FatigueBuild"/> seconds of
+        /// such holding and is gone in <see cref="FatigueRest"/> once a second hand, the shoulder or a lowered gun takes the weight.
+        /// Tired, the droop is up to <see cref="FatigueSag"/> more and the muzzle wavers up to <see cref="FatigueTremor"/> degrees.
+        /// </summary>
+        /// <remarks>Kept from -0.2 (rested: the first 4 s held out cost nothing) to 1; only its part above 0 shows.</remarks>
+        private float _fatigue = -0.2f;
+
+        /// <summary>When <see cref="_fatigue"/> was last stepped (unscaled time).</summary>
+        private float _fatigueAt;
+
+        internal const float FatigueBuild = 20f, FatigueRest = 3f, FatigueSag = 0.6f, FatigueTremor = 0.6f;
+
+        /// <summary>The arm's tiredness after <paramref name="dt"/> more seconds, holding a long gun out in one hand or not (the first 4 s cost nothing).</summary>
+        internal static float StepFatigue(float fatigue, bool holdingOut, float dt) =>
+            holdingOut ? Mathf.Min(1f, fatigue + dt / FatigueBuild) : Mathf.Max(-0.2f, fatigue - dt * 1.2f / FatigueRest);
+
+        /// <summary>How tired the arm shows: 0 to 1.</summary>
+        private float Tired => Mathf.Max(0f, _fatigue);
+
         /// <summary>How much of a shouldered gun's climb turns about the stock's butt rather than the grip (1 = the butt stays put).</summary>
         internal const float ShoulderPivotShare = 0.75f;
 
@@ -2158,11 +2178,27 @@ namespace RavenfieldVR.Weapons
             }
             float sagWant = VRConfig.WeaponWeight.Value && !Supported && !Shouldered && _sagDegrees > 0f && !passHold.HasValue ? 1f : 0f;
             _sagWeight = _sagWeight < 0f ? sagWant : Mathf.MoveTowards(_sagWeight, sagWant, dt * 4f); // drawn: as it should be at once
+            // (Held out: not lowered, the muzzle more than about 37 degrees below level, where the arm hangs. Put away or dropped,
+            // the arm rests for as long as it was.)
+            float sinceTired = Time.unscaledTime - _fatigueAt;
+            _fatigueAt = Time.unscaledTime;
+            if (sinceTired > 0.2f)
+            {
+                _fatigue = StepFatigue(_fatigue, false, sinceTired);
+            }
+            _fatigue = StepFatigue(_fatigue, sagWant > 0f && Vector3.Dot(gunRot * d.AimAxis, Vector3.up) > -0.6f, dt);
             if (_sagWeight > 0f)
             {
                 float w = _sagWeight * _sagWeight * (3f - 2f * _sagWeight);
                 Vector3 pitchAxis = gunRot * Vector3.Cross(d.Up, d.AimAxis).normalized;
-                Quaternion target = Quaternion.AngleAxis(_sagDegrees * w, pitchAxis) * gunRot;
+                Quaternion target = Quaternion.AngleAxis(_sagDegrees * w * (1f + FatigueSag * Tired), pitchAxis) * gunRot;
+                if (Tired > 0.01f)
+                {
+                    // A tiring arm wavers: slow, a fraction of a degree, up and down more than aside.
+                    float t = Time.unscaledTime * 1.3f, amp = FatigueTremor * Tired * w;
+                    target = Quaternion.AngleAxis((Mathf.PerlinNoise(t, 3.7f) - 0.5f) * 2f * amp, pitchAxis)
+                             * Quaternion.AngleAxis((Mathf.PerlinNoise(8.1f, t) - 0.5f) * 1.4f * amp, gunRot * d.Up) * target;
+                }
                 if (!_carriedInit)
                 {
                     _carriedRot = target;

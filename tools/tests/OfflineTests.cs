@@ -188,6 +188,23 @@ namespace RavenfieldVR.Tests
             Check(b.x >= -9.0001f && b.x < -8f && Math.Abs(b.y) <= 3.6001f, "Gun feel: a long burst climbs to its cap and no further");
             Check((float)rec.Invoke(null, new object[] { 90f }) < (float)rec.Invoke(null, new object[] { 320f }), "Gun feel: the burst comes off quicker held better");
 
+            System.Reflection.MethodInfo tire = held.GetMethod("StepFatigue", flags);
+            Check(tire != null, "Gun feel: StepFatigue found");
+            if (tire != null)
+            {
+                float F(float f, bool outHeld, float seconds)
+                {
+                    for (int i = 0; i < (int)(seconds * 90f); i++)
+                    {
+                        f = (float)tire.Invoke(null, new object[] { f, outHeld, 1f / 90f });
+                    }
+                    return f;
+                }
+                Check(F(-0.2f, true, 3.9f) <= 0f && F(-0.2f, true, 6f) > 0f, "Gun feel: the arm tires only after 4 s held out");
+                Check(Math.Abs(F(-0.2f, true, 60f) - 1f) < 1e-4f, "Gun feel: tired at most 1");
+                Check(Math.Abs(F(1f, false, 3.1f) + 0.2f) < 1e-4f, "Gun feel: rested again in 3 s");
+            }
+
             System.Reflection.MethodInfo spread = held.GetMethod("SpreadKick", flags);
             Check(spread != null, "Gun feel: SpreadKick found");
             if (spread != null)
