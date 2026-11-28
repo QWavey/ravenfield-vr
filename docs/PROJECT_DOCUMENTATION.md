@@ -1583,3 +1583,33 @@ life's end, `ForgetHeldShapes` on drop/attach/destroy. Throws: a held pulled pin
 CanvasGroup destroyed in `CanvasManager.Dispose`, hidden menus listed once. Hands: `EmptyArms.Copy` drops another gun's copy before
 any early return; `HeldWeapon` restores only the arm meshes it hid (`_armsOff`); `ArmIK` keeps its last solved hands for
 `HandsNow`. Per-frame allocations removed: camera names (`CameraSuppressor.SplitCamera`), two rig lambdas, a flat-MP delegate.
+
+## 22. Gun feel like H3VR and Boneworks (2026-11-28, Tasks 416; 1.19.48)
+
+Research first (docs/research/h3vr-gun-feel.md, boneworks-gun-physics.md, h3vr2-gun-feel.md, and mod-gun-feel-today.md as the
+baseline). Most of both games' top lists the mod already had: per-gun kick from the game's configuration with random yaw, a weight
+spring on the hand's acceleration with droop, world collision, slide spring tug with rising haptics, magazine angle limits with an
+exact mode, chamber by hand, a trigger reset click. What was built, all in `HeldWeapon` unless named:
+
+- **Recovery by grip state** (`RecoveryStiffness`): the recoil spring's stiffness is 90 for a long gun in one hand, 150 one-handed
+  otherwise, 200 shouldered in one hand, 210 with a second hand, 260 shouldered with both, 320 rested. The push back runs 1.25x
+  stiffer than the climb. Both are critically damped and stepped at 8 ms or less (in one 50 ms hitch a 400 spring grew).
+  `_recoilRested` clears once the kick has settled.
+- **Pivots**: in the shoulder the climb turns about the stock's butt (`ShoulderPivotShare` 0.75). Otherwise it turns about the wrist,
+  5 cm behind and 4 cm below the grip (0.7 one-handed, 0.35 two-handed). The shift is added to `_recoilWorld`, which the glove and the
+  magazine rail follow (`RecoilShift`).
+- **Burst climb** (`AddBurstClimb`, `BurstRecovery`): each shot leaves 0.7 degrees per kick unit (and a little to the side), capped at
+  9 degrees. It bleeds off at stiffness/60 per second, so it is added to the kick rotation only. `ResetKick` clears it, so the
+  self-test measures each shot alone.
+- **Hand spread** (`SpreadKick`): a supported long gun kicks 1.1x with the hands 12 cm apart and 0.9x at 40 cm. Its recovery scales
+  the other way.
+- **Lift lag** (`LiftDrive`): the weight spring's drive is 1.3x for an upward hand acceleration and 0.7x for a downward one.
+- **Arm fatigue** (`StepFatigue`): a long gun held out in one hand tires the arm after 4 s, building over 20 s. The droop grows by up
+  to 60% and a Perlin waver of up to 0.6 degrees appears. A second hand, the shoulder, a lowered muzzle or putting the gun away rests
+  it in 3 s.
+- **Magazine snag** (`ReloadInteractions.Snags`): a magazine at the well's lip on its line, but turned up to 40 degrees past what
+  the well takes, gives one knock and a small jolt of the gun as it meets the lip.
+- **Double barrel**: a live shell dropped on opening carries the gun's key and reserve (`Casings.Drop`), so it is not lost for good.
+
+Offline: `GunFeelTests` in tools/tests/OfflineTests.cs. None of it has been tried in the headset yet. The constants are first
+guesses to tune from the user's feel.
