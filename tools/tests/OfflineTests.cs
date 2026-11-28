@@ -187,6 +187,17 @@ namespace RavenfieldVR.Tests
             Check(after1.x < 0f && after1.x > -1f, "Gun feel: one shot leaves a little climb (up = negative)");
             Check(b.x >= -9.0001f && b.x < -8f && Math.Abs(b.y) <= 3.6001f, "Gun feel: a long burst climbs to its cap and no further");
             Check((float)rec.Invoke(null, new object[] { 90f }) < (float)rec.Invoke(null, new object[] { 320f }), "Gun feel: the burst comes off quicker held better");
+
+            // A magazine turned too far at the well's mouth catches on the lip; lined up, aside, deeper or held some other way it does not.
+            System.Reflection.MethodInfo snag = mod.GetType("RavenfieldVR.Weapons.ReloadInteractions")?.GetMethod("Snags", flags);
+            Check(snag != null, "Gun feel: Snags found");
+            if (snag != null)
+            {
+                bool S(float lat, float along, float angle) => (bool)snag.Invoke(null, new object[] { lat, 0.035f, along, angle, 35f });
+                Check(S(0.01f, 0.005f, 50f), "Gun feel: a magazine turned 50 deg at the mouth snags");
+                Check(!S(0.01f, 0.005f, 20f) && !S(0.05f, 0.005f, 50f) && !S(0.01f, 0.03f, 50f) && !S(0.01f, 0.005f, 90f),
+                    "Gun feel: no snag lined up, aside, deeper in, or held crosswise");
+            }
         }
 
         /// <summary>A short clip named as a whole reload is bound to no one hand action (WeaponAnalyzer.WholeReloadName, 2026-11-08).</summary>
