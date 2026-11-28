@@ -1691,6 +1691,7 @@ namespace RavenfieldVR.Weapons
                 // The support hand takes its share, a long gun's foregrip and a pistol cupped in two hands alike: the setting's
                 // (a pistol's fixed 0.6, the setting's old default, kept 40% off at 0 and at 1; round-5 scout). The same at the default 0.4.
                 strength *= 1f - VRConfig.TwoHandRecoilReduction.Value;
+                strength *= SpreadKick(HandSpread());
             }
             else
             {
@@ -1947,7 +1948,7 @@ namespace RavenfieldVR.Weapons
 
         /// <summary>
         /// The recoil spring's stiffness (critically damped) by how the gun is held: 90 one-handed long gun, 150 one hand otherwise (as
-        /// before), 210 with the second hand on it, 260 shouldered, 320 laid on something solid. Higher settles sooner.
+        /// before), 210 with the second hand on it, 200 shouldered in one hand and 260 with both, 320 laid on something solid. Higher settles sooner.
         /// </summary>
         internal static float RecoveryStiffness(bool oneHandLong, bool supported, bool shouldered, bool rested)
         {
@@ -1981,13 +1982,25 @@ namespace RavenfieldVR.Weapons
         internal static Vector2 AddBurstClimb(Vector2 burst, float climb, float aside)
         {
             float room = Mathf.Clamp01(1f + burst.x / BurstClimbMax); // (burst.x is negative: up)
-            burst.x -= BurstClimbPerKick * climb * room;
+            burst.x = Mathf.Max(burst.x - BurstClimbPerKick * climb * room, -BurstClimbMax);
             burst.y = Mathf.Clamp(burst.y + 0.25f * aside * room, -BurstClimbMax * 0.4f, BurstClimbMax * 0.4f);
             return burst;
         }
 
         /// <summary>Degrees of lasting climb per unit of kick (a rifle in two hands about 0.4 a shot), and the most a burst climbs.</summary>
         internal const float BurstClimbPerKick = 0.7f, BurstClimbMax = 9f;
+
+        /// <summary>
+        /// How far apart the hands hold a supported long gun (m, grip to support palm): 0 for a pistol or one hand. The further, the
+        /// longer the lever the support hand steadies it with (H3VR and real rifles: a hand out on the handguard against one at the
+        /// magazine well).
+        /// </summary>
+        private float HandSpread() =>
+            Supported && !Rig.Data.Handgun ? Vector3.Distance(_system.Rig.Off.Palm.position, GripWorld.position) : 0f;
+
+        /// <summary>The kick's share by the hands' spread: 1.1 with them 12 cm apart or less, 0.9 at 40 cm or more, 1 (as before) at 0 (not two-handed).</summary>
+        internal static float SpreadKick(float spread) =>
+            spread <= 0f ? 1f : Mathf.Lerp(1.1f, 0.9f, Mathf.InverseLerp(0.12f, 0.4f, spread));
 
         /// <summary>How much of a shouldered gun's climb turns about the stock's butt rather than the grip (1 = the butt stays put).</summary>
         internal const float ShoulderPivotShare = 0.75f;
@@ -2006,13 +2019,28 @@ namespace RavenfieldVR.Weapons
             // still, laid on something solid quickest. The push back settles a little before the muzzle's climb (the hands take it).
             bool oneHandLong = VRConfig.WeaponWeight.Value && !Rig.Data.Handgun && !Supported && !Shouldered;
             float stiffness = RecoveryStiffness(oneHandLong, Supported, Shouldered, _recoilRested);
+            if (Supported && !Rig.Data.Handgun)
+            {
+                stiffness *= 2f - SpreadKick(HandSpread()); // hands far apart bring it back quicker too
+            }
             float posStiffness = stiffness * 1.25f;
             float damping = 2f * Mathf.Sqrt(stiffness), posDamping = 2f * Mathf.Sqrt(posStiffness);
-            _recoilPosVel += (-posStiffness * _recoilPos - posDamping * _recoilPosVel) * dt;
-            _recoilPos += _recoilPosVel * dt;
-            _recoilRotVel += (-stiffness * _recoilRot - damping * _recoilRotVel) * dt;
-            _recoilRot += _recoilRotVel * dt;
+            // In steps of 8 ms at most: the stiffer springs (up to 400) in one 50 ms step of a hitch grew instead of settling (review,
+            // 2026-11-28; the old 150 just stayed stable).
+            int steps = Mathf.Clamp(Mathf.CeilToInt(dt / 0.008f), 1, 8);
+            float h = dt / steps;
+            for (int i = 0; i < steps; i++)
+            {
+                _recoilPosVel += (-posStiffness * _recoilPos - posDamping * _recoilPosVel) * h;
+                _recoilPos += _recoilPosVel * h;
+                _recoilRotVel += (-stiffness * _recoilRot - damping * _recoilRotVel) * h;
+                _recoilRot += _recoilRotVel * h;
+            }
             _burstClimb *= Mathf.Exp(-BurstRecovery(stiffness) * dt);
+            if (_recoilRested && _recoilRot.sqrMagnitude < 0.01f && _recoilRotVel.sqrMagnitude < 1f && _recoilPos.sqrMagnitude < 1e-6f)
+            {
+                _recoilRested = false; // settled: what nudges it next (a rack, a magazine) settles as the hold is now
+            }
             // At the limits the way out is spent too: left in, a big kick sat pinned there about a tenth of a second until it had bled off,
             // and came back from a flat top rather than a curve (motion scout, 2026-11-04).
             if (_recoilPos.sqrMagnitude > 0.12f * 0.12f)
@@ -2035,7 +2063,11 @@ namespace RavenfieldVR.Weapons
         /// <summary>Self-test: the largest muzzle climb (degrees) and push back (metres) since <see cref="ResetKick"/>.</summary>
         internal float PeakKick { get; private set; }
         internal float PeakBack { get; private set; }
-        internal void ResetKick() => PeakKick = PeakBack = PeakShotImpulse = PeakShift = 0f;
+        internal void ResetKick()
+        {
+            PeakKick = PeakBack = PeakShotImpulse = PeakShift = 0f;
+            _burstClimb = Vector2.zero; // (each measured shot on its own: a burst's lasting climb is not carried into the next)
+        }
 
         /// <summary>Self-test: the strongest muzzle-climb impulse one shot gave (deg/s) since <see cref="ResetKick"/>, whenever it fired.</summary>
         internal float PeakShotImpulse { get; private set; }

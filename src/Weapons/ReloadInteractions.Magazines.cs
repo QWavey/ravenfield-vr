@@ -78,6 +78,9 @@ namespace RavenfieldVR.Weapons
         /// <summary>The last time a magazine caught on the well's lip (<see cref="Snags"/>): a knock at most every 0.4 s.</summary>
         private float _snagAt = -10f;
 
+        /// <summary>A magazine is at the lip, caught, now: the knock comes as it meets it, not again while it is held there.</summary>
+        private bool _snagging;
+
         /// <summary>
         /// A magazine at the well's mouth, on its line and just at the lip (from 5 mm before it to 1.5 cm in), but turned past what the
         /// well takes (by no more than 40 degrees beyond: further it is plainly held some other way, not being put in).
@@ -715,7 +718,10 @@ namespace RavenfieldVR.Weapons
                     off.Haptic(0.04f, 70f, 0.55f);
                     _sys.FlashMessage("TAIL FIRST");
                 }
-                if (magazine && atMouth && !lined && Snags(drawnLateral, lateralMax, drawnAlong, angle, angleMax) && Time.unscaledTime > _snagAt + 0.4f)
+                bool snags = magazine && atMouth && !lined && Snags(drawnLateral, lateralMax, drawnAlong, angle, angleMax);
+                bool snagNow = snags && !_snagging && Time.unscaledTime > _snagAt + 0.4f;
+                _snagging = snags; // (once as it meets the lip: held there, it does not knock on; review, 2026-11-28)
+                if (snagNow)
                 {
                     // At the mouth on the line but turned too far: it catches on the well's lip instead of going in (H3VR 2's magazines
                     // snag and twist the gun when not lined up). A knock in both hands and the gun jolts along the way in; turned
@@ -723,7 +729,7 @@ namespace RavenfieldVR.Weapons
                     _snagAt = Time.unscaledTime;
                     off.Haptic(0.02f, 80f, 0.4f);
                     _sys.Rig.Dominant.Haptic(0.015f, 80f, 0.25f);
-                    _held.Nudge(insert * 0.05f, 4f);
+                    _held.Nudge(insert * 0.03f, 3f);
                     Log.InfoOnce("mag-snag:" + Data.Key, $"{Data.Key}: a magazine caught at the well's mouth, turned {angle:0} deg ({angleMax:0} at most).");
                 }
                 if (lined && magazine && Time.unscaledTime - prop.LeftRailAt < 0.25f && lateral > lateralMax)

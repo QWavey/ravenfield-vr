@@ -188,6 +188,15 @@ namespace RavenfieldVR.Tests
             Check(b.x >= -9.0001f && b.x < -8f && Math.Abs(b.y) <= 3.6001f, "Gun feel: a long burst climbs to its cap and no further");
             Check((float)rec.Invoke(null, new object[] { 90f }) < (float)rec.Invoke(null, new object[] { 320f }), "Gun feel: the burst comes off quicker held better");
 
+            System.Reflection.MethodInfo spread = held.GetMethod("SpreadKick", flags);
+            Check(spread != null, "Gun feel: SpreadKick found");
+            if (spread != null)
+            {
+                float P(float m) => (float)spread.Invoke(null, new object[] { m });
+                Check(P(0f) == 1f && Math.Abs(P(0.1f) - 1.1f) < 1e-4f && Math.Abs(P(0.5f) - 0.9f) < 1e-4f && P(0.2f) > P(0.3f),
+                    "Gun feel: hands further apart take more of the kick (1 one-handed)");
+            }
+
             // A magazine turned too far at the well's mouth catches on the lip; lined up, aside, deeper or held some other way it does not.
             System.Reflection.MethodInfo snag = mod.GetType("RavenfieldVR.Weapons.ReloadInteractions")?.GetMethod("Snags", flags);
             Check(snag != null, "Gun feel: Snags found");
