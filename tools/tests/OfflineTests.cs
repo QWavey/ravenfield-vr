@@ -143,6 +143,33 @@ namespace RavenfieldVR.Tests
             CrankTests(mod);
             CockpitTests(mod);
             VectorSettingTests(mod);
+            GunFeelTests(mod);
+        }
+
+        /// <summary>
+        /// Gun feel (Tasks 416, 2026-11-28): the recoil spring recovers quicker the better the gun is held (one hand on a long gun
+        /// slowest, rested quickest), and a heavy gun's weight lags a lift more than a lowering, a sideways move as it is.
+        /// </summary>
+        private static void GunFeelTests(System.Reflection.Assembly mod)
+        {
+            Type held = mod.GetType("RavenfieldVR.Weapons.HeldWeapon");
+            var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
+            System.Reflection.MethodInfo k = held?.GetMethod("RecoveryStiffness", flags), lift = held?.GetMethod("LiftDrive", flags);
+            Check(k != null && lift != null, "Gun feel: RecoveryStiffness and LiftDrive found");
+            if (k == null || lift == null)
+            {
+                return;
+            }
+            float K(bool oneLong, bool sup, bool sh, bool rest) => (float)k.Invoke(null, new object[] { oneLong, sup, sh, rest });
+            float oneLong = K(true, false, false, false), oneHand = K(false, false, false, false), two = K(false, true, false, false);
+            float shoulder = K(false, true, true, false), rested = K(false, true, true, true);
+            Check(oneLong == 90f && oneHand == 150f, "Gun feel: one-handed recovery as before (90 long gun, 150 otherwise)");
+            Check(oneLong < oneHand && oneHand < two && two < shoulder && shoulder < rested, "Gun feel: recovery quickens with each better hold");
+            Check(K(false, false, true, false) < shoulder, "Gun feel: shouldered in one hand recovers slower than with both");
+            var up = (UnityEngine.Vector3)lift.Invoke(null, new object[] { new UnityEngine.Vector3(1f, 2f, 3f) });
+            var down = (UnityEngine.Vector3)lift.Invoke(null, new object[] { new UnityEngine.Vector3(1f, -2f, 3f) });
+            Check(up.y > 2f && down.y > -2f && down.y < 0f, "Gun feel: a lift lags more, a lowering less");
+            Check(up.x == 1f && up.z == 3f && down.x == 1f && down.z == 3f, "Gun feel: sideways and forward unchanged");
         }
 
         /// <summary>A short clip named as a whole reload is bound to no one hand action (WeaponAnalyzer.WholeReloadName, 2026-11-08).</summary>

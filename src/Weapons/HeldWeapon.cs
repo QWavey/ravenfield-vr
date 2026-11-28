@@ -1132,15 +1132,16 @@ namespace RavenfieldVR.Weapons
             float zeta = launcher ? (supported ? 1f : 0.9f) : supported ? 0.8f : 0.55f;
             int steps = Mathf.Clamp(Mathf.CeilToInt(dt / 0.006f), 1, 8);
             float h = dt / steps;
+            Vector3 drive = LiftDrive(_handAcc);
             for (int i = 0; i < steps; i++)
             {
-                Vector3 a = -omega * omega * _lagPos - 2f * zeta * omega * _lagVel - _handAcc;
+                Vector3 a = -omega * omega * _lagPos - 2f * zeta * omega * _lagVel - drive;
                 _lagVel += a * h;
                 _lagPos += _lagVel * h;
                 float wr = omega * 1.2f;
                 // The forcing times the spring's stiffness, so the dip settles at the lever's degrees per m/s^2 (without it
                 // the dip was a few thousandths of a degree: the muzzle never lagged a quick lift).
-                float ap = -wr * wr * _lagPitch - 2f * zeta * wr * _lagPitchVel + wr * wr * _inertiaLever * (supported ? 0.3f : 1f) * Vector3.Dot(_handAcc, Vector3.up);
+                float ap = -wr * wr * _lagPitch - 2f * zeta * wr * _lagPitchVel + wr * wr * _inertiaLever * (supported ? 0.3f : 1f) * drive.y;
                 _lagPitchVel += ap * h;
                 _lagPitch += _lagPitchVel * h;
             }
@@ -1151,6 +1152,19 @@ namespace RavenfieldVR.Weapons
             }
             _lagPitch = Mathf.Clamp(_lagPitch, -10f, 10f);
         }
+
+        /// <summary>
+        /// The hand's acceleration as the gun's weight feels it (Boneworks' per-direction limits): a lift works against gravity, so a
+        /// heavy gun lags a quick lift more; lowered, gravity helps it along and it lags less. Sideways and forward as they are.
+        /// </summary>
+        internal static Vector3 LiftDrive(Vector3 handAcc)
+        {
+            handAcc.y *= handAcc.y > 0f ? LiftLag : LowerLag;
+            return handAcc;
+        }
+
+        /// <summary>How much more a lift is lagged than a sideways move (and a lowering less): <see cref="LiftDrive"/>.</summary>
+        internal const float LiftLag = 1.3f, LowerLag = 0.7f;
 
         /// <summary>
         /// Per class: one-handed recoil multiplier (two-handed is the baseline), droop in degrees and how fast the gun
@@ -1951,6 +1965,9 @@ namespace RavenfieldVR.Weapons
             return oneHandLong ? 90f : 150f;
         }
 
+        /// <summary>How much of a shouldered gun's climb turns about the stock's butt rather than the grip (1 = the butt stays put).</summary>
+        internal const float ShoulderPivotShare = 0.75f;
+
         /// <summary>The last shot was fired laid on something solid (its kick halved): its recovery is the rested one until it settles.</summary>
         private bool _recoilRested;
 
@@ -2122,9 +2139,17 @@ namespace RavenfieldVR.Weapons
             Quaternion recoil = Quaternion.Euler(_recoilRot.x, _recoilRot.y, 0f);
             Quaternion boreInGun = Quaternion.LookRotation(d.AimAxis, d.Up);
             Quaternion boreFrame = gunRot * boreInGun * recoil;
+            Quaternion unkicked = gunRot;
             gunRot = boreFrame * Runtime.RigidPose.Conjugate(boreInGun);
             Quaternion aimFrame = gunRot * gripInGun.rotation;
             _recoilWorld = boreFrame * _recoilPos;
+            if (_stockButt.HasValue && _recoilRot.sqrMagnitude > 1e-4f && Shouldered)
+            {
+                // In the shoulder the gun climbs about the stock's butt, not the grip (H3VR's shouldered rifle): the butt stays in the
+                // pocket and the grip and hand rise with the muzzle. Mostly, not wholly: the shoulder gives a little.
+                Vector3 arm = _stockButt.Value - d.GripPoint;
+                _recoilWorld += (unkicked * arm - gunRot * arm) * ShoulderPivotShare;
+            }
             Vector3 gripWorld = hand.position + _lagPos + _recoilWorld;
             var desiredGunBody = new RigidPose(gripWorld - gunRot * d.GripPoint, gunRot);
             HandGunBody = desiredGunBody;
