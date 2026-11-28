@@ -2208,6 +2208,13 @@ namespace RavenfieldVR.Weapons
                 Vector3 arm = _stockButt.Value - d.GripPoint;
                 _recoilWorld += (unkicked * arm - gunRot * arm) * ShoulderPivotShare;
             }
+            else if (kicked.sqrMagnitude > 1e-4f)
+            {
+                // Not in a shoulder, the hand's wrist is the pivot: a few centimetres behind and below the grip, so the gun rises a
+                // little with its flip as a pistol does in a real hand. Less with a second hand on it (the arms make a frame).
+                Vector3 arm = -d.AimAxis * 0.05f - d.Up * 0.04f;
+                _recoilWorld += (unkicked * arm - gunRot * arm) * (Supported ? 0.35f : 0.7f);
+            }
             Vector3 gripWorld = hand.position + _lagPos + _recoilWorld;
             var desiredGunBody = new RigidPose(gripWorld - gunRot * d.GripPoint, gunRot);
             HandGunBody = desiredGunBody;
