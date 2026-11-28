@@ -1717,6 +1717,7 @@ namespace RavenfieldVR.Weapons
             _recoilPosVel += new Vector3(0f, 0.1f * kick, -0.9f * kick * Mathf.Max(0.3f, 2f - climbShare)) * strength;
             _recoilRotVel += new Vector2(-(180f * kick * climbShare + Random.Range(0f, 40f * random)), Random.Range(-25f, 25f) * random) * strength;
             PeakShotImpulse = Mathf.Max(PeakShotImpulse, 180f * kick * climbShare * strength);
+            _burstClimb = AddBurstClimb(_burstClimb, kick * climbShare * strength, Random.Range(-1f, 1f) * random * strength);
 
             // (Softer with the kick taken: braced or rested, the hand's thump was as full as ever while the gun moved less; scout.)
             float amp = Mathf.Clamp01((0.35f + kick * 0.15f) * Mathf.Clamp(strength / Mathf.Max(0.01f, VRConfig.RecoilStrength.Value), 0.5f, 1f));
@@ -1965,6 +1966,29 @@ namespace RavenfieldVR.Weapons
             return oneHandLong ? 90f : 150f;
         }
 
+        /// <summary>
+        /// What a burst leaves of the climb (degrees: x up as the kick, negative; y aside): each shot's kick is back in a quarter second,
+        /// but a little of it stays and adds up over quick shots, as hands that cannot quite bring it back (H3VR's full auto walks up).
+        /// It bleeds off at a fifth of the kick's own recovery rate: held well (both hands, the shoulder, rested) a burst stays
+        /// on target, a long gun in one hand climbs off it.
+        /// </summary>
+        private Vector2 _burstClimb;
+
+        /// <summary>How quickly (1/s) the burst's climb bleeds off at a recoil spring's stiffness: 1.5/s one-handed long gun, 5.3/s rested.</summary>
+        internal static float BurstRecovery(float stiffness) => stiffness / 60f;
+
+        /// <summary>The burst's climb after one more shot of kick <paramref name="climb"/> and sideways <paramref name="aside"/> (-1..1 times the gun's random kick): up to <see cref="BurstClimbMax"/> degrees, each shot adding less near it.</summary>
+        internal static Vector2 AddBurstClimb(Vector2 burst, float climb, float aside)
+        {
+            float room = Mathf.Clamp01(1f + burst.x / BurstClimbMax); // (burst.x is negative: up)
+            burst.x -= BurstClimbPerKick * climb * room;
+            burst.y = Mathf.Clamp(burst.y + 0.25f * aside * room, -BurstClimbMax * 0.4f, BurstClimbMax * 0.4f);
+            return burst;
+        }
+
+        /// <summary>Degrees of lasting climb per unit of kick (a rifle in two hands about 0.4 a shot), and the most a burst climbs.</summary>
+        internal const float BurstClimbPerKick = 0.7f, BurstClimbMax = 9f;
+
         /// <summary>How much of a shouldered gun's climb turns about the stock's butt rather than the grip (1 = the butt stays put).</summary>
         internal const float ShoulderPivotShare = 0.75f;
 
@@ -1988,6 +2012,7 @@ namespace RavenfieldVR.Weapons
             _recoilPos += _recoilPosVel * dt;
             _recoilRotVel += (-stiffness * _recoilRot - damping * _recoilRotVel) * dt;
             _recoilRot += _recoilRotVel * dt;
+            _burstClimb *= Mathf.Exp(-BurstRecovery(stiffness) * dt);
             // At the limits the way out is spent too: left in, a big kick sat pinned there about a tenth of a second until it had bled off,
             // and came back from a flat top rather than a curve (motion scout, 2026-11-04).
             if (_recoilPos.sqrMagnitude > 0.12f * 0.12f)
@@ -2136,14 +2161,15 @@ namespace RavenfieldVR.Weapons
 
             // Recoil rotates the gun about its grip and pushes it back along the barrel: in the bore's frame (the palm's
             // frame is the same unless a sandbox pose turned the hand on the gun; then the kick followed the fingers).
-            Quaternion recoil = Quaternion.Euler(_recoilRot.x, _recoilRot.y, 0f);
+            Vector2 kicked = _recoilRot + _burstClimb;
+            Quaternion recoil = Quaternion.Euler(kicked.x, kicked.y, 0f);
             Quaternion boreInGun = Quaternion.LookRotation(d.AimAxis, d.Up);
             Quaternion boreFrame = gunRot * boreInGun * recoil;
             Quaternion unkicked = gunRot;
             gunRot = boreFrame * Runtime.RigidPose.Conjugate(boreInGun);
             Quaternion aimFrame = gunRot * gripInGun.rotation;
             _recoilWorld = boreFrame * _recoilPos;
-            if (_stockButt.HasValue && _recoilRot.sqrMagnitude > 1e-4f && Shouldered)
+            if (_stockButt.HasValue && kicked.sqrMagnitude > 1e-4f && Shouldered)
             {
                 // In the shoulder the gun climbs about the stock's butt, not the grip (H3VR's shouldered rifle): the butt stays in the
                 // pocket and the grip and hand rise with the muzzle. Mostly, not wholly: the shoulder gives a little.

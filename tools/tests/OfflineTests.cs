@@ -170,6 +170,23 @@ namespace RavenfieldVR.Tests
             var down = (UnityEngine.Vector3)lift.Invoke(null, new object[] { new UnityEngine.Vector3(1f, -2f, 3f) });
             Check(up.y > 2f && down.y > -2f && down.y < 0f, "Gun feel: a lift lags more, a lowering less");
             Check(up.x == 1f && up.z == 3f && down.x == 1f && down.z == 3f, "Gun feel: sideways and forward unchanged");
+
+            // A burst's lasting climb: it adds up over quick shots toward its cap, never past it, and comes off quicker held better.
+            System.Reflection.MethodInfo add = held.GetMethod("AddBurstClimb", flags), rec = held.GetMethod("BurstRecovery", flags);
+            Check(add != null && rec != null, "Gun feel: AddBurstClimb and BurstRecovery found");
+            if (add == null || rec == null)
+            {
+                return;
+            }
+            var b = UnityEngine.Vector2.zero;
+            var after1 = (UnityEngine.Vector2)add.Invoke(null, new object[] { b, 1f, 0f });
+            for (int i = 0; i < 200; i++)
+            {
+                b = (UnityEngine.Vector2)add.Invoke(null, new object[] { b, 1.5f, 1f });
+            }
+            Check(after1.x < 0f && after1.x > -1f, "Gun feel: one shot leaves a little climb (up = negative)");
+            Check(b.x >= -9.0001f && b.x < -8f && Math.Abs(b.y) <= 3.6001f, "Gun feel: a long burst climbs to its cap and no further");
+            Check((float)rec.Invoke(null, new object[] { 90f }) < (float)rec.Invoke(null, new object[] { 320f }), "Gun feel: the burst comes off quicker held better");
         }
 
         /// <summary>A short clip named as a whole reload is bound to no one hand action (WeaponAnalyzer.WholeReloadName, 2026-11-08).</summary>
