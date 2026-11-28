@@ -2,6 +2,8 @@
 
 Where the work stands, for whoever picks it up next, a compacted session included. Kept current during a run; the detail is in `docs/Tasks.md` (the newest numbered entry) and the mechanisms in `docs/PROJECT_DOCUMENTATION.md`.
 
+## NEXT SESSION (the user, 2026-11-28): gun feel like H3VR (Hot Dogs, Horseshoes & Hand Grenades) mixed with Boneworks: first research how they do it and what they do better than the mod, ranked; then build. Earlier Boneworks study: tools/boneworks, reports/agents/boneworks-2026-10-16.
+
 ## State 2026-11-28 (Tasks 415, the user's list after playing 1.19.45 on the Quest 3; **1.19.47 INSTALLED** (1.19.46 plus a log line naming each gun whose fire animation is cancelled), hash checked, Defender clean; GitHub has v1.19.45)
 
 - Done in 1.19.46 (offline, not tried in the headset): the glove's trigger finger shows the pull; ejected pistol magazines thrown smoothly, a latched one drops from the well's mouth; weapon arms keep the support hand at a pass (the record shared across ArmIK instances); native semi guns' shots (the Garand) no longer cut at 0.3 s. Open: the dust cover not opening on a shot (WeaponSystem resets the fire trigger on CyclesByHand guns: check the Garand's CyclesByHand), the double barrel (ask what is wrong). Project Bugfix (NewApps/Ravenfield-Bugfix, its own docs/HANDOVER.md) is at 0.5.0 (76 offline checks, patch dry run 0 failed), never run in the game: its first game run is the next step there.
