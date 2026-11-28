@@ -2111,7 +2111,17 @@ namespace RavenfieldVR.Weapons
                 _recoilRot = way * 25f;
                 _recoilRotVel -= way * Mathf.Max(0f, Vector2.Dot(_recoilRotVel, way));
             }
-            PeakKick = Mathf.Max(PeakKick, Mathf.Abs(_recoilRot.x));
+            float climbNow = Mathf.Abs(_recoilRot.x);
+            if (climbNow > PeakKick)
+            {
+                _peakAt = Time.unscaledTime;
+                SettleSeconds = -1f;
+            }
+            else if (SettleSeconds < 0f && PeakKick > 0.2f && climbNow < PeakKick * 0.1f)
+            {
+                SettleSeconds = Time.unscaledTime - _peakAt; // back within a tenth of its climb
+            }
+            PeakKick = Mathf.Max(PeakKick, climbNow);
             PeakBack = Mathf.Max(PeakBack, -_recoilPos.z);
             PeakShift = Mathf.Max(PeakShift, _recoilPos.magnitude);
         }
@@ -2122,8 +2132,13 @@ namespace RavenfieldVR.Weapons
         internal void ResetKick()
         {
             PeakKick = PeakBack = PeakShotImpulse = PeakShift = 0f;
+            SettleSeconds = -1f;
             _burstClimb = Vector2.zero; // (each measured shot on its own: a burst's lasting climb is not carried into the next)
         }
+
+        /// <summary>Self-test: seconds from the climb's peak back to a tenth of it since <see cref="ResetKick"/> (-1: not back yet). How quickly the hold brings it back.</summary>
+        internal float SettleSeconds { get; private set; } = -1f;
+        private float _peakAt;
 
         /// <summary>Self-test: the strongest muzzle-climb impulse one shot gave (deg/s) since <see cref="ResetKick"/>, whenever it fired.</summary>
         internal float PeakShotImpulse { get; private set; }

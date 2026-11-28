@@ -7757,7 +7757,7 @@ namespace RavenfieldVR.Core
                     }
                     _shots = 0;
                     int casesBefore = Casings.Spawned;
-                    float shotKick = 0f, shotBack = 0f, shotImpulse = 0f;
+                    float shotKick = 0f, shotBack = 0f, shotImpulse = 0f, shotSettle = -1f;
                     Weapon listened = counts ? ready : null;
                     listened?.onSpawnProjectiles.AddListener(CountShot);
                     string atPull = null, atFire = null;
@@ -7829,6 +7829,7 @@ namespace RavenfieldVR.Core
                             shotKick = Mathf.Max(shotKick, held.PeakKick);
                             shotBack = Mathf.Max(shotBack, held.PeakBack);
                             shotImpulse = Mathf.Max(shotImpulse, held.PeakShotImpulse);
+                            shotSettle = held.SettleSeconds < 0f || shotSettle < 0f && i > 0 ? -1f : Mathf.Max(shotSettle, held.SettleSeconds);
                         }
                         if (counts && held.ActiveAmmo.Rig.CyclesByHand)
                         {
@@ -7874,7 +7875,7 @@ namespace RavenfieldVR.Core
                         }
                         else if (VRManager.Active && held.Rig.Data.HasSupportPoint && (Deep || (held.Rig.Data.IsPistol ? recoilPistols++ < 2 : recoilRifles++ < 4)))
                         {
-                            float oneKick = shotKick, oneBack = shotBack, oneImpulse = shotImpulse;
+                            float oneKick = shotKick, oneBack = shotBack, oneImpulse = shotImpulse, oneSettle = shotSettle;
                             string recoilLine = null;
                             yield return TwoHandRecoil(held, weapon, (kick, back, impulse) =>
                             {
@@ -7884,6 +7885,8 @@ namespace RavenfieldVR.Core
                                 // Compared by the impulse each shot gave: a shot that lands late (a revolver's hammer) would
                                 // otherwise be measured before its kick.
                                 recoilLine += $"; impulse per shot one hand {oneImpulse:0} deg/s, two hands {impulse:0} deg/s";
+                                // How soon each hold brings it back (Tasks 416, grip-state recovery): for tuning, not a fault.
+                                recoilLine += $"; back on target one hand {(oneSettle >= 0f ? $"{oneSettle:0.00} s" : "not within 0.25 s")}";
                                 if (VRConfig.RecoilStrength.Value <= 0f)
                                 {
                                     recoilLine += " - recoil is switched off in the settings (Recoil 0%)"; // not a fault of the gun
