@@ -60,7 +60,9 @@ namespace RavenfieldVR.Weapons
                 // (Nor the second weapon held in the free hand.)
                 WeaponManager.WeaponEntry entry = w != null && w != actor.activeWeapon && (_sys.Second == null || w != _sys.Second.Weapon) && !Spent(w) ? w.weaponEntry : null;
                 Shown s = _shown[spot];
-                if (entry == null || entry.prefab == null)
+                // Long weapons on the back are not drawn unless asked for (the user, 2026-11-28: "many things fly over my head ... I have so
+                // much on my back"): felt and grabbed as ever, seen once in the hand.
+                if (entry == null || entry.prefab == null || !VRConfig.ShowLongHolsters.Value && BodyZones.IsLong(w))
                 {
                     Hide(s);
                     continue;

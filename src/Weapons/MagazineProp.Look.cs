@@ -32,6 +32,74 @@ namespace RavenfieldVR.Weapons
             }
         }
 
+        /// <summary>
+        /// A shell goes into a tube crimp first, its brass base and rim last. Its way in comes from the reload's motion or its own long
+        /// axis, which does not say which end is which, and some went in base first (the user, 2026-11-28: "on some shotguns the shell
+        /// is turned the wrong way, the behind goes first in"). The rim is the shell's widest part: when the end leading the way in is
+        /// clearly the wider one (4% or more), the drawn shell is turned end for end about its middle (its way in stays as it is).
+        /// </summary>
+        private static void RimLast(GameObject go, Vector3 insertLocal, Vector3 frontLocal, Bounds bounds, string key)
+        {
+            Vector3 axis = insertLocal.normalized;
+            float tipMin = float.MaxValue, tipMax = float.MinValue;
+            var points = new List<Vector3>();
+            foreach (MeshFilter mf in go.GetComponentsInChildren<MeshFilter>(true))
+            {
+                Mesh m = mf.sharedMesh;
+                if (m == null || !m.isReadable || m.vertexCount > 20000)
+                {
+                    continue;
+                }
+                foreach (Vector3 v in m.vertices)
+                {
+                    Vector3 p = go.transform.InverseTransformPoint(mf.transform.TransformPoint(v));
+                    points.Add(p);
+                    float t = Vector3.Dot(p - bounds.center, axis);
+                    tipMin = Mathf.Min(tipMin, t);
+                    tipMax = Mathf.Max(tipMax, t);
+                }
+            }
+            if (points.Count < 24 || tipMax - tipMin < 0.01f)
+            {
+                return; // (nothing readable to tell the ends by)
+            }
+            float length = tipMax - tipMin, lead = 0f, trail = 0f;
+            foreach (Vector3 p in points)
+            {
+                Vector3 rel = p - bounds.center;
+                float t = Vector3.Dot(rel, axis);
+                float r = Vector3.ProjectOnPlane(rel, axis).magnitude;
+                if (t > tipMax - length * 0.12f)
+                {
+                    lead = Mathf.Max(lead, r);
+                }
+                else if (t < tipMin + length * 0.12f)
+                {
+                    trail = Mathf.Max(trail, r);
+                }
+            }
+            // (One shell only: a cluster of several, side by side, is wider than any shell and its ends say nothing; nor a root that draws
+            // itself, which the prop poses and its children cannot turn.)
+            if (trail <= 0f || lead < trail * 1.04f || lead > 0.016f)
+            {
+                return;
+            }
+            if (go.GetComponent<Renderer>() != null)
+            {
+                Log.InfoOnce("shell-rim:" + key, $"{key}: its shell looks drawn rim first along its way in, but its copy draws itself at its root: not turned.");
+                return;
+            }
+            Vector3 turnAxis = Vector3.ProjectOnPlane(frontLocal, axis).sqrMagnitude > 1e-4f ? Vector3.ProjectOnPlane(frontLocal, axis).normalized
+                : Vector3.Cross(axis, Vector3.right).normalized;
+            Quaternion flip = Quaternion.AngleAxis(180f, turnAxis);
+            foreach (Transform child in go.transform)
+            {
+                child.localPosition = bounds.center + flip * (child.localPosition - bounds.center);
+                child.localRotation = flip * child.localRotation;
+            }
+            Log.InfoOnce("shell-rim:" + key, $"{key}: its shell was drawn rim first along its way in (the leading end {lead * 200f:0.0} mm across, the trailing {trail * 200f:0.0}): turned end for end.");
+        }
+
         private static MagazineProp CreateNow(WeaponRig rig, PropKind kind, int rounds)
         {
             WeaponRigData d = rig.Data;
@@ -63,6 +131,10 @@ namespace RavenfieldVR.Weapons
             if (go == null && kind == PropKind.Shell)
             {
                 go = Casings.HeldOwnShell(rig, insertLocal, frontLocal, out bounds);
+            }
+            if (go != null && kind == PropKind.Shell)
+            {
+                RimLast(go, insertLocal, frontLocal, bounds, d.Key);
             }
             bool standIn = go == null;
             if (go == null)

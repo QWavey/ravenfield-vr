@@ -381,6 +381,9 @@ namespace RavenfieldVR.Weapons
             }
         }
 
+        /// <summary>A long weapon (rifles, launchers, the game's primary and large-gear slots): carried on the back.</summary>
+        internal static bool IsLong(Weapon w) => w != null && CarryOf(w) == Carry.Long;
+
         /// <summary>What a weapon is, from its own slot type (0 primary, 1 secondary, 2 gear, 3 large gear) and class.</summary>
         private static Carry CarryOf(Weapon w)
         {

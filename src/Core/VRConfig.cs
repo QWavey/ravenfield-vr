@@ -144,6 +144,7 @@ namespace RavenfieldVR.Core
         public static ConfigEntry<float> WeaponReturnSeconds;
         public static ConfigEntry<bool> ShowHolsters;
         public static ConfigEntry<HolsterLayout> Holsters;
+        public static ConfigEntry<bool> ShowLongHolsters;
         public static ConfigEntry<bool> MagazineReadout;
         public static ConfigEntry<float> ThrowVelocityMultiplier;
         public static ConfigEntry<bool> GrenadePins;
@@ -442,6 +443,9 @@ namespace RavenfieldVR.Core
                 "Look at the top of a magazine in your hand (or one lying within reach) to see how many rounds it holds.");
             ShowHolsters = cfg.Bind("Weapons", "ShowHolsters", true,
                 "Show the weapons you carry where they hang on your body (see HolsterLayout).");
+            ShowLongHolsters = cfg.Bind("Weapons", "ShowLongHolsters", false,
+                "With ShowHolsters: also show the long weapons on your back. Off: they are not drawn (so they never swing past your head); "
+                + "reach over your shoulder and grip as ever, and the weapon shows once it is in your hand. Pistols and gear are shown either way.");
             Holsters = cfg.Bind("Weapons", "HolsterLayout", HolsterLayout.Boneworks,
                 "Boneworks: long guns behind the shoulders (grip up, muzzle down the back), pistols under the arms, gear at the small " +
                 "of the back and on the belt, the ammo pouch on the side of the hip. Classic: long guns muzzle up behind the shoulders, " +

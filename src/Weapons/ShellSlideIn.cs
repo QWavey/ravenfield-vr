@@ -17,15 +17,50 @@ namespace RavenfieldVR.Weapons
         private float _t, _seconds = Seconds;
         private bool _turns;
 
-        /// <summary>A drawn copy of <paramref name="shell"/> slid <paramref name="distance"/> on along <paramref name="insertWorld"/> into <paramref name="gun"/>.</summary>
-        internal static void Start(GameObject shell, Transform gun, Vector3 insertWorld, float distance)
+        /// <summary>
+        /// Stays where it slid to (the last shell loaded, its base in the loading port, as a real tube shows it) until it is pushed on
+        /// (<see cref="PushOn"/>: the next shell going in) or taken (<see cref="Take"/>: the gun feeds it); the user, 2026-11-28: "i dont
+        /// see the shell when putting in, cant we ... push the 2nd one in but the 2nd one inside the gun disappears then".
+        /// </summary>
+        private bool _parks;
+        private Vector3 _way;
+
+        /// <summary>A drawn copy of <paramref name="shell"/> slid <paramref name="distance"/> on along <paramref name="insertWorld"/> into <paramref name="gun"/>; with <paramref name="park"/> it stays there.</summary>
+        internal static ShellSlideIn Start(GameObject shell, Transform gun, Vector3 insertWorld, float distance, bool park = false)
         {
             if (shell == null || gun == null || distance <= 0.002f)
             {
-                return;
+                return null;
             }
             ShellSlideIn slide = DrawnCopy(shell, gun);
-            slide._to = slide._from + gun.InverseTransformVector(insertWorld.normalized * distance);
+            slide._way = gun.InverseTransformVector(insertWorld.normalized);
+            slide._to = slide._from + slide._way * distance;
+            slide._parks = park;
+            return slide != null && slide.gameObject != null && slide.gameObject.activeInHierarchy ? slide : null;
+        }
+
+        /// <summary>A parked shell pushed <paramref name="distance"/> (m) on into the tube by the next one, and gone there.</summary>
+        internal void PushOn(float distance)
+        {
+            if (this == null)
+            {
+                return;
+            }
+            _from = transform.localPosition;
+            _to = _from + _way * distance;
+            _t = 0f;
+            _seconds = Seconds * 1.5f;
+            _turns = false;
+            _parks = false;
+        }
+
+        /// <summary>A parked shell fed out of the tube (the gun worked): gone at once.</summary>
+        internal void Take()
+        {
+            if (this != null)
+            {
+                Destroy(gameObject);
+            }
         }
 
         /// <summary>
@@ -93,7 +128,7 @@ namespace RavenfieldVR.Weapons
             {
                 transform.localRotation = Quaternion.Slerp(_fromTurn, _toTurn, u * u);
             }
-            if (u >= 1f)
+            if (u >= 1f && !_parks)
             {
                 Destroy(gameObject);
             }

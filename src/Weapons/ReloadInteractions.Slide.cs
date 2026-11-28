@@ -332,6 +332,7 @@ namespace RavenfieldVR.Weapons
             if (!_rackedBack && fraction >= (Data.EnBloc ? 0.5f : 0.8f))
             {
                 _rackedBack = true;
+                TakeParkedShell(); // (the tube's last shell, the one in sight at the port, is the one the stroke feeds)
                 bool spent = Ammo.SpentInChamber;
                 bool ejected = Ammo.RackBack();
                 _held.Sounds.Play(MechSound.SlideBack, RackPointWorld);
@@ -519,6 +520,10 @@ namespace RavenfieldVR.Weapons
         public void OnShot()
         {
             _shotFrame = Time.frameCount;
+            if (!Data.CyclesByHand)
+            {
+                TakeParkedShell(); // a self-loading shotgun's shot feeds the tube's last shell
+            }
             if (ShotCycles && !_racking)
             {
                 // (Within the time to the next shot, so automatic fire shows each one: 85% of the cooldown, 40-100 ms.)

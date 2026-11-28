@@ -237,6 +237,7 @@ Everything lives in `Ravenfield/BepInEx/config/com.qwavey.ravenfieldvr.cfg`; mos
 | `ExplosionDirt` | on | Dirt on your view from close explosions |
 | `TwoHandRecoilReduction` | 0.4 | How much a second hand on the gun tames recoil |
 | `WeaponWeight` | on | Long guns held in one hand droop and trail the wrist |
+| `ShowLongHolsters` | off | Also draw the long weapons on your back (off: they are not shown, only felt and grabbed; pistols and gear are shown) |
 | `ArmFatigue` | on | With `WeaponWeight`: a long gun held out in one hand for more than a few seconds tires the arm (more droop, a little waver); a second hand, the shoulder or lowering it rests it |
 | `SlowMotionHands` | Normal | In slow motion. Normal: your hands move at your real speed and what you let go of flies as in real time until it touches something (your gun, hands and body don't count). Slowed: your hands are slowed with the world, as in Boneworks (they trail a fast move and catch up when you stop; what you hold, throw or drop moves at the world's pace). Your head is never slowed, nor the menu laser and your walking direction; a fast swing drags the hand along at most 1.5 m behind. Also on the panel's Controls tab, with `ShowAdvanced` on ("Hands in slow motion") |
 | `FireSelector` | on | Semi/auto switching on automatic weapons |

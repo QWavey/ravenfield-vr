@@ -75,6 +75,19 @@ namespace RavenfieldVR.Weapons
 
         private float _refusedAt = -10f;
 
+        /// <summary>The last shell loaded into the tube, drawn at the loading port (null: none to show).</summary>
+        private ShellSlideIn _parkedShell;
+
+        /// <summary>How far (share of its length) a shell pushed home slides on from the end of its way in: its base just inside the port.</summary>
+        internal const float ParkedShellIn = 0.45f;
+
+        /// <summary>The parked shell fed out of the tube by the gun being worked (or the tube emptied otherwise).</summary>
+        private void TakeParkedShell()
+        {
+            _parkedShell?.Take();
+            _parkedShell = null;
+        }
+
         /// <summary>The last time a magazine caught on the well's lip (<see cref="Snags"/>): a knock at most every 0.4 s.</summary>
         private float _snagAt = -10f;
 
@@ -1106,6 +1119,9 @@ namespace RavenfieldVR.Weapons
                 return false;
             }
             prop.Rounds--;
+            // Seen going in: a copy glides from the hand into the port (it was gone from the hand at once; the user, 2026-11-28: "same for the
+            // side channel").
+            ShellSlideIn.Glide(prop.Go, Rig.GunBody, new RigidPose(port - Rig.UpWorld * 0.012f, prop.Go.transform.rotation), 0.12f);
             _held.Sounds.Play(MechSound.ShellIn, port, 0.7f);
             _held.Nudge(-Rig.UpWorld * 0.03f);
             off.Haptic(0.04f, 140f, 0.6f);
@@ -1340,8 +1356,12 @@ namespace RavenfieldVR.Weapons
                     {
                         // Into the tube for its whole length (ShellSlideIn): taken away where its short way in ended, a third of it was
                         // still out of the port and it vanished beside the gun.
+                        // The last one in stays in sight, its base just inside the loading port (ParkedShellIn), until the next pushes it on
+                        // into the tube, where it goes, or the gun feeds it (the user, 2026-11-28). A break action's chambers are left as they were.
                         float shellLength = Mathf.Abs(Vector3.Dot(prop.TipLocal - prop.BaseLocal, prop.InsertDirLocal));
-                        ShellSlideIn.Start(prop.Go, Rig.GunBody, SeatPose.TransformDirection(prop.InsertDirLocal), shellLength * 0.9f);
+                        Vector3 insertWorld = SeatPose.TransformDirection(prop.InsertDirLocal);
+                        _parkedShell?.PushOn(shellLength * 0.7f);
+                        _parkedShell = ShellSlideIn.Start(prop.Go, Rig.GunBody, insertWorld, shellLength * ParkedShellIn, park: Data.Action == ActionType.ShellFed);
                     }
                     if (prop.Rounds > 1 && Ammo.TubeRoom > 1 && ReferenceEquals(off.Held, prop))
                     {
