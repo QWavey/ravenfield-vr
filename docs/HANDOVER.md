@@ -2,7 +2,10 @@
 
 Where the work stands, for whoever picks it up next, a compacted session included. Kept current during a run; the detail is in `docs/Tasks.md` (the newest numbered entry) and the mechanisms in `docs/PROJECT_DOCUMENTATION.md`.
 
-## NEXT SESSION (the user, 2026-11-28): gun feel like H3VR (Hot Dogs, Horseshoes & Hand Grenades) mixed with Boneworks: first research how they do it and what they do better than the mod, ranked; then build. Earlier Boneworks study: tools/boneworks, reports/agents/boneworks-2026-10-16.
+## State 2026-11-28 midday (work-until-limit 85, gun feel like H3VR and Boneworks, Tasks 416; **1.19.48 INSTALLED** 12:47, hash checked, Defender clean; GitHub has v1.19.45)
+
+- Research: docs/research/h3vr-gun-feel.md, boneworks-gun-physics.md, h3vr2-gun-feel.md (H3VR 2 came out on Quest 2026-11-12; little on its gun handling is public), mod-gun-feel-today.md (the baseline). Most of both games' top lists the mod already had; built in 1.19.48 (offline, NOT tried in the headset): recoil recovery by grip state, shouldered climb about the stock's butt, the wrist as pivot otherwise, bursts that climb, hands far apart steadier, weight lagging a lift more than a lowering, a magazine snagging at the well's lip, the arm tiring under a long gun held out in one hand. All in HeldWeapon (RecoveryStiffness, ShoulderPivotShare, AddBurstClimb, SpreadKick, LiftDrive, StepFatigue) and ReloadInteractions.Snags; offline GunFeelTests. FIRST next time: ask the user how they feel in the headset (too much burst climb? the tiring?) and tune the constants.
+- Open from Tasks 415: the dust cover on a shot (needs a look in the game: the Garand is not CyclesByHand, so its fire clip plays), the double barrel (see Tasks 416 for the scout's findings).
 
 ## State 2026-11-28 (Tasks 415, the user's list after playing 1.19.45 on the Quest 3; **1.19.47 INSTALLED** (1.19.46 plus a log line naming each gun whose fire animation is cancelled), hash checked, Defender clean; GitHub has v1.19.45)
 
