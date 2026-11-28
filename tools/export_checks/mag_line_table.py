@@ -29,6 +29,11 @@ CHECKED = {'P320_p320_1', 'P320s_p320_1_s'}
 # its square top block back through the magazine catch; along the block's sides, straight down the gun, it comes out clear
 # (0 points beside the outline at 12% out; 2026-10-20).
 MANUAL = {'PPSh-41_PPSH_Stick': (6.5, 0.0)}
+# The P220 G R, T S and Eatchels (2026-11-28): their least line, -3 fore/aft (84 + 283 -> 9 + 225 by --both), misses the 60% rule
+# by a little, so the in-game fit ran and turned them 9-12 degrees (offline 468-866 points through the walls), and the user saw the
+# magazine go in through the handle. Taken by hand: the table's line also keeps the in-game fit off them.
+MANUAL.update({f: (-3.0, 0.0) for f in ('P220_G_R_P220_G_R', 'P220_T_S_P220_T_S', 'P220_Devil_Eatchel_P220_devil',
+                                        'P220_Eatchel_Gustav_P220_ANI')})
 # --both: a least on the search's edge (fore/aft 18, sideways 6) is taken only where a picture showed it right: the P320's
 # magazine sits canted in its model (seen from the front, -6 sideways follows it, -1.5 leaves its footprint; 2026-10-20).
 EDGE_OK = {'P320_p320_1', 'P320s_p320_1_s'}

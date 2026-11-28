@@ -353,6 +353,29 @@ namespace RavenfieldVR.Weapons
         /// <summary>Break-action or revolver: opens to load, no slide.</summary>
         private bool Breaks => Data.Action == ActionType.BreakOpen;
         private float Travel => Mathf.Max(0.005f, Data.SlideTravel.magnitude);
+
+        /// <summary>
+        /// A self-loading gun whose own fire animation never takes its slide or bolt back (the MWII "No script" guns: their script moved
+        /// it, and without it nothing went back on a shot; the user, 2026-11-28: "mwii m4 holo (no script) and many other guns still
+        /// dont go back when shooting"): the mod cycles it at each shot. A gun whose fire clip does move it keeps its clip.
+        /// </summary>
+        private bool ShotCycles => !Data.CyclesByHand && Data.TFireSlideBack < 0f && Rig.Slide != null && Data.SlideTravel.sqrMagnitude > 1e-6f
+                                   && Data.Action != ActionType.BreakOpen && Data.Action != ActionType.NoAmmo && !Data.SlideRestsBackInAnimation;
+
+        /// <summary>Time into the mod's shot cycle (game seconds; -1: none running) and how long it lasts.</summary>
+        private float _shotCycleT = -1f, _shotCycleLength = 0.08f;
+
+        /// <summary>The slide's share of its travel at <paramref name="u"/> (0-1) through a shot's cycle: all the way back in the first third, home in the rest.</summary>
+        internal static float ShotCycleShare(float u)
+        {
+            u = Mathf.Clamp01(u);
+            if (u < 0.3f)
+            {
+                return u / 0.3f;
+            }
+            float home = (u - 0.3f) / 0.7f;
+            return 1f - home * home * (3f - 2f * home);
+        }
         private Vector3 TravelDir => Data.SlideTravel.normalized;
 
         /// <summary>The magazine release only unlatches this gun's magazine (AkMagazinesStayIn: a curved magazine on a rifle).</summary>
@@ -1138,6 +1161,21 @@ namespace RavenfieldVR.Weapons
                     _returning = false;
                     _held.Nudge(Rig.AimWorld * (0.22f * Mathf.Clamp01(_returnSpeed / ReturnSlam)), 25f);
                     _returnSpeed = 0f;
+                }
+            }
+            else if (!_racking && _shotCycleT >= 0f)
+            {
+                // The mod's own cycle of a shot (ShotCycles): back fast, home with the spring, in the gun's time between shots.
+                _shotCycleT += dt * Time.timeScale;
+                float u = _shotCycleT / _shotCycleLength;
+                if (u >= 1f)
+                {
+                    _shotCycleT = -1f;
+                    _held.SlideOffset = 0f;
+                }
+                else
+                {
+                    _held.SlideOffset = Travel * ShotCycleShare(u);
                 }
             }
             else if (!_racking)

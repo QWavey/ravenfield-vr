@@ -70,7 +70,11 @@ namespace RavenfieldVR.Weapons
             { "M4A1 EOT#m4 eot", new Vector3(0.00000f, 0.02568f, -0.99967f) }, // M4A1_EOT_m4_eot: +13.5 fore/aft, +0.0 sideways from the export's line; 721 -> 104 points in the walls or out of the well
             { "M4A1#m4", new Vector3(0.00000f, -0.00050f, -1.00000f) }, // M4A1_m4: +15.0 fore/aft, +0.0 sideways from the export's line; 665 -> 51 points in the walls or out of the well
             { "NVO-228E#ACE 32", new Vector3(0.00896f, -0.08178f, -0.99661f) }, // NVO-228E_ACE_32: -13.5 fore/aft, +0.0 sideways from the export's line; 326 -> 156 points in the walls or out of the well
+            { "P220 Devil Eatchel#P220 devil", new Vector3(0.00126f, 0.26313f, -0.96476f) }, // P220_Devil_Eatchel_P220_devil: -3.0 fore/aft, +0.0 sideways from the export's line; set by hand from a picture
+            { "P220 Eatchel Gustav#P220 ANI", new Vector3(0.00126f, 0.26313f, -0.96476f) }, // P220_Eatchel_Gustav_P220_ANI: -3.0 fore/aft, +0.0 sideways from the export's line; set by hand from a picture
+            { "P220 G R#P220 G R", new Vector3(0.00126f, 0.26313f, -0.96476f) }, // P220_G_R_P220_G_R: -3.0 fore/aft, +0.0 sideways from the export's line; set by hand from a picture
             { "P220 G#P220 G", new Vector3(0.00215f, 0.25942f, -0.96576f) }, // P220_G_P220_G: -4.5 fore/aft, +0.0 sideways from the export's line; 341 -> 145 points in the walls or out of the well
+            { "P220 T S#P220 T S", new Vector3(0.00126f, 0.26313f, -0.96476f) }, // P220_T_S_P220_T_S: -3.0 fore/aft, +0.0 sideways from the export's line; set by hand from a picture
             { "P220#P220", new Vector3(0.00215f, 0.25942f, -0.96576f) }, // P220_P220: -4.5 fore/aft, +0.0 sideways from the export's line; 341 -> 145 points in the walls or out of the well
             { "P320#p320 1", new Vector3(0.10367f, 0.12626f, -0.98657f) }, // P320_p320_1: -15.0 fore/aft, -6.0 sideways from the export's line; 672 -> 157 points in the walls or out of the well
             { "P320s#p320 1 s", new Vector3(0.10367f, 0.12626f, -0.98657f) }, // P320s_p320_1_s: -15.0 fore/aft, -6.0 sideways from the export's line; 672 -> 157 points in the walls or out of the well

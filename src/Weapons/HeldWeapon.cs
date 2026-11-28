@@ -2057,6 +2057,33 @@ namespace RavenfieldVR.Weapons
         /// <summary>The twist's speed (deg/s) per unit of kick at most, either way: about 1.5 degrees on a pistol in one hand.</summary>
         internal const float RollKick = 50f;
 
+        /// <summary>Where the drawn grip was last frame against the hand (m), for <see cref="WatchOffHand"/>.</summary>
+        private Vector3 _lastGripOff;
+        private float _offHandSaidAt = -10f;
+        private int _offHandSaid;
+
+        /// <summary>
+        /// A drawn gun that jumps away from the hand (more than 4 cm in a frame, ending more than 6 cm off it) is logged with what moved
+        /// it: the user, 2026-11-28: "some guns when held and moved around sometimes glitch out of the hand, double barrels I think".
+        /// At most every 2 s, 20 a session.
+        /// </summary>
+        private void WatchOffHand(Vector3 handPos, Vector3 gripDrawn, bool passing)
+        {
+            Vector3 off = gripDrawn - handPos;
+            float jump = (off - _lastGripOff).magnitude;
+            _lastGripOff = off;
+            if (jump < 0.04f || off.magnitude < 0.06f || _offHandSaid >= 20 || Time.unscaledTime - _offHandSaidAt < 2f || Time.timeScale <= 0f)
+            {
+                return;
+            }
+            _offHandSaidAt = Time.unscaledTime;
+            _offHandSaid++;
+            Log.Info($"{Rig.Data.Key}: the drawn gun jumped {jump * 100f:0.0} cm off the hand ({off.magnitude * 100f:0.0} cm now): weight lag {_lagPos.magnitude * 100f:0.0} cm, "
+                     + $"recoil {_recoilWorld.magnitude * 100f:0.0} cm, world block {_blockBlend:0.00}, "
+                     + $"two-hand steer {_twoHandBlend:0.00}, droop {_sagWeight:0.00}, tired {Tired:0.00}{(passing ? ", held where passed" : "")}, hinge {HingeOpenness:0.00}, "
+                     + $"support {_system.Rig.Off.Role}, speed {_system.Rig.Dominant.BodyRelativeVelocity.magnitude:0.0} m/s.");
+        }
+
         /// <summary>How much of a shouldered gun's climb turns about the stock's butt rather than the grip (1 = the butt stays put).</summary>
         internal const float ShoulderPivotShare = 0.75f;
 
@@ -2346,6 +2373,7 @@ namespace RavenfieldVR.Weapons
                 }
             }
             GripWorld = new RigidPose(gripWorld, aimFrame);
+            WatchOffHand(hand.position, gripWorld, passHold.HasValue);
 
             // Anchor: put the root where it has to be for the (animated) gun body to land on desiredGunBody.
             Transform root = Weapon.transform;

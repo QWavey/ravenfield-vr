@@ -246,6 +246,22 @@ namespace RavenfieldVR.Tests
                     "Gun feel: hands further apart take more of the kick (1 one-handed)");
             }
 
+            // The mod's own shot cycle (a gun whose fire clip never takes its slide back): home at the start and the end, all the way back
+            // at a third, never past its travel.
+            System.Reflection.MethodInfo cycle = mod.GetType("RavenfieldVR.Weapons.ReloadInteractions")?.GetMethod("ShotCycleShare", flags);
+            Check(cycle != null, "Gun feel: ShotCycleShare found");
+            if (cycle != null)
+            {
+                float C(float u) => (float)cycle.Invoke(null, new object[] { u });
+                bool inRange = true;
+                for (float u = 0f; u <= 1.001f; u += 0.05f)
+                {
+                    inRange &= C(u) >= 0f && C(u) <= 1f;
+                }
+                Check(C(0f) == 0f && Math.Abs(C(0.3f) - 1f) < 1e-5f && C(1f) < 1e-5f && C(0.15f) > 0.4f && C(0.7f) < C(0.4f) && inRange,
+                    "Gun feel: a shot's cycle goes back fast and home with the spring");
+            }
+
             // A magazine turned too far at the well's mouth catches on the lip; lined up, aside, deeper or held some other way it does not.
             System.Reflection.MethodInfo snag = mod.GetType("RavenfieldVR.Weapons.ReloadInteractions")?.GetMethod("Snags", flags);
             Check(snag != null, "Gun feel: Snags found");

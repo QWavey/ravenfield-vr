@@ -505,6 +505,14 @@ namespace RavenfieldVR.Weapons
             bool clear = skin != null
                 ? before >= Mathf.Max(6, total / 100) && best <= before * 0.6f
                 : best <= before * 0.6f && (before - best >= 3 || best == 0 && before >= 2 && Mathf.Abs(bestAngle) <= 6.01f);
+            if (bestAngle != 0f && clear && d.Handgun && Mathf.Abs(bestAngle) > 6.01f)
+            {
+                // A pistol's well is short and its grip's walls close: offline (the real meshes, tools/export_checks) no pistol's line is
+                // more than 6 degrees off except those the offline table sets, and this count's 9-12 degrees on the P220 G R and T S
+                // went through the handle (offline 468-866 points in the walls against 84 along the analysed line; the user, 2026-11-28).
+                Log.Info($"{d.Key}: magazine line kept: the drawn-gun count asked for {bestAngle:0} deg, more than a pistol's well turns ({before}/{total} through, {best} at that tilt).");
+                clear = false;
+            }
             if (bestAngle != 0f && clear)
             {
                 d.MagEjectAxis = -(Quaternion.AngleAxis(bestAngle, right) * in0).normalized;
