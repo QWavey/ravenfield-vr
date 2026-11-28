@@ -359,8 +359,12 @@ namespace RavenfieldVR.Weapons
         /// it, and without it nothing went back on a shot; the user, 2026-11-28: "mwii m4 holo (no script) and many other guns still
         /// dont go back when shooting"): the mod cycles it at each shot. A gun whose fire clip does move it keeps its clip.
         /// </summary>
-        private bool ShotCycles => !Data.CyclesByHand && Data.TFireSlideBack < 0f && Rig.Slide != null && Data.SlideTravel.sqrMagnitude > 1e-6f
-                                   && Data.Action != ActionType.BreakOpen && Data.Action != ActionType.NoAmmo && !Data.SlideRestsBackInAnimation;
+        /// <remarks>
+        /// Also a gun whose idle animation holds its slide back (SlideRestsBackInAnimation: the mod draws it forward every frame, so its
+        /// fire clip's stroke never showed; the ARS Glock 19, the user, 2026-11-28: "doesnt go back when shooting").
+        /// </remarks>
+        private bool ShotCycles => !Data.CyclesByHand && (Data.TFireSlideBack < 0f || Data.SlideRestsBackInAnimation) && Rig.Slide != null
+                                   && Data.SlideTravel.sqrMagnitude > 1e-6f && Data.Action != ActionType.BreakOpen && Data.Action != ActionType.NoAmmo;
 
         /// <summary>Time into the mod's shot cycle (game seconds; -1: none running) and how long it lasts.</summary>
         private float _shotCycleT = -1f, _shotCycleLength = 0.08f;

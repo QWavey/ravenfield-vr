@@ -245,25 +245,41 @@ namespace RavenfieldVR.Weapons
         /// Throws one spent case (or a live round) out of the held weapon's ejection port. With magazines loaded by hand a live
         /// round racked out (and lost by the rack, LoseRoundOnRack) is that weapon's: picked up, it can be loaded again.
         /// </summary>
-        public static void Eject(HeldWeapon held, bool live = false)
+        public static void Eject(HeldWeapon held, bool live = false, bool byHand = false)
         {
             if (held != null)
             {
-                Eject(held.ActiveWeapon, held.ActiveRig, Rig.VRRig.Instance != null ? Rig.VRRig.Instance.Dominant.Velocity : Vector3.zero, live);
+                Eject(held.ActiveWeapon, held.ActiveRig, Rig.VRRig.Instance != null ? Rig.VRRig.Instance.Dominant.Velocity : Vector3.zero, live, byHand);
             }
+        }
+
+        /// <summary>
+        /// Where a gun with no casing particles (no port of its own) throws a case worked out by hand: over the chamber, on the bore line
+        /// level with its magazine's or tube's seat (or 8 cm ahead of the grip), a little up and to the right. The ARS M500 has none, and
+        /// pumped no shell came out (the user, 2026-11-28).
+        /// </summary>
+        internal static Vector3 GuessedPort(WeaponRigData d)
+        {
+            Vector3 aim = d.AimAxis.sqrMagnitude > 0.5f ? d.AimAxis.normalized : Vector3.forward;
+            Vector3 near = d.MagEjectAxis.sqrMagnitude > 0.5f ? d.MagSeat.position : d.GripPoint + aim * 0.08f;
+            Vector3 onBore = d.MuzzlePoint + aim * Vector3.Dot(near - d.MuzzlePoint, aim);
+            Vector3 right = Vector3.Cross(d.Up, aim).normalized;
+            return onBore + d.Up * 0.012f + right * 0.015f;
         }
 
         /// <summary>The same out of a gun in the free hand (it threw none: a pistol beside a rifle fired with no brass, a pump's shell stayed in nowhere).</summary>
         internal static void Eject(Weapon weapon, WeaponRig rig, Rig.VRHand hand) => Eject(weapon, rig, hand != null ? hand.Velocity : Vector3.zero, false);
 
-        private static void Eject(Weapon weapon, WeaponRig rig, Vector3 hand, bool live)
+        private static void Eject(Weapon weapon, WeaponRig rig, Vector3 hand, bool live, bool byHand = false)
         {
-            if (rig == null || !Ejects(weapon) || rig.GunBody == null)
+            // (Worked by hand, a gun with no casing particles throws its case too, from a guessed port; fired, it keeps the modder's choice.)
+            bool particles = weapon != null && Ejects(weapon);
+            if (rig == null || rig.GunBody == null || weapon == null || !particles && !byHand)
             {
                 return;
             }
             WeaponRigData d = rig.Data;
-            Transform port = PortOf(weapon);
+            Vector3 portAt = particles ? PortOf(weapon).position : rig.ToWorld(GuessedPort(d));
             Vector3 right = rig.DirToWorld(Vector3.Cross(d.Up, d.AimAxis).normalized);
             Vector3 up = rig.UpWorld, back = -rig.AimWorld;
             Vector3 velocity = hand + right * Random.Range(1.8f, 2.6f) + up * Random.Range(0.8f, 1.5f) + back * Random.Range(0.1f, 0.5f);
@@ -271,7 +287,7 @@ namespace RavenfieldVR.Weapons
             // motion over a frame, or on a swing the case came out a couple of centimetres behind the port (visual hunt, 2026-10-20).
             Vector3 lead = hand * Mathf.Min(Time.unscaledDeltaTime, 0.05f);
             Kind kind = KindOf(rig, weapon);
-            Case c = Spawn(kind, live, port.position + lead + right * 0.01f, Quaternion.LookRotation(right, up), velocity,
+            Case c = Spawn(kind, live, portAt + lead + right * 0.01f, Quaternion.LookRotation(right, up), velocity,
                 Random.insideUnitSphere * 25f + rig.DirToWorld(d.Up) * 10f, OwnShellOf(rig, kind));
             if (live && HandLoading.Enabled && VRConfig.LoseRoundOnRack.Value && kind != Kind.Shell)
             {

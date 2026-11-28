@@ -338,7 +338,7 @@ namespace RavenfieldVR.Weapons
                 off.Haptic(0.03f, 140f, 0.6f);
                 if (ejected || spent)
                 {
-                    Casings.Eject(_held, live: ejected); // a live round flies out, or the fired case a bolt or pump held
+                    Casings.Eject(_held, live: ejected, byHand: true); // a live round flies out, or the fired case a bolt or pump held
                 }
                 if (Data.EnBloc && Ammo.UsesDetachableMag && Ammo.MagInserted)
                 {
