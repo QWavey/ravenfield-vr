@@ -2,6 +2,8 @@
 
 Where the work stands, for whoever picks it up next, a compacted session included. Kept current during a run; the detail is in `docs/Tasks.md` (the newest numbered entry) and the mechanisms in `docs/PROJECT_DOCUMENTATION.md`.
 
+## State 2026-11-28 evening: **1.19.54 INSTALLED** 19:00 (Tasks 417-419 from the user's play: see those entries; open: K13 round behind a fresh magazine, ARS M500 hatch, the off-hand jump log lines)
+
 ## State 2026-11-28 midday (work-until-limit 85, gun feel like H3VR and Boneworks, Tasks 416; **1.19.51 INSTALLED** 13:15, hash checked, Defender clean; GitHub has v1.19.45)
 
 - Research: docs/research/h3vr-gun-feel.md, boneworks-gun-physics.md, h3vr2-gun-feel.md (H3VR 2 came out on Quest 2026-11-12; little on its gun handling is public), mod-gun-feel-today.md (the baseline). Most of both games' top lists the mod already had; built in 1.19.48-1.19.51 (offline, NOT tried in the headset): recoil recovery by grip state, shouldered climb about the stock's butt, the wrist as pivot otherwise, bursts that climb, hands far apart steadier, weight lagging a lift more than a lowering, a magazine snagging at the well's lip, the arm tiring under a long gun held out in one hand, a roll kick, suppressed guns flipping less; a double barrel's dropped live shell is the gun's again. Three Haiku reviews' fixes in; Weapons/ArmFatigue switches the tiring off. All in HeldWeapon (RecoveryStiffness, ShoulderPivotShare, AddBurstClimb, SpreadKick, LiftDrive, StepFatigue) and ReloadInteractions.Snags; offline GunFeelTests. The self-test's recoil line now says how soon one hand brings the gun back (tuning data). FIRST next time: ask the user how they feel in the headset (too much burst climb? the tiring?) and tune the constants.
