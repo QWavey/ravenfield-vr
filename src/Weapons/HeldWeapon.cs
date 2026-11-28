@@ -1719,6 +1719,9 @@ namespace RavenfieldVR.Weapons
             _recoilRotVel += new Vector2(-(180f * kick * climbShare + Random.Range(0f, 40f * random)), Random.Range(-25f, 25f) * random) * strength;
             PeakShotImpulse = Mathf.Max(PeakShotImpulse, 180f * kick * climbShare * strength);
             _burstClimb = AddBurstClimb(_burstClimb, kick * climbShare * strength, Random.Range(-1f, 1f) * random * strength);
+            // A little twist about the bore with each shot (H3VR's rotation kicks have roll too): a pistol in one hand most, held in
+            // two hands or a shoulder much less.
+            _recoilRollVel += Random.Range(-1f, 1f) * RollKick * kick * strength * (Supported || Shouldered ? 0.4f : 1f);
 
             // (Softer with the kick taken: braced or rested, the hand's thump was as full as ever while the gun moved less; scout.)
             float amp = Mathf.Clamp01((0.35f + kick * 0.15f) * Mathf.Clamp(strength / Mathf.Max(0.01f, VRConfig.RecoilStrength.Value), 0.5f, 1f));
@@ -2022,6 +2025,12 @@ namespace RavenfieldVR.Weapons
         /// <summary>How tired the arm shows: 0 to 1.</summary>
         private float Tired => Mathf.Max(0f, _fatigue);
 
+        /// <summary>The kick's twist about the bore (degrees) and its speed: a spring of its own, as stiff as the climb's.</summary>
+        private float _recoilRoll, _recoilRollVel;
+
+        /// <summary>The twist's speed (deg/s) per unit of kick at most, either way: about 1.5 degrees on a pistol in one hand.</summary>
+        internal const float RollKick = 50f;
+
         /// <summary>How much of a shouldered gun's climb turns about the stock's butt rather than the grip (1 = the butt stays put).</summary>
         internal const float ShoulderPivotShare = 0.75f;
 
@@ -2055,7 +2064,10 @@ namespace RavenfieldVR.Weapons
                 _recoilPos += _recoilPosVel * h;
                 _recoilRotVel += (-stiffness * _recoilRot - damping * _recoilRotVel) * h;
                 _recoilRot += _recoilRotVel * h;
+                _recoilRollVel += (-stiffness * _recoilRoll - damping * _recoilRollVel) * h;
+                _recoilRoll += _recoilRollVel * h;
             }
+            _recoilRoll = Mathf.Clamp(_recoilRoll, -8f, 8f);
             _burstClimb *= Mathf.Exp(-BurstRecovery(stiffness) * dt);
             if (_recoilRested && _recoilRot.sqrMagnitude < 0.01f && _recoilRotVel.sqrMagnitude < 1f && _recoilPos.sqrMagnitude < 1e-6f)
             {
@@ -2230,7 +2242,7 @@ namespace RavenfieldVR.Weapons
             // Recoil rotates the gun about its grip and pushes it back along the barrel: in the bore's frame (the palm's
             // frame is the same unless a sandbox pose turned the hand on the gun; then the kick followed the fingers).
             Vector2 kicked = _recoilRot + _burstClimb;
-            Quaternion recoil = Quaternion.Euler(kicked.x, kicked.y, 0f);
+            Quaternion recoil = Quaternion.Euler(kicked.x, kicked.y, _recoilRoll);
             Quaternion boreInGun = Quaternion.LookRotation(d.AimAxis, d.Up);
             Quaternion boreFrame = gunRot * boreInGun * recoil;
             Quaternion unkicked = gunRot;
