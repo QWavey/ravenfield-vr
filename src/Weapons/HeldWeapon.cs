@@ -2033,6 +2033,24 @@ namespace RavenfieldVR.Weapons
         /// <summary>A suppressed gun's climb against the same gun's unsuppressed (the weight at its muzzle).</summary>
         internal const float SuppressedClimb = 0.85f;
 
+        /// <summary>How many steps a recoil spring takes over <paramref name="dt"/>: 8 ms each at most (8 steps at most, the frame's 50 ms cap).</summary>
+        internal static int SpringSteps(float dt) => Mathf.Clamp(Mathf.CeilToInt(dt / 0.008f), 1, 8);
+
+        /// <summary>
+        /// One critically damped spring (stiffness <paramref name="k"/>) over <paramref name="dt"/>, stepped as StepRecoil steps the
+        /// kick's: for the offline checks that it settles and does not grow in a long frame.
+        /// </summary>
+        internal static void SpringStep(ref float x, ref float v, float k, float dt)
+        {
+            int steps = SpringSteps(dt);
+            float h = dt / steps, c = 2f * Mathf.Sqrt(k);
+            for (int i = 0; i < steps; i++)
+            {
+                v += (-k * x - c * v) * h;
+                x += v * h;
+            }
+        }
+
         /// <summary>The kick's twist about the bore (degrees) and its speed: a spring of its own, as stiff as the climb's.</summary>
         private float _recoilRoll, _recoilRollVel;
 
@@ -2064,7 +2082,7 @@ namespace RavenfieldVR.Weapons
             float damping = 2f * Mathf.Sqrt(stiffness), posDamping = 2f * Mathf.Sqrt(posStiffness);
             // In steps of 8 ms at most: the stiffer springs (up to 400) in one 50 ms step of a hitch grew instead of settling (review,
             // 2026-11-28; the old 150 just stayed stable).
-            int steps = Mathf.Clamp(Mathf.CeilToInt(dt / 0.008f), 1, 8);
+            int steps = SpringSteps(dt);
             float h = dt / steps;
             for (int i = 0; i < steps; i++)
             {

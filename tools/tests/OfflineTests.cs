@@ -188,6 +188,38 @@ namespace RavenfieldVR.Tests
             Check(b.x >= -9.0001f && b.x < -8f && Math.Abs(b.y) <= 3.6001f, "Gun feel: a long burst climbs to its cap and no further");
             Check((float)rec.Invoke(null, new object[] { 90f }) < (float)rec.Invoke(null, new object[] { 320f }), "Gun feel: the burst comes off quicker held better");
 
+            // The recoil spring, as StepRecoil steps it: at every stiffness of the grip states, in 11 ms frames and in 50 ms hitches, a kick
+            // settles (to under 2% of its peak in a second) and never grows; a stiffer hold settles sooner.
+            System.Reflection.MethodInfo spring = held.GetMethod("SpringStep", flags);
+            Check(spring != null, "Gun feel: SpringStep found");
+            if (spring != null)
+            {
+                float Settle(float k, float frame)
+                {
+                    float x = 0f, v = -100f, peak = 0f; // a kick of 100 deg/s
+                    for (float t = 0f; t < 1f; t += frame)
+                    {
+                        object[] a = { x, v, k, frame };
+                        spring.Invoke(null, a);
+                        x = (float)a[0];
+                        v = (float)a[1];
+                        peak = Math.Max(peak, Math.Abs(x));
+                        if (float.IsNaN(x) || Math.Abs(x) > 100f)
+                        {
+                            return float.MaxValue;
+                        }
+                    }
+                    return peak > 0f ? Math.Abs(x) / peak : float.MaxValue;
+                }
+                bool all = true;
+                foreach (float stiff in new[] { 90f, 150f, 200f, 210f, 260f, 320f, 400f })
+                {
+                    all &= Settle(stiff, 1f / 90f) < 0.02f && Settle(stiff, 0.05f) < 0.02f;
+                }
+                Check(all, "Gun feel: the recoil spring settles at every grip state, in 11 ms frames and 50 ms hitches alike");
+                Check(Settle(320f, 1f / 90f) < Settle(90f, 1f / 90f), "Gun feel: a stiffer hold settles sooner");
+            }
+
             System.Reflection.MethodInfo tire = held.GetMethod("StepFatigue", flags);
             Check(tire != null, "Gun feel: StepFatigue found");
             if (tire != null)
