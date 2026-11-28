@@ -1716,7 +1716,9 @@ namespace RavenfieldVR.Weapons
             // smaller impulses before made it a 1-degree flick hardly anyone saw in the headset (Tasks 238). A pistol's kick is
             // more flip than push, a heavy rifle's more push than flip.
             _recoilPosVel += new Vector3(0f, 0.1f * kick, -0.9f * kick * Mathf.Max(0.3f, 2f - climbShare)) * strength;
-            _recoilRotVel += new Vector2(-(180f * kick * climbShare + Random.Range(0f, 40f * random)), Random.Range(-25f, 25f) * random) * strength;
+            // A suppressor's weight out at the muzzle holds its flip down a little (c.loud off: the game's suppressed guns).
+            float muzzleWeight = c.loud ? 1f : SuppressedClimb;
+            _recoilRotVel += new Vector2(-(180f * kick * climbShare * muzzleWeight + Random.Range(0f, 40f * random)), Random.Range(-25f, 25f) * random) * strength;
             PeakShotImpulse = Mathf.Max(PeakShotImpulse, 180f * kick * climbShare * strength);
             _burstClimb = AddBurstClimb(_burstClimb, kick * climbShare * strength, Random.Range(-1f, 1f) * random * strength);
             // A little twist about the bore with each shot (H3VR's rotation kicks have roll too): a pistol in one hand most, held in
@@ -2024,6 +2026,9 @@ namespace RavenfieldVR.Weapons
 
         /// <summary>How tired the arm shows: 0 to 1.</summary>
         private float Tired => Mathf.Max(0f, _fatigue);
+
+        /// <summary>A suppressed gun's climb against the same gun's unsuppressed (the weight at its muzzle).</summary>
+        internal const float SuppressedClimb = 0.85f;
 
         /// <summary>The kick's twist about the bore (degrees) and its speed: a spring of its own, as stiff as the climb's.</summary>
         private float _recoilRoll, _recoilRollVel;
