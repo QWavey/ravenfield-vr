@@ -2079,20 +2079,14 @@ namespace RavenfieldVR.Weapons
                 stiffness *= 2f - SpreadKick(HandSpread()); // hands far apart bring it back quicker too
             }
             float posStiffness = stiffness * 1.25f;
-            float damping = 2f * Mathf.Sqrt(stiffness), posDamping = 2f * Mathf.Sqrt(posStiffness);
-            // In steps of 8 ms at most: the stiffer springs (up to 400) in one 50 ms step of a hitch grew instead of settling (review,
-            // 2026-11-28; the old 150 just stayed stable).
-            int steps = SpringSteps(dt);
-            float h = dt / steps;
-            for (int i = 0; i < steps; i++)
-            {
-                _recoilPosVel += (-posStiffness * _recoilPos - posDamping * _recoilPosVel) * h;
-                _recoilPos += _recoilPosVel * h;
-                _recoilRotVel += (-stiffness * _recoilRot - damping * _recoilRotVel) * h;
-                _recoilRot += _recoilRotVel * h;
-                _recoilRollVel += (-stiffness * _recoilRoll - damping * _recoilRollVel) * h;
-                _recoilRoll += _recoilRollVel * h;
-            }
+            // In steps of 8 ms at most (SpringStep): the stiffer springs (up to 400) in one 50 ms step of a hitch grew instead of
+            // settling (review, 2026-11-28; the old 150 just stayed stable). Each axis on its own, critically damped.
+            SpringStep(ref _recoilPos.x, ref _recoilPosVel.x, posStiffness, dt);
+            SpringStep(ref _recoilPos.y, ref _recoilPosVel.y, posStiffness, dt);
+            SpringStep(ref _recoilPos.z, ref _recoilPosVel.z, posStiffness, dt);
+            SpringStep(ref _recoilRot.x, ref _recoilRotVel.x, stiffness, dt);
+            SpringStep(ref _recoilRot.y, ref _recoilRotVel.y, stiffness, dt);
+            SpringStep(ref _recoilRoll, ref _recoilRollVel, stiffness, dt);
             if (Mathf.Abs(_recoilRoll) > 8f)
             {
                 _recoilRoll = Mathf.Sign(_recoilRoll) * 8f;
