@@ -233,6 +233,14 @@ namespace RavenfieldVR.Rig
             }
             var bones = new byte[vertexCount * 4];
             r.Read(bones, 0, bones.Length);
+            foreach (byte b in bones)
+            {
+                if (b > 15)
+                {
+                    // (The hand has 16 bones: a glove file naming another skinned wrongly with no word; glove scout, 2026-12-01.)
+                    throw new System.IO.InvalidDataException($"glove bone index {b} out of the hand's 16");
+                }
+            }
             for (int i = 0; i < vertexCount; i++)
             {
                 weights[i] = new BoneWeight
