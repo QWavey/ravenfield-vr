@@ -31,6 +31,8 @@ namespace RavenfieldVR.Rig
         private static readonly Vector3[] Grip = new Vector3[2];       // where the glove closes (world, on the surface)
         private static readonly Vector3[] LastRel = new Vector3[2];    // the hand against the body last frame, for the let-go speed
         private static Vector3 _pullVelocity;
+        /// <summary>VRRig.TurnedTotal as the holds last turned with it.</summary>
+        private static float _turnSeen;
         private static readonly Collider[] Hits = new Collider[48];
         /// <summary>The soldier the hands hold on for: another one (a takeover, a new life with no dead frame) ends the hold.</summary>
         private static Actor _holder;
@@ -104,6 +106,7 @@ namespace RavenfieldVR.Rig
                     Holding[i] = true;
                     RecheckAt[i] = Time.unscaledTime + 0.25f;
                     Anchor[i] = hand.Raw.position;
+                    _turnSeen = VRRig.TurnedTotal; // (turns from here on: not those made before it took hold)
                     Grip[i] = onSurface;
                     LastRel[i] = hand.Raw.position - player.transform.position;
                     hand.Haptic(0.05f, 120f, 0.5f);
@@ -117,6 +120,24 @@ namespace RavenfieldVR.Rig
             if (!Climbing || player == null || player.controller == null)
             {
                 return;
+            }
+            // Turned since the last frame (a snap or smooth turn, about the head): the holds turn with the player, as the hands do. Left in
+            // the world, a 30 degree snap swung the hands 20 cm from them and the body was pulled after them in a frame, and let go then,
+            // flung at up to 5 m/s (rig scout, 2026-12-01).
+            float turned = VRRig.TurnedTotal - _turnSeen;
+            _turnSeen = VRRig.TurnedTotal;
+            if (Mathf.Abs(turned) > 1e-3f && rig.Head != null)
+            {
+                Quaternion q = Quaternion.AngleAxis(turned, Vector3.up);
+                Vector3 pivot = rig.Head.position;
+                for (int i = 0; i < 2; i++)
+                {
+                    if (Holding[i])
+                    {
+                        Anchor[i] = pivot + q * (Anchor[i] - pivot);
+                        LastRel[i] = q * LastRel[i];
+                    }
+                }
             }
             // The body moved so each holding hand is back where it took hold: the mean of their pulls.
             Vector3 pull = Vector3.zero, handSpeed = Vector3.zero;

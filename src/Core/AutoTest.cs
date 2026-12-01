@@ -3120,7 +3120,8 @@ namespace RavenfieldVR.Core
             int shown = w.animator.GetInteger(Weapon.LOADED_AMMO_PARAMETER_HASH);
             // Where the mod moves the slide part itself it stays back whatever the animator shows (the ARS Glock 19's
             // animator is driven by a script of its own).
-            bool modSlide = held.ActiveRig.Data.SlidePath != null && held.SlideOffset > 0.0005f;
+            // (Held back: most of its travel, not a shot's cycle passing by, which also moves it for 40-100 ms; test review, 2026-12-01.)
+            bool modSlide = held.ActiveRig.Data.SlidePath != null && held.SlideOffset > 0.9f * held.ActiveRig.Data.SlideTravel.magnitude;
             report($"slide locked with a magazine in ({ammo.MagRounds} rounds): the animator shows {shown} loaded ({(shown == 0 ? "slide held back" : modSlide ? "the mod holds the slide part back" : "THE SLIDE RUNS FORWARD")})");
             // (A belt gun's animator is told the box's rounds, slide or no slide: it draws its belt by them; HoldSlideLockPose.)
             bool beltDrawn = ammo.HasCover && ammo.MagInserted;

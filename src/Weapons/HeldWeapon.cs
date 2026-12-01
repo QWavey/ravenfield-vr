@@ -1604,6 +1604,10 @@ namespace RavenfieldVR.Weapons
         /// </summary>
         private bool TakeSightLookedThrough(Transform head, Vector3 eyeL, Vector3 eyeR)
         {
+            if (Core.AutoTest.Requested)
+            {
+                return false; // (the self-test sweeps the sight modes itself: its scripted eye passing other sights undid its switches; test review)
+            }
             SightLine[] sights = Rig.Data.Sights;
             Weapon w = Weapon != null ? Weapon.GetActiveSubWeapon() ?? Weapon : null; // (as the game switches: the active sub weapon's, its parent's when shared)
             if (sights == null || sights.Length < 2 || w == null || !w.HasAnyAltSightModes())

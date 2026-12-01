@@ -833,7 +833,7 @@ namespace RavenfieldVR.Net
                     {
                         break; // (one takes a vehicle for himself, or gives it to the host: no other word; the host names anyone)
                     }
-                    if (ById.TryGetValue(id, out Shared s) && Finite(pos) && Finite(vel))
+                    if (ById.TryGetValue(id, out Shared s) && s.V != null && Finite(pos) && Finite(vel)) // (gone the frame it was handed over: it threw, the word lost; scout)
                     {
                         if (owner == 0 && sender != 0 && sender != s.Owner)
                         {

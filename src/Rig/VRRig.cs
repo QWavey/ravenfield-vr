@@ -832,8 +832,15 @@ namespace RavenfieldVR.Rig
             else
             {
                 Yaw += degrees;
+                TurnedTotal += degrees;
             }
         }
+
+        /// <summary>
+        /// Every degree the player has been turned about the head on foot (snap, smooth, platforms), summed: what is held in the world against
+        /// the hands (a climb's holds) turns by its change, whenever it reads it in the frame.
+        /// </summary>
+        internal static float TurnedTotal;
 
         /// <summary>Self-test: added to the head's position for room-scale walking (the virtual headset never sways).</summary>
         internal static Vector3 TestHeadOffset;
