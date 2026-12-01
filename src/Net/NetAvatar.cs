@@ -162,7 +162,22 @@ namespace RavenfieldVR.Net
         {
             ByIk.Clear();
             Heads.Clear(); // (keyed by remote, each holding a bone of the old scene; scout)
-            Inventories.Clear(); // (the copies went with the scene, or with their soldiers)
+            // (Destroyed here too: a clear before the scene goes (a match start) left copies on soldiers that outlived it; net scout.)
+            foreach (Carried[] carried in Inventories.Values)
+            {
+                if (carried == null)
+                {
+                    continue;
+                }
+                foreach (Carried c in carried)
+                {
+                    if (c != null && c.Copy != null)
+                    {
+                        Object.Destroy(c.Copy);
+                    }
+                }
+            }
+            Inventories.Clear();
         }
 
         /// <summary>

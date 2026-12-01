@@ -74,7 +74,8 @@ namespace RavenfieldVR.Net
                 // What did not fit (no such gun now, a full or endless reserve, dead): back to the giver, once (the magazine was gone
                 // from his hand and its rounds with it; inventions review, 2026-11-14).
                 NetSession session = NetGame.SessionNow;
-                if (session != null && session.State == NetState.Connected)
+                // (Only while the giver is still in: left, his number may be a newcomer's, who got the rounds; net scout.)
+                if (session != null && session.State == NetState.Connected && session.Player(sender) != null)
                 {
                     Out.Reset();
                     Out.String(entry, 120);

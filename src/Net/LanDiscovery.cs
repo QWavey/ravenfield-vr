@@ -92,7 +92,23 @@ namespace RavenfieldVR.Net
 
         private static void Announce()
         {
-            if (!(Multiplayer.Hosting && !Multiplayer.OverSteam && HostPort > 0) || Time.unscaledTime < _nextBeacon)
+            if (!(Multiplayer.Hosting && !Multiplayer.OverSteam && HostPort > 0))
+            {
+                if (_sender != null)
+                {
+                    // (Hosting over: the broadcast socket let go; it stayed bound until the game closed; net scout, 2026-12-01.)
+                    try
+                    {
+                        _sender.Close();
+                    }
+                    catch (System.Exception)
+                    {
+                    }
+                    _sender = null;
+                }
+                return;
+            }
+            if (Time.unscaledTime < _nextBeacon)
             {
                 return;
             }
