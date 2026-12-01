@@ -299,6 +299,9 @@ namespace RavenfieldVR.Net
         /// <summary>The host's "back to the menu" came while this PC was loading his match: followed once it is loaded.</summary>
         private static bool _backPending;
 
+        /// <summary>The host's match end told while this PC was still loading (its winner), shown once the map is in (-9: none).</summary>
+        private static int _pendingWinner = -9;
+
         /// <summary>The match that is on, as it is told to who joins (and what the list shows of it).</summary>
         private static void RememberStart(MapEntryData entry, GameModeParameters p)
         {
@@ -1491,6 +1494,7 @@ namespace RavenfieldVR.Net
         private static void StartFromHost(ref NetReader r)
         {
             _backPending = false; // (a new start from him: the earlier leaving is no longer the last word)
+            _pendingWinner = -9;
             bool custom = r.Bool();
             string scene = r.String(512);
             string modeName = r.String(128);
@@ -2058,6 +2062,29 @@ namespace RavenfieldVR.Net
                 return;
             }
             ShowPendingDrops();
+            if (_pendingWinner != -9)
+            {
+                // (The host's end came while this PC loaded: kept, the joined player never saw who won; match scout, 2026-12-01.)
+                int won = _pendingWinner;
+                _pendingWinner = -9;
+                if (_backPending)
+                {
+                    UI.UISystem.Instance?.Notice?.Show(won < 0 ? "The match ended in a draw." : $"The match ended: team {(won == 0 ? "Eagle" : "Raven")} won.", 6f);
+                }
+                else if (!VictoryUi.GameHasEnded())
+                {
+                    _takingEnd = true;
+                    try
+                    {
+                        VictoryUi.EndGame(won);
+                        EndTaken = true;
+                    }
+                    finally
+                    {
+                        _takingEnd = false;
+                    }
+                }
+            }
             if (_backPending)
             {
                 _backPending = false;
@@ -2292,6 +2319,10 @@ namespace RavenfieldVR.Net
                         }
                     }
                 }
+            }
+            if (ended && points == null && _loading)
+            {
+                _pendingWinner = winner; // (shown once the map is in: see the frame's check)
             }
             if (ended && points != null && !VictoryUi.GameHasEnded())
             {
