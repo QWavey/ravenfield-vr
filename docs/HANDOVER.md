@@ -2,6 +2,10 @@
 
 Where the work stands, for whoever picks it up next, a compacted session included. Kept current during a run; the detail is in `docs/Tasks.md` (the newest numbered entry) and the mechanisms in `docs/PROJECT_DOCUMENTATION.md`.
 
+## State 2026-12-01 night: **1.19.71 INSTALLED and released (v1.19.71)**; work-until-limit 85 run (Tasks 422) going on, offline only (the game counts as running: no game, vrshots or install unasked); run files .claude/wul-raven-*
+
+- Tasks 422: (1) the mod's shot cycle no longer moves a charging handle that stays forward on a real gun (HandleStaysOnShot); (2) a round modelled on the bolt/slide (K13, P220/1911 families) shows only while chambered (ApplyBoltRounds). Then many scout rounds, all in Tasks 422.
+
 ## State 2026-12-01 later: **1.19.71 BUILT, not installed** (dist/RavenfieldVR-Setup-1.19.71.exe; the user plays 1.19.70; the game counts as running always: install only when asked)
 
 - After 1.19.70 (all in Tasks 421): a hidden name is never sent to the other side, rejoin fixes, rack-sound split hardened, LAN/handover/avatar fixes, splitscreen pad/keyboard fixes, cockpit rim fallback, sound analysis ties and per-level lookups, second weapon put-away exception-safe.
