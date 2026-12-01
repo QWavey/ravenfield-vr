@@ -1144,7 +1144,7 @@ namespace RavenfieldVR.Weapons
             return n >= PathHits.Length; // (a full buffer: cast to be sure)
         }
 
-        private static readonly RaycastHit[] WallHits = new RaycastHit[16];
+        private static readonly RaycastHit[] WallHits = new RaycastHit[32]; // (32 as BashHits: 16 filled in a crowd and the wall behind was dropped; scout)
 
         /// <summary>
         /// The nearest wall on the blade's path that blocks a blow (<see cref="BlocksBlow"/>), as the game's cast measures it (from its
@@ -1303,7 +1303,13 @@ namespace RavenfieldVR.Weapons
                 for (int k = count - 1; k >= 0 && !carried; k--)
                 {
                     Vector3 at = Vector3.Lerp(butt, muzzle, k / (float)(count - 1));
-                    float speed = (at - body.TransformPoint(_bashInRig[k])).magnitude / dt;
+                    float moved = (at - body.TransformPoint(_bashInRig[k])).magnitude;
+                    if (moved > 0.25f)
+                    {
+                        carried = true; // (a tracking jump, not a swing: 30 cm in a frame read as 72 m/s and a full blow; melee scout, 2026-12-01)
+                        break;
+                    }
+                    float speed = moved / dt;
                     if (speed <= need)
                     {
                         continue;
