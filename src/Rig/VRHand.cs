@@ -55,7 +55,14 @@ namespace RavenfieldVR.Rig
         public HandRole Role = HandRole.Free;
 
         /// <summary>Opaque reference to the object held in the current role (magazine prop, grabbed control…).</summary>
-        public object Held;
+        public object Held
+        {
+            // (A held Unity object destroyed without its own release (a scene change, the game's clean-up) counts as nothing held: kept,
+            // every "holds something" test kept the hand from grabbing again; hands scout, 2026-12-01.)
+            get => _held is UnityEngine.Object o && o == null ? null : _held;
+            set => _held = value;
+        }
+        private object _held;
 
         private const int HistoryLength = 10;
         private readonly Vector3[] _velHistory = new Vector3[HistoryLength];

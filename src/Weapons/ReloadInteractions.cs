@@ -716,6 +716,12 @@ namespace RavenfieldVR.Weapons
             {
                 _pumpHoldTracked = false; // (a hold of the pump measures its pull from its own grab)
             }
+            if (_coverHeld && off.Role != HandRole.Hinge)
+            {
+                // (The hand no longer on the cover, its release cut short (a throw in Release, the role healed to Free): let go of it here,
+                // or the cover froze part open and never settled or flicked shut; reload-parts scout, 2026-12-01.)
+                EndCover(off);
+            }
             switch (off.Role)
             {
                 case HandRole.Foregrip:

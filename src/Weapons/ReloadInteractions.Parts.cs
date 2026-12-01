@@ -731,6 +731,10 @@ namespace RavenfieldVR.Weapons
             {
                 // (No way along it at all: back along the gun's length, the cover's own, as a cover swings on a cross axis.)
                 Vector3 way = lever > 1e-4f ? rest / lever : Vector3.ProjectOnPlane(Vector3.back, axis).normalized;
+                if (way.sqrMagnitude < 0.5f)
+                {
+                    way = Vector3.ProjectOnPlane(Vector3.up, axis).normalized; // (a lengthwise hinge: back lies along it, and the cover never lifted; scout)
+                }
                 pivot = grab - way * Shortest;
                 rest = way * Shortest;
             }
