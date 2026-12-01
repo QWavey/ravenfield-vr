@@ -2,6 +2,10 @@
 
 Where the work stands, for whoever picks it up next, a compacted session included. Kept current during a run; the detail is in `docs/Tasks.md` (the newest numbered entry) and the mechanisms in `docs/PROJECT_DOCUMENTATION.md`.
 
+## State 2026-12-01 later: **1.19.71 BUILT, not installed** (dist/RavenfieldVR-Setup-1.19.71.exe; the user plays 1.19.70; the game counts as running always: install only when asked)
+
+- After 1.19.70 (all in Tasks 421): a hidden name is never sent to the other side, rejoin fixes, rack-sound split hardened, LAN/handover/avatar fixes, splitscreen pad/keyboard fixes, cockpit rim fallback, sound analysis ties and per-level lookups, second weapon put-away exception-safe.
+
 ## State 2026-12-01 evening: **1.19.70 INSTALLED** 18:26 (hash checked) and **on GitHub** (v1.19.70 release, branch tasks-98-113 pushed); the user plays it with a friend now: no game runs or installs from here until they say so
 
 - Tasks 421 (the user's list mid-run): names hidden from the enemy team (HideNameFromEnemies, on), in-headset friend invites + incoming invitation rows + Steam "Join game" (rich presence connect), turret grip glow boxed (the aim never ran while it threw), ARS M500 (Bot Friendly) pumped at its forend, rack sounds split for a home clip or pull clip holding the whole rack, a joined player rejoins by itself after a lost line.
