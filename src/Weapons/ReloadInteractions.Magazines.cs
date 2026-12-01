@@ -149,8 +149,13 @@ namespace RavenfieldVR.Weapons
         {
             MagazineProp palmed = _palmed;
             _palmed = null;
-            if (palmed == null || palmed.Go == null)
+            if (palmed == null)
             {
+                return;
+            }
+            if (palmed.Go == null)
+            {
+                palmed.Despawn(); // (gone with its scene: its rounds back to the reserve, as DropPalmed does; magazine scout, 2026-12-01)
                 return;
             }
             if (off.Held == null && off.GrabHeld)
@@ -595,7 +600,7 @@ namespace RavenfieldVR.Weapons
                     }
                     else
                     {
-                        palmed.Destroy();
+                        palmed.Despawn(); // (its rounds back)
                     }
                 }
                 off.Haptic(0.03f, 90f, 0.4f);
@@ -1223,7 +1228,7 @@ namespace RavenfieldVR.Weapons
             float length = Vector3.Dot(prop.TipLocal - prop.BaseLocal, prop.InsertDirLocal);
             Vector3 oldBase = seat.TransformPoint(prop.TipLocal) - insert * length;
             RigidPose hold = prop.HoldPose(off);
-            hold = new RigidPose(hold.position + _held.InertiaLag, hold.rotation); // (as the rail: against the gun as carried, or a swing struck the old one)
+            hold = new RigidPose(hold.position + _held.InertiaLag + _held.RecoilShift, hold.rotation); // (as the rail, its recoil shift too: against the gun as carried, or a swing struck the old one)
             Vector3 rel = hold.TransformPoint(prop.TipLocal) - oldBase;
             float along = Vector3.Dot(rel, insert);
             float lateral = Vector3.ProjectOnPlane(rel, insert).magnitude;
