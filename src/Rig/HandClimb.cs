@@ -32,7 +32,7 @@ namespace RavenfieldVR.Rig
         private static readonly Vector3[] LastRel = new Vector3[2];    // the hand against the body last frame, for the let-go speed
         private static Vector3 _pullVelocity;
         /// <summary>VRRig.TurnedTotal as the holds last turned with it.</summary>
-        private static float _turnSeen;
+        private static double _turnSeen;
         private static readonly Collider[] Hits = new Collider[48];
         /// <summary>The soldier the hands hold on for: another one (a takeover, a new life with no dead frame) ends the hold.</summary>
         private static Actor _holder;
@@ -125,7 +125,7 @@ namespace RavenfieldVR.Rig
             // Turned since the last frame (a snap or smooth turn, about the head): the holds turn with the player, as the hands do. Left in
             // the world, a 30 degree snap swung the hands 20 cm from them and the body was pulled after them in a frame, and let go then,
             // flung at up to 5 m/s (rig scout, 2026-12-01).
-            float turned = VRRig.TurnedTotal - _turnSeen;
+            float turned = (float)(VRRig.TurnedTotal - _turnSeen);
             _turnSeen = VRRig.TurnedTotal;
             if (Mathf.Abs(turned) > 1e-3f && rig.Head != null)
             {
