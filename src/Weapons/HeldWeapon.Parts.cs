@@ -79,6 +79,7 @@ namespace RavenfieldVR.Weapons
             ApplyTrigger(d);
             TickTriggerReset();
             ApplyChamberShells(d);
+            ApplyBoltRounds(d);
             ApplySightParts();
 
             AmmoState ammo = ActiveAmmo ?? Ammo;
@@ -437,6 +438,103 @@ namespace RavenfieldVR.Weapons
         }
 
         /// <summary>The chamber shells back as the gun had them: let go, or reloaded by the flat animation.</summary>
+        /// <summary>A single round's name (a chamber round modelled on the bolt), as the analyzer's RoundName.</summary>
+        private static readonly System.Text.RegularExpressions.Regex BoltRoundName = new System.Text.RegularExpressions.Regex(
+            @"(^|[^a-z])(bullets?|rounds?|cartridges?|shells?|ammo)($|[^a-z])|子弹|弹头", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+        private List<Renderer> _boltRounds;
+        private bool _boltRoundsHidden;
+
+        /// <summary>
+        /// A round modelled on the slide or bolt (the K13's '416F QJ/shell 556 ammo nato'): drawn only while a round is chambered. Always
+        /// drawn, it rode back with the bolt locked open on an empty gun and stood behind the fresh magazine, on top of it (the user,
+        /// 2026-11-28 and 2026-12-01: "the bullet behind the mag is still occuring", the K13 scope variants when empty).
+        /// </summary>
+        private void ApplyBoltRounds(WeaponRigData d)
+        {
+            if (_boltRounds == null)
+            {
+                _boltRounds = new List<Renderer>();
+                foreach (Transform part in new[] { Rig.Slide, Rig.Bolt })
+                {
+                    if (part == null)
+                    {
+                        continue;
+                    }
+                    foreach (Renderer r in part.GetComponentsInChildren<Renderer>(true))
+                    {
+                        if (r != null && !_boltRounds.Contains(r) && !IsMagazinePart(r.transform) && NamedRound(r.transform, part))
+                        {
+                            _boltRounds.Add(r);
+                        }
+                    }
+                }
+                if (_boltRounds.Count > 0)
+                {
+                    Log.InfoOnce("boltround:" + d.Key, $"{d.Key}: {_boltRounds.Count} round(s) modelled on its slide or bolt ('{_boltRounds[0].name}'): drawn only while a round is chambered.");
+                }
+            }
+            if (_boltRounds.Count == 0)
+            {
+                return;
+            }
+            AmmoState ammo = ActiveAmmo ?? Ammo;
+            bool manual = ammo != null && ammo.Participates && VRConfig.ReloadNow == ReloadMode.Manual && (Weapon == null || !Weapon.reloading);
+            bool hide = manual && !ammo.Chambered && d.Action != ActionType.BreakOpen;
+            if (hide == _boltRoundsHidden)
+            {
+                return;
+            }
+            _boltRoundsHidden = hide;
+            foreach (Renderer r in _boltRounds)
+            {
+                if (r != null)
+                {
+                    r.forceRenderingOff = hide;
+                }
+            }
+        }
+
+        /// <summary>Whether this part or one of its parents up to <paramref name="top"/> is named as a single round.</summary>
+        private static bool NamedRound(Transform t, Transform top)
+        {
+            for (Transform p = t; p != null && p != top; p = p.parent)
+            {
+                if (BoltRoundName.IsMatch(p.name))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private bool IsMagazinePart(Transform t)
+        {
+            foreach (Transform m in Rig.MagazineParts)
+            {
+                if (m != null && t.IsChildOf(m))
+                {
+                    return true;
+                }
+            }
+            return Rig.Magazine != null && t.IsChildOf(Rig.Magazine);
+        }
+
+        private void RestoreBoltRounds()
+        {
+            if (_boltRounds != null && _boltRoundsHidden)
+            {
+                foreach (Renderer r in _boltRounds)
+                {
+                    if (r != null)
+                    {
+                        r.forceRenderingOff = false;
+                    }
+                }
+            }
+            _boltRoundsHidden = false;
+        }
+
         private void RestoreChamberShells()
         {
             if (!_chambersApplied)

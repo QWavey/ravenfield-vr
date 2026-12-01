@@ -3249,6 +3249,7 @@ namespace RavenfieldVR.Weapons
             }
             HingeOpenness = 0f;
             RestoreChamberShells();
+            RestoreBoltRounds();
             RestoreSightParts();
             foreach (Renderer r in _scopeLenses)
             {
