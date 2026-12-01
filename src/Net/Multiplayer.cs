@@ -312,6 +312,11 @@ namespace RavenfieldVR.Net
                 Say("Steam is not running.");
                 return;
             }
+            if (lobby != 0 && lobby == Lobby && Active)
+            {
+                Say("You are already in this game."); // (joined again, the game was left and joined anew, or lost if the join failed; scout)
+                return;
+            }
             End("Joining ...");
             OwnJoin();
             _rejoinLobby = lobby;
@@ -325,7 +330,7 @@ namespace RavenfieldVR.Net
                 {
                     if (host != 0)
                     {
-                        _lobbies?.LeaveStale(_lobbies.Current); // (the lobby just entered; as for hosting, also with another game begun)
+                        _lobbies?.LeaveStale(lobby); // (the lobby this late answer entered, not the one in use now: Current left a game joined since; flow scout)
                     }
                     return;
                 }
@@ -353,6 +358,10 @@ namespace RavenfieldVR.Net
             {
                 StillWaiting();
                 return;
+            }
+            if (!_rejoining)
+            {
+                ForgetRejoin(); // (a join of his own: a rejoin still pending to the last game does not fire after it; flow scout)
             }
             End("Not in a game.");
             try
