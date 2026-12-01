@@ -547,7 +547,7 @@ namespace RavenfieldVR.Rig
         {
             float now = Time.unscaledTime;
             Vector3 sum = Vector3.zero;
-            Vector3 peak = Vector3.zero;
+            Vector3 peak = Vector3.zero, second = Vector3.zero;
             int n = 0;
             for (int i = 0; i < HistoryLength; i++)
             {
@@ -558,13 +558,27 @@ namespace RavenfieldVR.Rig
                 sum += history[i];
                 if (history[i].sqrMagnitude > peak.sqrMagnitude)
                 {
+                    second = peak;
                     peak = history[i];
+                }
+                else if (history[i].sqrMagnitude > second.sqrMagnitude)
+                {
+                    second = history[i];
                 }
                 n++;
             }
             if (n == 0)
             {
                 return history[(_historyIndex + HistoryLength - 1) % HistoryLength];
+            }
+            if (n >= 3 && peak.sqrMagnitude > 4f && second.sqrMagnitude < 0.25f * peak.sqrMagnitude)
+            {
+                // A lone peak, no other sample within half its speed: tracking found again (a jump), not the top of a swing, which builds up
+                // over several. Left out of the average and of the lean, or one sample set the throw: a 3 m/s swing threw at 14 (throw scout,
+                // 2026-12-01).
+                sum -= peak;
+                n--;
+                peak = second;
             }
             Vector3 avg = sum / n;
             // Blend toward the peak: releases happen slightly after the fastest point of the swing.

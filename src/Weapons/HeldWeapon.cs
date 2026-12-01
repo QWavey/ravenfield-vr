@@ -1673,6 +1673,9 @@ namespace RavenfieldVR.Weapons
         private float _nearAimSince = -1f;
         private float _gameAimMissSince = -1f;
 
+        /// <summary>The missed-aim and game-aim lines said for this held gun (a flag: a key built each frame to ask the log was garbage each frame).</summary>
+        private bool _missedAimSaid, _gameAimSaid;
+
         /// <summary>
         /// Once a gun: the mod aims but the game has not taken the aim for half a second (its own aim pose and scope follow the game's): logged
         /// with why the game may refuse it (a reload flag left set, CanBeAimed false). For the MGs whose aim pose never played (2026-12-01).
@@ -1680,7 +1683,7 @@ namespace RavenfieldVR.Weapons
         private void WatchGameAim(bool aim)
         {
             Weapon w = Weapon != null ? Weapon.GetActiveSubWeapon() ?? Weapon : null;
-            if (!aim || w == null || w.aiming || Log.Logged("gameaim:" + Rig.Data.Key))
+            if (!aim || w == null || w.aiming || _gameAimSaid)
             {
                 _gameAimMissSince = -1f;
                 return;
@@ -1691,6 +1694,7 @@ namespace RavenfieldVR.Weapons
             }
             else if (Time.unscaledTime - _gameAimMissSince > 0.5f)
             {
+                _gameAimSaid = true;
                 Log.InfoOnce("gameaim:" + Rig.Data.Key, $"{Rig.Data.Key}: aimed through its sight but the game has not taken the aim: reloading {w.reloading}, can be aimed {w.CanBeAimed()}, "
                     + $"its actor aiming {(w.user != null ? w.user.IsAiming().ToString() : "no actor")}.");
             }
@@ -1702,7 +1706,7 @@ namespace RavenfieldVR.Weapons
         /// </summary>
         private void WatchMissedAim(Transform head, bool aim)
         {
-            if (aim || Log.Logged("missedaim:" + Rig.Data.Key))
+            if (aim || _missedAimSaid)
             {
                 _nearAimSince = -1f;
                 return;
@@ -1721,6 +1725,7 @@ namespace RavenfieldVR.Weapons
             }
             else if (Time.unscaledTime - _nearAimSince > 0.5f)
             {
+                _missedAimSaid = true;
                 Weapon w = Weapon;
                 Log.InfoOnce("missedaim:" + Rig.Data.Key, $"{Rig.Data.Key}: the head held behind the gun along its barrel, no aim taken: the eye {(AimMiss < 1f ? $"{AimMiss * 100f:0.0} cm" : "far")} off the sight line "
                     + $"(4.5 at most), {AimAngle:0} deg off it (25 at most); {(Rig.Data.HasEyePoint ? "an eye point" : "no eye point: the bore line")}, {(Rig.Data.Sights != null ? Rig.Data.Sights.Length : 0)} sight(s), mode {(w != null ? w.GetSightModeIndex() : -1)}.");
