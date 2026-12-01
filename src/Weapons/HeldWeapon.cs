@@ -1880,7 +1880,7 @@ namespace RavenfieldVR.Weapons
             {
                 _system.Rig.Off.Haptic(0.12f, 90f, amp * 0.6f); // the whole launcher thumps, whichever hand is on it
             }
-            _system.Rig.ShakeView(kick * (c.loud ? 1f : 0.6f)); // a suppressed gun jolts less (Tasks 211)
+            _system.Rig.ShakeView(kick * (c.loud ? 1f : 0.6f) * Mathf.Clamp01(VRConfig.RecoilStrength.Value)); // a suppressed gun jolts less (Tasks 211); none with recoil off (settings scout)
             if (TwoHanded)
             {
                 _system.Rig.Off.Haptic(0.03f, 160f, amp * 0.7f);
@@ -2476,7 +2476,7 @@ namespace RavenfieldVR.Weapons
 
             // Recoil rotates the gun about its grip and pushes it back along the barrel: in the bore's frame (the palm's
             // frame is the same unless a sandbox pose turned the hand on the gun; then the kick followed the fingers).
-            Vector2 kicked = _recoilRot + _burstClimb;
+            Vector2 kicked = Vector2.ClampMagnitude(_recoilRot + _burstClimb, 25f); // (the kick's own 25 degrees for the sum too: with a burst on top it reached 34; settings scout)
             Quaternion recoil = Quaternion.Euler(kicked.x, kicked.y, _recoilRoll);
             Quaternion boreInGun = Quaternion.LookRotation(d.AimAxis, d.Up);
             Quaternion boreFrame = gunRot * boreInGun * recoil;

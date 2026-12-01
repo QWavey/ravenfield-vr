@@ -207,12 +207,13 @@ namespace RavenfieldVR.Weapons
                 // 2026-12-01). Taken from the rest pose while not aiming and not reloading; eased in and out over a tenth of a second.
                 // (Taken only from a settled hold, the hand fully on the handguard, not on its way there; and held only while it is on the
                 // gun: let go while aiming, the hand goes with the controller as ever; review, 2026-12-01.)
-                if (!_held.Aiming && !GameReloading && onSupport && onGun && _onGunBlend >= 0.999f)
+                bool mainGun = ReferenceEquals(_held.ActiveRig, _held.Rig); // (not a sub weapon taken in place: its own space, the rifle's rest pulled the hand off the launcher; arms scout)
+                if (mainGun && !_held.Aiming && !GameReloading && onSupport && onGun && _onGunBlend >= 0.999f)
                 {
                     _restSupportInGun = _held.Rig.GunBodyPose.Inverse().Multiply(grip);
                 }
                 // (Not gated on the bone's 14 cm: an aim clip lifting it past that let the hold go and the arm stayed at the lifted pose; scout.)
-                float aimHoldWant = _held.Aiming && !GameReloading && onGun && _restSupportInGun.HasValue ? 1f : 0f;
+                float aimHoldWant = mainGun && _held.Aiming && !GameReloading && onGun && _restSupportInGun.HasValue ? 1f : 0f;
                 _aimHold = Mathf.MoveTowards(_aimHold, aimHoldWant, Mathf.Min(Time.unscaledDeltaTime, 0.05f) * 10f);
                 if (_aimHold > 0f && _restSupportInGun.HasValue)
                 {
