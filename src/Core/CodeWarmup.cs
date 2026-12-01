@@ -15,7 +15,7 @@ namespace RavenfieldVR.Core
     internal static class CodeWarmup
     {
         /// <summary>Types only the tests use (with everything nested in them).</summary>
-        private static readonly HashSet<string> TestTypes = new HashSet<string> { "AutoTest", "Shots", "TestHost", "WeaponSelfTest", "EyeFilm" };
+        private static readonly HashSet<string> TestTypes = new HashSet<string> { "AutoTest", "Shots", "TestHost", "WeaponSelfTest", "EyeFilm", "VehicleShots" };
 
         private static List<RuntimeMethodHandle> _pending;
         private static int _next, _failed;
@@ -100,13 +100,22 @@ namespace RavenfieldVR.Core
                 Type t = _types[_nextType++];
                 if (t != null && !t.ContainsGenericParameters && !Skipped(t))
                 {
-                    foreach (MethodInfo m in t.GetMethods(declared))
+                    try
                     {
-                        Add(_pending, m);
+                        foreach (MethodInfo m in t.GetMethods(declared))
+                        {
+                            Add(_pending, m);
+                        }
+                        foreach (ConstructorInfo c in t.GetConstructors(BindingFlags.DeclaredOnly | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+                        {
+                            Add(_pending, c);
+                        }
                     }
-                    foreach (ConstructorInfo c in t.GetConstructors(BindingFlags.DeclaredOnly | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+                    catch (Exception e)
                     {
-                        Add(_pending, c);
+                        // (One type whose members name a type that will not load: left out, not the end of the warm-up and the weapons'
+                        // preparation with it; core scout, 2026-12-01.)
+                        Log.WarnOnce("warmup-type:" + t.FullName, $"Code warm-up: {t.FullName} left out ({e.GetType().Name}).");
                     }
                 }
                 if (budgetMs >= 0f && watch.Elapsed.TotalMilliseconds >= budgetMs)

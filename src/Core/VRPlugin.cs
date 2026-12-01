@@ -64,11 +64,12 @@ namespace RavenfieldVR.Core
             VRManager manager = host.AddComponent<VRManager>();
             manager.RequestVR = wantVR;
             manager.StartProblem = startProblem;
-            Local.SplitGames.Early(); // (a game started straight into splitscreen: full screen, "Loading" from now)
-            host.AddComponent<UI.FlatMultiplayerWindow>(); // (F8 without a headset: Tasks 383.8)
-            WorkshopFetch.InstallIfAsked(host);
-            AutoTest.Install();
-            Rig.IntroStage.Install(manager);
+            // (Each optional part in its own guard: one throwing skipped every one after it, the intro stage and the perf flag; core scout.)
+            Log.Guard("SplitGames.Early", Local.SplitGames.Early); // (a game started straight into splitscreen: full screen, "Loading" from now)
+            Log.Guard("FlatMultiplayerWindow", () => host.AddComponent<UI.FlatMultiplayerWindow>()); // (F8 without a headset: Tasks 383.8)
+            Log.Guard("WorkshopFetch", () => WorkshopFetch.InstallIfAsked(host));
+            Log.Guard("AutoTest.Install", AutoTest.Install);
+            Log.Guard("IntroStage.Install", () => Rig.IntroStage.Install(manager));
             PerfProbe.Enabled |= System.Environment.GetCommandLineArgs().Any(a => a.Equals("-rfvr-perf", System.StringComparison.OrdinalIgnoreCase));
         }
 
