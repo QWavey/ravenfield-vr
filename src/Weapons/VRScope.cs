@@ -67,7 +67,34 @@ namespace RavenfieldVR.Weapons
             {
                 return false;
             }
-            return w.GetAimFov() < 40f && !HasOwnReticle(w, rig);
+            return MagnifiedMode(w) >= 0 && !HasOwnReticle(w, rig);
+        }
+
+        /// <summary>
+        /// The sight mode a lens is built for: the selected one when it is magnified, else the first magnified one (-1: none, or the selected
+        /// one when the gun has no modes). A scoped machine gun drawn in its iron mode got no lens at all, and its scope never showed (scope
+        /// scout, 2026-12-01; the user: "on MGs the scope doesn't work").
+        /// </summary>
+        internal static int MagnifiedMode(Weapon w)
+        {
+            if (w.GetAimFov() < 40f)
+            {
+                return Mathf.Max(0, w.GetSightModeIndex());
+            }
+            Weapon.SightMode[] modes = w.configuration.sightModes;
+            if (modes == null || !w.HasAnyAltSightModes())
+            {
+                return -1;
+            }
+            for (int i = 0; i < modes.Length; i++)
+            {
+                float fov = modes[i].overrideFov ? modes[i].fov : w.configuration.aimFov;
+                if (fov < 40f)
+                {
+                    return i;
+                }
+            }
+            return -1;
         }
 
         /// <summary>

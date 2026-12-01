@@ -192,7 +192,8 @@ namespace RavenfieldVR.Weapons
                 }
                 if (VRConfig.VRScopes.Value && VRScope.Wanted(weapon, rig))
                 {
-                    _scopeMode = weapon.GetSightModeIndex();
+                    // (For the magnified mode when the gun is drawn in another: the lens waits hidden until that mode is taken.)
+                    _scopeMode = weapon.GetAimFov() < 40f || !weapon.HasAnyAltSightModes() ? weapon.GetSightModeIndex() : VRScope.MagnifiedMode(weapon);
                     _scope = LensFor(system.Rig, rig, _scopeMode);
                     // (Which guns get it, for a report of a lens over a real scope: the flat game showed its 2D scope picture on these. Built only
                     // the first time: the picture's description walks its images and renderers, on every scoped draw before; lens scout, 2026-11-08.)

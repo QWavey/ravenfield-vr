@@ -111,15 +111,24 @@ namespace RavenfieldVR.Input
     {
         private static readonly System.Collections.Generic.HashSet<int> Reported = new System.Collections.Generic.HashSet<int>();
 
-        private static bool Prefix(SoundBank __instance, int index)
+        private static bool Prefix(SoundBank __instance, ref int index)
         {
-            if (__instance.clips != null && index >= 0 && index < __instance.clips.Length)
+            int count = __instance.clips != null ? __instance.clips.Length : 0;
+            if (index >= 0 && index < count)
             {
                 return true;
             }
+            // Asked one past its last (a mod counting its clips from 1: the mg3's "clip 2 of 2"), its last is played: skipped, that shot or
+            // stroke was silent (sounds scout, 2026-12-01). Nothing at all, or below 0: skipped.
+            bool last = count > 0 && index == count;
             if (Reported.Add(__instance.GetInstanceID()))
             {
-                Log.Warn($"'{__instance.name}' asked its sound bank for clip {index} of {(__instance.clips != null ? __instance.clips.Length : 0)}: skipped.");
+                Log.Warn($"'{__instance.name}' asked its sound bank for clip {index} of {count}: {(last ? "its last played" : "skipped")}.");
+            }
+            if (last)
+            {
+                index = count - 1;
+                return true;
             }
             return false;
         }
