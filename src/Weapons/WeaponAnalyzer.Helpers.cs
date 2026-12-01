@@ -177,7 +177,7 @@ namespace RavenfieldVR.Weapons
         }
 
         /// <summary>Named like a slide but not one: a catch, release, stop, button, selector, safety, carry handle, sling.</summary>
-        private static readonly Regex NotSlideName = new Regex(@"release|catch|stop|button|latch|selector|safety|switch|carry ?handle|sling|保险", RegexOptions.IgnoreCase);
+        private static readonly Regex NotSlideName = new Regex(@"release|catch|stop|button|latch|selector|safety|switch|carry ?handle|sling|scope|sight|optic|reticle|保险", RegexOptions.IgnoreCase); // (a "Bolt action scope" was taken for the bolt by name; analyzer scout)
         private static readonly Regex StrongSlideName = new Regex(@"slide|bolt|carrier|schlitten|verschluss|culasse|corredera|cerrojo|затвор|枪机|套筒", RegexOptions.IgnoreCase);
 
         /// <summary>

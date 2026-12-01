@@ -287,7 +287,7 @@ namespace RavenfieldVR.Weapons
                 // This frame's grip point (the glove's is placed after the arm), eased with the glove's own time step. As far
                 // as the glove goes onto a part it works (a racked bolt or handle holds the hand all the way, Boneworks style):
                 // held at 5 cm the arm stayed with the real hand while the glove was on the handle.
-                float reach = off.Role == HandRole.Foregrip ? 0.05f : off.Model.GraspReach;
+                float reach = off.Role == HandRole.Foregrip || off.Model == null ? 0.05f : off.Model.GraspReach; // (no glove built yet: it threw each frame; IK scout)
                 Vector3 anchorWant = anchored ? Vector3.ClampMagnitude(off.Model.GraspAnchor.Value - off.Model.GraspPointNow(), reach) : Vector3.zero;
                 // (Every ease here by a frame of 50 ms at most: on a slow frame, a load or a collection, the tenth-of-a-second
                 // eases were over in that one frame and the arm jumped to the grip or off it; scout, 2026-11-11.)

@@ -760,7 +760,7 @@ namespace RavenfieldVR.Weapons
 
         // As words: "lid" inside "Slide" or "Solid" made rifles feed-cover guns (255.I3-6).
         /// <summary>Covers that are no feed cover: a rifle's dust or ejection-port cover, a sight's or scope's lens cap.</summary>
-        private static readonly Regex NotFeedCoverName = new Regex(@"dust|port|eject|lens|scope|sight|optic|防尘", RegexOptions.IgnoreCase);
+        private static readonly Regex NotFeedCoverName = new Regex(@"dust|(?<![a-z])port|eject|lens|scope|sight|optic|防尘", RegexOptions.IgnoreCase); // ('port' not inside 'support' or 'transport': a "Mag_Support_Cover" was no feed cover; analyzer scout)
         private static readonly Regex CoverName = new Regex(@"cover|(^|[^a-z])lid($|[^a-z])|(^|[^a-z])tray($|[^a-z])|feed ?(cover|tray|lid)|deckel|couvercle|tapa|крышк|盖", RegexOptions.IgnoreCase);
         /// <summary>A catch on a cover, named after it: it turns as the cover opens, further, and is no cover.</summary>
         private static readonly Regex CoverCatchName = new Regex(@"latch|catch|clasp|button|(^|[^a-z])lock($|[^a-z])|защ[её]лк|卡扣|锁", RegexOptions.IgnoreCase);
