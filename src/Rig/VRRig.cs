@@ -720,6 +720,12 @@ namespace RavenfieldVR.Rig
             // (Out of the fall: the way he looked while lying, turns made there included, carried onto his feet; reset to the body's,
             // a turn made lying was undone on getting up; view scout, 2026-11-11.)
             bool fromFall = from == RigMode.Anchored && _anchorKey is ActiveRaggy;
+            if (fromFall)
+            {
+                // (The fall's hidden ragdoll drawn again on getting up: kept off until the next third-person view or death; the on-foot
+                // rule hides the body again as it always does; rig scout, 2026-12-01.)
+                Log.Guard("Rig.ShowBody.fall", ShowBody);
+            }
             float fallHeading = _fallYaw + _seatYawOffset - _neutralHead.rotation.eulerAngles.y;
             if (!(key is ActiveRaggy))
             {
