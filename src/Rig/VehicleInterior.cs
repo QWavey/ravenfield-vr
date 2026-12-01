@@ -959,9 +959,23 @@ namespace RavenfieldVR.Rig
                 }
                 return;
             }
-            if (_scope != null && !_scope.enabled)
+            if (_scope != null)
             {
-                _scope.enabled = true; // (every frame: at every other one its picture stepped at half the headset's rate; scout)
+                // Drawn every frame while its screen is in view (at every other one its picture stepped at half the headset's rate; scout),
+                // and not at all while it is not: a second whole scene each frame in every seat, looked at or not (the RAZORBACK's cabin at
+                // 45-52 fps; periscope scout, 2026-12-01). In view: within 65 degrees of the head's forward, wider than the headset's half
+                // field of view, so the picture is fresh before it comes into sight.
+                bool inView = true;
+                Transform head = _rig != null ? _rig.Head : null;
+                if (head != null && _scopeScreenT != null)
+                {
+                    Vector3 to = _scopeScreenT.position - head.position;
+                    inView = to.sqrMagnitude < 1e-6f || Vector3.Angle(head.forward, to) < 65f;
+                }
+                if (_scope.enabled != inView)
+                {
+                    _scope.enabled = inView;
+                }
             }
             if (_root != null)
             {
@@ -2019,6 +2033,8 @@ namespace RavenfieldVR.Rig
         private Camera _scope;
         private RenderTexture _scopeTexture;
         private Material _scopeScreen, _reticle;
+        /// <summary>The periscope's screen in the cabin (its picture is drawn only while it is in view).</summary>
+        private Transform _scopeScreenT;
         private Transform _zoomKnob;
         private TextMesh _zoomText;
         private bool _zoomed;
@@ -2140,6 +2156,7 @@ namespace RavenfieldVR.Rig
             Transform screen = Part(PrimitiveType.Cube, "periscope screen", at, new Vector3(size.x, size.y, 0.002f), Quaternion.identity, null); // (a thin box: a quad faced away and the slot stayed dark)
             _scopeScreen = new Material(Shader.Find("Unlit/Texture")) { mainTexture = _scopeTexture };
             screen.GetComponent<Renderer>().sharedMaterial = _scopeScreen;
+            _scopeScreenT = screen;
         }
 
         /// <summary>Colours from the vehicle's own largest material (its hull): the walls a darker shade of it, the metal darker still.</summary>
@@ -2975,6 +2992,7 @@ namespace RavenfieldVR.Rig
                 _scopeScreen = null;
             }
             _scope = null;
+            _scopeScreenT = null;
             if (_block != null)
             {
                 // (The driver's block view the same: it drew every third frame into its released texture until the frame's end; cabin scout.)
