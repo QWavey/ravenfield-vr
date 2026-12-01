@@ -576,6 +576,11 @@ namespace RavenfieldVR.Net
         public static void Update()
         {
             RejoinWhenDue();
+            if (ReliableChannel.LastDeliverError != null)
+            {
+                Log.ExceptionOnce("net-deliver", ReliableChannel.LastDeliverError); // (a handler threw; the stream went on: see ReliableChannel.Deliver)
+                ReliableChannel.LastDeliverError = null;
+            }
             SteamStatus.Update(); // (friends see what the player is doing)
             LanDiscovery.Update(); // (a LAN host says so; the LAN page hears them)
             Local.SplitPlayers.Update(); // (the splitscreen's players, while it is on and a match runs)

@@ -46,6 +46,7 @@ namespace RavenfieldVR.Tests
             Run(UdpTests, "udp");
             Run(VoiceCodecTests, "voice codec");
             Run(ConnectTests, "steam connect string");
+            Run(DeliverThrowTests, "reliable: a handler that throws");
             Console.WriteLine($"net: {_passed} passed, {_failed} failed");
             return _failed == 0 ? 0 : 1;
         }
@@ -546,6 +547,35 @@ namespace RavenfieldVR.Tests
             Check(alone.Session.State == NetState.Connecting, "a join waits 15 s for its host");
             Step(2.0);
             Check(alone.Session.State == NetState.Closed && alone.Session.CloseReason.Contains("no answer"), "then gives up with a reason: " + alone.Session.CloseReason);
+        }
+
+        private static void DeliverThrowTests()
+        {
+            // Two pieces sent, the second arrives first; the handler throws on the first: the second is still handed on.
+            var packets = new List<byte[]>();
+            var a = new ReliableChannel((p, n) => packets.Add(p.Take(n).ToArray()));
+            a.Send(new byte[] { 1 }, 1);
+            a.Send(new byte[] { 2 }, 1);
+            a.Update(0);
+            Check(packets.Count >= 2, "reliable: both pieces out");
+            if (packets.Count < 2)
+            {
+                return;
+            }
+            var b = new ReliableChannel((p, n) => { });
+            var got = new List<byte>();
+            Action<byte[], int> deliver = (d, n) =>
+            {
+                if (d[0] == 1)
+                {
+                    throw new InvalidOperationException("handler fault");
+                }
+                got.Add(d[0]);
+            };
+            b.Receive(packets[1], packets[1].Length, deliver);
+            b.Receive(packets[0], packets[0].Length, deliver);
+            Check(got.Count == 1 && got[0] == 2 && ReliableChannel.LastDeliverError != null, "reliable: a message after one whose handler threw is still delivered");
+            ReliableChannel.LastDeliverError = null;
         }
 
         private static void ConnectTests()

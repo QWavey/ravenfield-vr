@@ -263,6 +263,10 @@ namespace RavenfieldVR.Net
             for (int shift = 0; shift < 35; shift += 7)
             {
                 byte b = Byte();
+                if (shift == 28 && b > 0x0F)
+                {
+                    throw new NetFormatException("a number of more than 32 bits"); // (its top bits were dropped: a wrong count, not an error)
+                }
                 v |= (uint)(b & 0x7F) << shift;
                 if ((b & 0x80) == 0)
                 {

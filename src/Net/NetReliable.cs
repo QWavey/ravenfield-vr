@@ -207,12 +207,31 @@ namespace RavenfieldVR.Net
                         at += part.Length;
                     }
                     _joining.Clear();
-                    deliver(whole, whole.Length);
+                    Deliver(deliver, whole, whole.Length);
                 }
                 else
                 {
-                    deliver(next.data, next.data.Length);
+                    Deliver(deliver, next.data, next.data.Length);
                 }
+            }
+        }
+
+        /// <summary>The last error a delivered message's handler threw (the session logs it); the stream went on past it.</summary>
+        public static Exception LastDeliverError;
+
+        /// <summary>
+        /// One message handed on, a throw in its handler caught: thrown out of the drain, the pieces already held after it waited for
+        /// the peer's next new piece, their resends dropped as had (net scout, 2026-12-01: a later message never came).
+        /// </summary>
+        private static void Deliver(Action<byte[], int> deliver, byte[] data, int length)
+        {
+            try
+            {
+                deliver(data, length);
+            }
+            catch (Exception e)
+            {
+                LastDeliverError = e;
             }
         }
     }
