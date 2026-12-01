@@ -682,6 +682,9 @@ namespace RavenfieldVR.Weapons
         {
             _passHold = null;
             _passEaseAt = -1f;
+            // (No gun held after this whatever throws in it: a throw before the end left Held set to a released gun; release scout, 2026-12-01.)
+            try
+            {
             if (Held != null)
             {
                 AmmoState ammo = Held.Ammo;
@@ -696,9 +699,13 @@ namespace RavenfieldVR.Weapons
                 Log.Guard("EmptyArms.TakeFrom", _takeEmptyArms ?? (_takeEmptyArms = () => _emptyArms.TakeFrom(Held))); // its arms for the empty hands, in this frame's pose (one delegate, not a new one each frame)
                 Log.Guard("ReleaseHeld", () => Held.Release()); // a seat's drawn weapon with no held rig called it on nothing (lifecycle hunt)
             }
-            _throwables.Release();
-            _melee.Release();
-            Held = null;
+            Log.Guard("Throwables.Release", _throwables.Release);
+            Log.Guard("Melee.Release", _melee.Release);
+            }
+            finally
+            {
+                Held = null;
+            }
         }
 
         /// <summary>
