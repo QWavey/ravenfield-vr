@@ -32,7 +32,7 @@ namespace RavenfieldVR.Weapons
         private readonly Ball _glow;
         private readonly Dictionary<int, KeyValuePair<Texture2D, float>> _textures = new Dictionary<int, KeyValuePair<Texture2D, float>>();
         private readonly Mesh _quad;
-        private readonly bool _ok;
+        private bool _ok;
 
         /// <summary>It can draw the core in the world (else the lens draws it).</summary>
         internal bool Ready => _ok;
@@ -255,6 +255,7 @@ namespace RavenfieldVR.Weapons
 
         public void Destroy()
         {
+            _ok = false; // (its pool gone: a later shot or draw would touch destroyed objects; effects scout, 2026-12-01)
             foreach (Ball b in _balls)
             {
                 Free(b);

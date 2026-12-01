@@ -294,6 +294,10 @@ namespace RavenfieldVR.Local
             _installed = false;
             _failed = false; // (a new session tries again)
             ClearHeld();
+            // (The devices forgotten: one unplugged between sessions kept its number, and the one plugged in after it got none a player read;
+            // split scout, 2026-12-01.)
+            Devices.Clear();
+            _keyboards = _mice = 0;
         }
 
         /// <summary>

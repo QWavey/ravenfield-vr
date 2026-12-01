@@ -63,7 +63,8 @@ namespace RavenfieldVR.Local
         /// <summary>The controller the second player takes (0: the first; 1 when the game's own player uses the first controller).</summary>
         public static int FirstPad
         {
-            get => VRConfig.SplitFirstController != null ? Mathf.Clamp(VRConfig.SplitFirstController.Value, 0, 3) : 0;
+            // (Held so every extra player has a controller slot: from 2 with three extra players the last read slot 4, never connected; scout.)
+            get => VRConfig.SplitFirstController != null ? Mathf.Clamp(VRConfig.SplitFirstController.Value, 0, Mathf.Max(0, 4 - (Players - 1))) : 0;
             set
             {
                 if (VRConfig.SplitFirstController != null)

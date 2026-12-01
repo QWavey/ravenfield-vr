@@ -306,7 +306,6 @@ namespace RavenfieldVR.Local
         /// </summary>
         private static void AssignDevices()
         {
-            int pair = 0;
             bool anyKeys = false;
             // (In the players' own order, 1 up, not the list's: a player made again goes to the list's end, and the keyboards moved over
             // between players with it; split scout, 2026-12-01.)
@@ -319,7 +318,9 @@ namespace RavenfieldVR.Local
                         continue;
                     }
                     // (Try mode: player 2 takes the first keyboard and mouse, the game's own player gets none.)
-                    p.KeysPair = p.Simulated.HasValue || XInput.Read(PadOf(p)).Connected ? -1 : TryMode && p.Index == 1 ? 0 : ++pair;
+                    // (The pair by the player's number, not a running count: a pad that dropped made its player take the next player's
+                    // keyboard and moved that one on; split scout, 2026-12-01.)
+                    p.KeysPair = p.Simulated.HasValue || XInput.Read(PadOf(p)).Connected ? -1 : TryMode && p.Index == 1 ? 0 : p.Index;
                     anyKeys |= p.KeysPair >= 0;
                 }
             }
@@ -872,23 +873,24 @@ namespace RavenfieldVR.Local
         private static bool _switching, _seating;
 
         /// <summary>Before the damage: whether the soldier was alive (a hit on one already dead is no kill; split scout, 2026-11-25).</summary>
-        private static void SplitBeforeDamage(Actor __instance)
+        // (Harmony's own per-call state, not one static flag: a damage dealt inside a damage (a death's blast) overwrote it for the outer
+        // call, and a kill could be missed; split scout, 2026-12-01.)
+        private static void SplitBeforeDamage(Actor __instance, out bool __state)
         {
-            _victimWasAlive = __instance != null && !__instance.dead;
+            __state = __instance != null && !__instance.dead;
         }
 
-        private static bool _victimWasAlive;
-
         /// <summary>Hit markers, kills and hurt flashes for the splitscreen players (SplitLife).</summary>
-        private static void SplitDamaged(Actor __instance, DamageInfo info)
+        private static void SplitDamaged(Actor __instance, DamageInfo info, bool __state)
         {
+            bool victimWasAlive = __state;
             if (Players.Count == 0)
             {
                 return;
             }
             try
             {
-                SplitLife.OnDamage(__instance, info, _victimWasAlive);
+                SplitLife.OnDamage(__instance, info, victimWasAlive);
             }
             catch (Exception e)
             {
