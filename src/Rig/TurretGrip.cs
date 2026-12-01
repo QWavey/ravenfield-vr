@@ -363,7 +363,7 @@ namespace RavenfieldVR.Rig
                 yaw = f.sqrMagnitude > 1e-6f ? Vector3.SignedAngle(Vector3.ProjectOnPlane(aim0, up), f, up) : 0f; // (the hand's own turn sideways)
             }
             Vector3 aimFlat = Vector3.ProjectOnPlane(aim0, up);
-            Vector3 across = Vector3.Cross(up, aimFlat.sqrMagnitude > 1e-4f ? aimFlat.normalized : Vector3.forward); // the gun's right
+            Vector3 across = Vector3.Cross(up, aimFlat.sqrMagnitude > 1e-4f ? aimFlat.normalized : Mathf.Abs(Vector3.Dot(up, Vector3.forward)) < 0.9f ? Vector3.forward : Vector3.right); // the gun's right (never along up: a Z-up frame aimed straight up lost its pitch; scout)
             // The grip with the sideways turn taken off, against where it was, round the across axis.
             Vector3 unturned = Rotate(grip1, up, -yaw);
             Vector3 v0 = Vector3.ProjectOnPlane(grip0, across), v1 = Vector3.ProjectOnPlane(unturned, across);
