@@ -296,6 +296,12 @@ namespace RavenfieldVR.Weapons
             }
             if (_listening != weapon)
             {
+                // (Off the one before first: switching between two grenade kinds added a listener each time, and each throw of a kind
+                // launched its projectile once per listener; throw scout, 2026-12-01.)
+                if (_listening != null)
+                {
+                    _listening.onSpawnProjectiles.RemoveListener(OnSpawned);
+                }
                 weapon.onSpawnProjectiles.AddListener(OnSpawned);
                 _listening = weapon;
             }

@@ -409,6 +409,8 @@ namespace RavenfieldVR.Rig
             // 25 m/s, and a NaN is none; throw scout, 2026-11-12.)
             own = float.IsNaN(own.x) || float.IsNaN(own.y) || float.IsNaN(own.z) || float.IsInfinity(own.sqrMagnitude) ? Vector3.zero : Vector3.ClampMagnitude(own, 25f);
             Vector3 ownSpin = raw.valid ? rig.rotation * raw.angularVelocity : Vector3.zero;
+            // (Held as the speed is: a spiked sample's spin went onto a thrown body as it came; throw scout, 2026-12-01.)
+            ownSpin = float.IsNaN(ownSpin.x) || float.IsNaN(ownSpin.y) || float.IsNaN(ownSpin.z) || float.IsInfinity(ownSpin.sqrMagnitude) ? Vector3.zero : Vector3.ClampMagnitude(ownSpin, 50f);
             if (TestVelocityNoise > 0f)
             {
                 own += Random.insideUnitSphere * TestVelocityNoise;
