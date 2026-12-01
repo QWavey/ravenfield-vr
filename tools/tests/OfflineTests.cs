@@ -262,6 +262,16 @@ namespace RavenfieldVR.Tests
                     "Gun feel: a shot's cycle goes back fast and home with the spring");
             }
 
+            // Vehicle states: a tick before the last taken is older, also across the 16-bit wrap; the same tick is not.
+            System.Reflection.MethodInfo older = mod.GetType("RavenfieldVR.Net.NetVehicles")?.GetMethod("TickIsOlder", flags);
+            Check(older != null, "Net: TickIsOlder found");
+            if (older != null)
+            {
+                bool O(int a, int b) => (bool)older.Invoke(null, new object[] { a, b });
+                Check(O(5, 6) && !O(6, 5) && !O(7, 7) && O(65535, 2) && !O(2, 65535) && O(100, 30000) && !O(30000, 100),
+                    "Net: a vehicle state told before the last one is left out, also across the wrap");
+            }
+
             // A charging handle that stays forward on a real gun's shot (an AR's T, the F2000's) is not cycled by the mod; one carrying the bolt is.
             System.Reflection.MethodInfo stays = mod.GetType("RavenfieldVR.Weapons.ReloadInteractions")?.GetMethod("HandleStaysOnShot", flags);
             Check(stays != null, "Gun feel: HandleStaysOnShot found");

@@ -33,6 +33,9 @@ namespace RavenfieldVR.Net
             public ushort Id;
             public Vehicle V;
             public string Key = "";
+            /// <summary>The owner's tick of the last state taken (-1: none, or an older sender with no tick).</summary>
+            public int LastTick = -1;
+            public byte LastTickFrom;
             public byte Owner;
             public bool Copy, WasKinematic, HasState;
             /// <summary>When it was last brought back here (a revive the game left dead was tried again at every state, 15 a second; scout).</summary>
@@ -522,6 +525,20 @@ namespace RavenfieldVR.Net
             return v.isTurret || rb == null || rb.isKinematic || rb.velocity.sqrMagnitude < 0.05f && rb.angularVelocity.sqrMagnitude < 0.01f;
         }
 
+        private struct ToldState
+        {
+            public ushort Id;
+            public Vector3 Pos, Vel, Ang;
+            public Quaternion Rot;
+            public float Health;
+            public int Flags, Team;
+        }
+
+        private static readonly ToldState[] StateBuffer = new ToldState[256];
+
+        /// <summary>Whether tick <paramref name="a"/> comes before <paramref name="b"/> on the 16-bit wheel. Pure (net check).</summary>
+        internal static bool TickIsOlder(int a, int b) => a != b && ((b - a) & 0xFFFF) < 0x8000;
+
         private static void TellStates(NetSession session, byte me)
         {
             Scratch.Clear();
@@ -554,6 +571,7 @@ namespace RavenfieldVR.Net
                     Out.Byte((byte)((v.dead ? 1 : 0) | (v.burning ? 2 : 0)));
                     Out.Byte((byte)(sbyte)Mathf.Clamp(v.ownerTeam, -1, 1));
                 }
+                Out.UShort((ushort)_stateTick); // (at the end: a 1.19.71 PC reads the states and stops before it)
                 session.Send(NetGame.VehicleStates, Out, false);
                 at += n;
             }
@@ -709,20 +727,40 @@ namespace RavenfieldVR.Net
                     break;
                 case NetGame.VehicleStates:
                 {
-                    int n = r.Byte();
+                    // Read whole first, then its tick (at the end), then applied: a state that came late (the line reorders the unreliable
+                    // ones) snapped the copy back and the next one forward again, a jitter of the other player's vehicle (match scout,
+                    // 2026-12-01). A state older than the last taken for that vehicle is left out.
+                    int n = Mathf.Min(r.Byte(), StateBuffer.Length);
                     for (int i = 0; i < n; i++)
                     {
-                        ushort id = r.UShort();
-                        Vector3 pos = r.Vector();
-                        Quaternion rot = r.Rotation();
-                        Vector3 vel = r.SmallVector(), ang = r.SmallVector();
-                        float health = r.Float();
-                        int flags = r.Byte();
-                        int team = (sbyte)r.Byte();
+                        StateBuffer[i] = new ToldState
+                        {
+                            Id = r.UShort(), Pos = r.Vector(), Rot = r.Rotation(), Vel = r.SmallVector(), Ang = r.SmallVector(),
+                            Health = r.Float(), Flags = r.Byte(), Team = (sbyte)r.Byte()
+                        };
+                    }
+                    int tick = r.Remaining >= 2 ? r.UShort() : -1;
+                    for (int i = 0; i < n; i++)
+                    {
+                        ushort id = StateBuffer[i].Id;
+                        Vector3 pos = StateBuffer[i].Pos;
+                        Quaternion rot = StateBuffer[i].Rot;
+                        Vector3 vel = StateBuffer[i].Vel, ang = StateBuffer[i].Ang;
+                        float health = StateBuffer[i].Health;
+                        int flags = StateBuffer[i].Flags;
+                        int team = StateBuffer[i].Team;
                         if (!ById.TryGetValue(id, out Shared s) || s.Owner != sender || s.V == null || !Finite(pos) || !Finite(vel) || !Finite(ang))
                         {
                             continue;
                         }
+                        // (Only against the same sender's last, heard within a second: a new owner after a handover, or a sender who
+                        // rejoined with his tick counted from 0 again, is taken as it comes.)
+                        if (tick >= 0 && s.LastTick >= 0 && s.LastTickFrom == sender && Time.unscaledTime - s.Heard < 1f && TickIsOlder(tick, s.LastTick))
+                        {
+                            continue; // (came after a newer one: not applied)
+                        }
+                        s.LastTick = tick;
+                        s.LastTickFrom = sender;
                         // (Held to what an owner sends, 400 m/s and 50 rad/s: a larger told speed went into the copy's lead and, taken
                         // over, into its rigidbody; scout.)
                         vel = Vector3.ClampMagnitude(vel, 400f);
@@ -737,7 +775,10 @@ namespace RavenfieldVR.Net
                         }
                         Transform shown = s.V.transform;
                         Vector3 offset = shown.position - pos;
-                        bool keep = s.HasState && offset.sqrMagnitude < 12f * 12f; // (far off, or the first word: put there)
+                        // (Far off, or the first word: put there. Far by its speed too: a plane at 100 m/s after a 0.3 s gap was 25 m behind
+                        // its lead, past a fixed 12 m, and jumped forward; match scout, 2026-12-01.)
+                        float keepWithin = 12f + vel.magnitude * 0.4f;
+                        bool keep = s.HasState && offset.sqrMagnitude < keepWithin * keepWithin;
                         s.Offset = keep ? offset : Vector3.zero;
                         s.TurnOffset = keep ? shown.rotation * Quaternion.Inverse(rot) : Quaternion.identity;
                         s.Pos = pos;
