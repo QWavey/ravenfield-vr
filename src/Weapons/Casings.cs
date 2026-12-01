@@ -39,6 +39,12 @@ namespace RavenfieldVR.Weapons
             public string Key;
             /// <summary>The reserve a live round came out of: it goes back there when it is put away unused (null: lost, as one racked out).</summary>
             public AmmoState Owner;
+            /// <summary>
+            /// Lost to the count when it came out (a double barrel's live shell, LoseRoundOnRack): back to its reserve only when put in the pouch
+            /// by hand, never by being cleared away. Cleared away after its 25 s, or the oldest of 40, every opening gave a round back for
+            /// nothing (ammo scout, 2026-12-01).
+            /// </summary>
+            public bool PouchOnly;
         }
 
         private static readonly List<Case> Alive = new List<Case>();
@@ -323,6 +329,7 @@ namespace RavenfieldVR.Weapons
                     // back at the pouch it goes to the gun's reserve.
                     c.Key = held.ActiveRig.Data.Key;
                     c.Owner = held.ActiveAmmo; // (let go at the pouch, back to this gun's reserve)
+                    c.PouchOnly = true;
                 }
             }
         }
@@ -419,7 +426,7 @@ namespace RavenfieldVR.Weapons
             c.Held = false;
             c.Holder = null;
             c.Key = null;
-            c.Owner = null;
+            c.Owner = null; c.PouchOnly = false;
             c.Body.interpolation = RigidbodyInterpolation.Interpolate; // (in flight smooth again: lying still it had it off, RestingBodies)
             c.Sound.Rearm();
             go.SetActive(true);
@@ -437,11 +444,11 @@ namespace RavenfieldVR.Weapons
         /// <summary>A live round put away unused goes back to the reserve it came out of (HandLoading: from the pouch, or out of a magazine).</summary>
         private static void GiveBack(Case c)
         {
-            if (c.Live && c.Owner != null && c.Owner.Weapon != null)
+            if (c.Live && c.Owner != null && c.Owner.Weapon != null && !c.PouchOnly)
             {
                 c.Owner.ReturnSpareCapped(1);
             }
-            c.Owner = null;
+            c.Owner = null; c.PouchOnly = false;
         }
 
         // ---- in the hand (HandLoading) ---------------------------------------------------------------------
@@ -583,7 +590,7 @@ namespace RavenfieldVR.Weapons
         {
             c.Held = false;
             c.Holder = null;
-            c.Owner = null;
+            c.Owner = null; c.PouchOnly = false;
             c.Body.isKinematic = false;
             c.Collider.enabled = true;
             c.Go.SetActive(false);

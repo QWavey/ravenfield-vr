@@ -98,6 +98,27 @@ namespace RavenfieldVR.Local
             }
         }
 
+        /// <summary>
+        /// The lowest player number (1 up) no player has: a player made again after his soldier was destroyed takes his own number back. Counted
+        /// from the list's length, a remade player 1 of three took player 2's number: one pad drove two soldiers, two views in one quarter,
+        /// player 1's pad idle (split scout, 2026-12-01).
+        /// </summary>
+        private static int FreeIndex()
+        {
+            for (int index = 1; ; index++)
+            {
+                bool taken = false;
+                foreach (SplitPlayer other in Players)
+                {
+                    taken |= other.Index == index;
+                }
+                if (!taken)
+                {
+                    return index;
+                }
+            }
+        }
+
         private static void EnsurePlayers(int count)
         {
             while (Players.Count > count)
@@ -107,7 +128,7 @@ namespace RavenfieldVR.Local
             Actor me = LocalPlayer.actor;
             while (Players.Count < count)
             {
-                var p = new SplitPlayer { Index = Players.Count + 1 };
+                var p = new SplitPlayer { Index = FreeIndex() };
                 Actor a = ActorManager.instance.CreateAIActor(me.team);
                 a.name = "Player " + (p.Index + 1);
                 p.Actor = a;
@@ -287,11 +308,20 @@ namespace RavenfieldVR.Local
         {
             int pair = 0;
             bool anyKeys = false;
-            foreach (SplitPlayer p in Players)
+            // (In the players' own order, 1 up, not the list's: a player made again goes to the list's end, and the keyboards moved over
+            // between players with it; split scout, 2026-12-01.)
+            for (int index = 1; index <= 4; index++)
             {
-                // (Try mode: player 2 takes the first keyboard and mouse, the game's own player gets none.)
-                p.KeysPair = p.Simulated.HasValue || XInput.Read(PadOf(p)).Connected ? -1 : TryMode && p.Index == 1 ? 0 : ++pair;
-                anyKeys |= p.KeysPair >= 0;
+                foreach (SplitPlayer p in Players)
+                {
+                    if (p.Index != index)
+                    {
+                        continue;
+                    }
+                    // (Try mode: player 2 takes the first keyboard and mouse, the game's own player gets none.)
+                    p.KeysPair = p.Simulated.HasValue || XInput.Read(PadOf(p)).Connected ? -1 : TryMode && p.Index == 1 ? 0 : ++pair;
+                    anyKeys |= p.KeysPair >= 0;
+                }
             }
             bool keys = anyKeys && !Runtime.OpenVRRuntime.Running;
             // (Only while the game holds the mouse for play: its menu, the deploy map after a death and the loadout need the pointer, and

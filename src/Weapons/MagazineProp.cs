@@ -124,7 +124,7 @@ namespace RavenfieldVR.Weapons
             }
             foreach (MagazineProp p in Footwell)
             {
-                if (p.Rounds > 0)
+                if (p.Rounds > 0 && VRConfig.ReturnRoundsOnMagDrop.Value) // (as Despawn: with the setting off, a footwell's magazine gave its rounds back; ammo scout)
                 {
                     WeaponSystem.Instance?.ReturnRounds(p, p.Rounds);
                 }
