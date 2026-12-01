@@ -250,7 +250,10 @@ namespace RavenfieldVR.Weapons
             {
                 Log.WarnOnce("rackboth-x:" + clip.name, $"Sound '{clip.name}' could not be read for its two strokes: {e.Message}");
             }
-            KnownBoth[id] = at;
+            if (clip.loadState != AudioDataLoadState.Loading)
+            {
+                KnownBoth[id] = at; // (not while it loads: the guess then, the read cut later, and the two halves overlapped; review)
+            }
             return at;
         }
 
@@ -509,6 +512,10 @@ namespace RavenfieldVR.Weapons
                 // of it, the slide going home the lent one after it (the user, 2026-12-01: "some guns play their full sound when pulling
                 // back"). Cut where its loudness turns, the pull before, home the rest.
                 split = RackSplit.OfBoth(clip);
+                if (!(split > 0.03f && split < clip.length - 0.03f))
+                {
+                    split = -1f; // (a turn at its very start or end: no cut, as for the rackboth path)
+                }
                 Log.InfoOnce("rackpull:" + _rig.Data.Key + ":" + clip.name, $"{_rig.Data.Key}: its pull's sound '{clip.name}' ({clip.length:0.00} s) is the whole rack with no gap: " +
                                                                             (split > 0f ? $"the pull plays it to {split:0.00} s, home the rest." : "no turn found, played whole."));
             }
@@ -541,16 +548,27 @@ namespace RavenfieldVR.Weapons
             if (clip != null && !(cut > 0.03f && cut < clip.length - 0.03f))
             {
                 // (Not read: only a clip as long as two strokes is taken for both; one home stroke runs 0.2-0.4 s.)
-                cut = clip.length > (RackSplit.Readable(clip) ? 0.45f : 0.6f) ? RackSplit.OfBoth(clip) : -1f;
+                // (Not read: no guess at all, a compressed one-stroke home clip of 0.65 s was cut in two; review, 2026-12-01.)
+                cut = RackSplit.Readable(clip) && clip.length > 0.45f ? RackSplit.OfBoth(clip) : -1f;
             }
             if (clip == null || !(cut > 0.03f && cut < clip.length - 0.03f))
             {
                 return false; // (one stroke: the pull keeps the lent sound, home its own)
             }
             Log.InfoOnce("homerack:" + _rig.Data.Key, $"{_rig.Data.Key}: no pull sound of its own, and its home sound '{clip.name}' ({clip.length:0.00} s) holds the whole rack: the pull plays it to {cut:0.00} s, home the rest (also a slide dropped by its release).");
-            return kind == MechSound.SlideBack
-                ? PlaySlice(new SoundCue { Kind = CueKind.ClipSlice, Clip = clip, Start = 0f, Length = cut }, volume)
-                : PlaySlice(new SoundCue { Kind = CueKind.ClipSlice, Clip = clip, Start = cut, Length = clip.length - cut }, volume);
+            // (Played as plain slices: a pull's slice is otherwise cut again inside it, and the part between the two cuts was never heard.)
+            MechSound? was = _kind;
+            _kind = null;
+            try
+            {
+                return kind == MechSound.SlideBack
+                    ? PlaySlice(new SoundCue { Kind = CueKind.ClipSlice, Clip = clip, Start = 0f, Length = cut }, volume)
+                    : PlaySlice(new SoundCue { Kind = CueKind.ClipSlice, Clip = clip, Start = cut, Length = clip.length - cut }, volume);
+            }
+            finally
+            {
+                _kind = was;
+            }
         }
 
         /// <summary>The gun's own sound for the slide going home when it is one whole clip (not a slice, not a bank of several); else null.</summary>
