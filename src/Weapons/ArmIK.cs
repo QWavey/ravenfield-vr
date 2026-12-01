@@ -196,7 +196,11 @@ namespace RavenfieldVR.Weapons
                 // G BRN180 EO S, by the log of 2026-11-03).
                 RigidPose animatedGrip = RigidPose.Of(_left.Hand);
                 WeaponRigData data = _held.Rig.Data;
-                bool onSupport = !data.HasSupportPoint || (animatedGrip.position - _held.Rig.ToWorld(data.SupportPoint)).sqrMagnitude < 0.14f * 0.14f;
+                // (The support point carried with break-action barrels as they swing open: the hand on them stayed where the shut barrels were;
+                // arms scout, 2026-12-01.)
+                Vector3 supportGun = data.Hinge == HingeKind.BreakAction && _held.HingeOpenness > 0.001f
+                    ? data.HingeRotated(new RigidPose(data.SupportPoint, Quaternion.identity), _held.HingeOpenness).position : data.SupportPoint;
+                bool onSupport = !data.HasSupportPoint || (animatedGrip.position - _held.Rig.ToWorld(supportGun)).sqrMagnitude < 0.14f * 0.14f;
                 RigidPose grip = _supportGrip.SteadyEased(animatedGrip, _held.Rig.GunBodyPose, onSupport, GameReloading, Time.frameCount, Time.unscaledTime);
                 // Aiming, the support hand stays where it sits on the gun at rest: some guns' aim animations lift it off the handguard (the
                 // double barrels and M1878s, within the 14 cm the steadying allows), and the arm hung in the air beside the gun (the user,
@@ -207,7 +211,8 @@ namespace RavenfieldVR.Weapons
                 {
                     _restSupportInGun = _held.Rig.GunBodyPose.Inverse().Multiply(grip);
                 }
-                float aimHoldWant = _held.Aiming && !GameReloading && onGun && onSupport && _restSupportInGun.HasValue ? 1f : 0f;
+                // (Not gated on the bone's 14 cm: an aim clip lifting it past that let the hold go and the arm stayed at the lifted pose; scout.)
+                float aimHoldWant = _held.Aiming && !GameReloading && onGun && _restSupportInGun.HasValue ? 1f : 0f;
                 _aimHold = Mathf.MoveTowards(_aimHold, aimHoldWant, Mathf.Min(Time.unscaledDeltaTime, 0.05f) * 10f);
                 if (_aimHold > 0f && _restSupportInGun.HasValue)
                 {

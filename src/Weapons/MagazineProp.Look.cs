@@ -888,7 +888,12 @@ namespace RavenfieldVR.Weapons
                 return (r.transform.position - source.position).sqrMagnitude < 0.15f * 0.15f; // (no box measured: near the magazine only)
             }
             box.Expand(0.03f);
-            return box.Contains(Runtime.RigidPose.Conjugate(source.rotation) * (r.bounds.center - source.position)); // (as the copy lays its pieces: turned, not scaled)
+            // Where its mesh is drawn (its own bounds' middle: a switched-off renderer's world bounds can be stale or empty), turned, not scaled,
+            // as the copy lays its pieces.
+            MeshFilter mf = r.GetComponent<MeshFilter>();
+            Vector3 middle = mf != null && mf.sharedMesh != null ? r.transform.TransformPoint(mf.sharedMesh.bounds.center)
+                : r is SkinnedMeshRenderer smr && smr.sharedMesh != null ? r.transform.TransformPoint(smr.sharedMesh.bounds.center) : r.transform.position;
+            return box.Contains(Runtime.RigidPose.Conjugate(source.rotation) * (middle - source.position));
         }
 
         private static GameObject CopyVisualsShown(WeaponRig rig, bool roundsToo = false, bool roundsOut = false)
@@ -936,7 +941,9 @@ namespace RavenfieldVR.Weapons
                 }
                 foreach (Renderer r in part.GetComponentsInChildren<Renderer>(true))
                 {
-                    if (anyShown && (!r.enabled || !r.gameObject.activeInHierarchy) || loadedLook != null && !loadedLook.Contains(r))
+                    // (Force-hidden as switched off: the mod hides a dry gun's rounds that way (ReloadInteractions.KeepEmptyRoundsHidden), and taken as
+                    // shown they came into a full magazine's copy unchecked, wherever the empty pose had them; scout, 2026-12-01.)
+                    if (anyShown && (!r.enabled || r.forceRenderingOff || !r.gameObject.activeInHierarchy) || loadedLook != null && !loadedLook.Contains(r))
                     {
                         // (On the magazine itself: one switched off and parked a metre away would hang beside it in the hand.)
                         // (Inside the magazine's own box, 1.5 cm of play: within 35 cm of it, a round the K13s' empty pose parks behind the
