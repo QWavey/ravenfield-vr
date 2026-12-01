@@ -2504,7 +2504,9 @@ namespace RavenfieldVR.Weapons
                     ContactKnocks++;
                 }
                 _wasBlocked = blocked;
-                _blockBlend = Mathf.MoveTowards(_blockBlend, blocked ? 1f : 0f, dt * (blocked ? 25f : 10f));
+                // (Out over a twentieth of a second, as in: at a tenth, the gun was drawn toward the last held-back pose, up to 30 cm off the
+                // hand, for a moment after the hand was free; collision scout, 2026-12-01.)
+                _blockBlend = Mathf.MoveTowards(_blockBlend, blocked ? 1f : 0f, dt * (blocked ? 25f : 20f));
                 if (_blockBlend > 0f)
                 {
                     float e = _blockBlend * _blockBlend * (3f - 2f * _blockBlend);

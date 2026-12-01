@@ -1475,6 +1475,7 @@ namespace RavenfieldVR.Weapons
     /// <summary>Drives the gun's stand-in toward its target pose each physics step by setting its velocity.</summary>
     internal sealed class GunProxyBody : MonoBehaviour
     {
+        private const float SnapAngle = 70f;
         private const float SnapDistanceSq = 0.3f * 0.3f; // held back 30 cm (the hand pushed through a wall): jump back to it (45 left it 32-39 cm off the hand, read as a glitch; log 2026-12-01)
         private const float MaxSpeed = 25f;
 
@@ -1487,7 +1488,8 @@ namespace RavenfieldVR.Weapons
         public bool Jumped;
 
         /// <summary>Touching something solid that does not give way (the level, a vehicle, a body) in the last moment.</summary>
-        public bool TouchingWorld => Time.time < _worldContactUntil;
+        /// <remarks>Not while the game's time stands still (a finisher): no contact is told then, and the window never ran out (the gun stayed at the frozen stand-in).</remarks>
+        public bool TouchingWorld => Time.timeScale > 0f && Time.time < _worldContactUntil;
         private float _worldContactUntil;
         /// <summary>A moving body this heavy (a vehicle) holds the gun back like the level; lighter ones are pushed.</summary>
         private const float HeavyMass = 30f;
@@ -1536,6 +1538,13 @@ namespace RavenfieldVR.Weapons
             {
                 return; // never the player's own body
             }
+            Actor player = Util.GameContext.PlayerActor;
+            HeldWeapon held = WeaponSystem.Instance != null ? WeaponSystem.Instance.Held : null;
+            if (player != null && c.collider.transform.IsChildOf(player.transform)
+                || held != null && held.Weapon != null && c.collider.transform.IsChildOf(held.Weapon.transform))
+            {
+                return; // nor the player's actor or the game's own colliders on the held weapon (as IsLevelFor; collision scout, 2026-12-01)
+            }
             // In game time, a few physics steps long: in the game's slow motion the steps come further apart in real time,
             // and a real-time window flickered between held back and free.
             _worldContactUntil = Time.time + Mathf.Max(0.12f, Time.fixedDeltaTime * 3f);
@@ -1558,7 +1567,9 @@ namespace RavenfieldVR.Weapons
                 return; // the game's time stop (a katana finisher) sets the fixed step to 0: no NaN velocity from it
             }
             Vector3 delta = TargetPos - Body.position;
-            if (delta.sqrMagnitude > SnapDistanceSq)
+            // (Or turned 70 degrees off the hand: a muzzle pinned on a wall swung the gun round about it, drawn far off the hand with its grip
+            // still under the distance; collision scout, 2026-12-01.)
+            if (delta.sqrMagnitude > SnapDistanceSq || Quaternion.Angle(TargetRot, Body.rotation) > SnapAngle)
             {
                 Body.position = TargetPos;
                 Body.rotation = TargetRot;
