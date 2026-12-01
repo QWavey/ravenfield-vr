@@ -252,7 +252,7 @@ namespace RavenfieldVR.Weapons
                 }
             }
             Preload();
-            return Loaded.TryGetValue(name, out clip) ? clip : null;
+            return Loaded.TryGetValue(name, out clip) && clip != null ? clip : null; // (not a clip gone with the last level; scout)
         }
 
         /// <summary>Has the table's clips decoded now: one played for the first time starts late, or not at its cut.</summary>

@@ -137,6 +137,14 @@ namespace RavenfieldVR.Weapons
         /// <summary>Weapons that have no third-person model to copy: not tried again (the copy instantiates the whole prefab).</summary>
         private static readonly HashSet<WeaponManager.WeaponEntry> NoModel = new HashSet<WeaponManager.WeaponEntry>();
 
+        /// <summary>A new scene: types whose model or preparation failed are tried again (failed once during a load, a type had no drop model
+        /// for the session; static-state scout, 2026-12-01).</summary>
+        internal static void ForgetFailures()
+        {
+            NoModel.Clear();
+            IdleFailed.Clear();
+        }
+
         internal static GameObject ModelFor(WeaponManager.WeaponEntry entry)
         {
             GameObject template = TemplateFor(entry);

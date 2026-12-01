@@ -1634,6 +1634,7 @@ namespace RavenfieldVR.Weapons
             GrenadeDud.DestroyAll();
             Casings.DestroyAll();
             Drops.Clear();
+            WeaponDrops.ForgetFailures();
             FireSelector.Clear();
             _ammo.Clear();
             _rigs.Clear();
