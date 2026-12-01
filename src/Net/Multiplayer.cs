@@ -146,6 +146,15 @@ namespace RavenfieldVR.Net
                 if (ReferenceEquals(Session, session))
                 {
                     End(reason == "left" ? "Not in a game." : "The game ended: " + reason + ".");
+                    // The line to the host lost (not a kick, not his game closed): joined again by itself, three tries 4 s apart. A
+                    // dropout of a few seconds ended the game for good, and the joined player had to find it again in the list.
+                    if (!session.IsHost && reason != null && (reason.Contains("lost") || reason.Contains("timed out") || _rejoinTries > 0 && reason.Contains("no answer"))
+                        && (_rejoinLobby != 0 || _rejoinAddress != null) && _rejoinTries < 3)
+                    {
+                        _rejoinTries++;
+                        _rejoinAt = Time.unscaledTime + 4f;
+                        Say($"The line to the host was lost: joining again in 4 s (try {_rejoinTries} of 3).");
+                    }
                 }
             };
             if (session.IsHost)
@@ -156,6 +165,7 @@ namespace RavenfieldVR.Net
             {
                 session.Connected += () =>
                 {
+                    _rejoinTries = 0; // (in again: a later dropout has its three tries anew)
                     Say($"In {HostName()}'s game.");
                     Started?.Invoke(session);
                 };
@@ -225,6 +235,7 @@ namespace RavenfieldVR.Net
         /// <param name="hidden">A lobby nobody sees or can find (the self-check's: made, read back and left again).</param>
         public static void HostSteam(bool friendsOnly, int maxPlayers = 8, bool hidden = false)
         {
+            ForgetRejoin();
             if (_busy)
             {
                 StillWaiting();
@@ -266,6 +277,7 @@ namespace RavenfieldVR.Net
         /// <summary>A game hosted on a UDP port: for the LAN, a forwarded port, or two games on one PC.</summary>
         public static void HostLan(int port = DefaultPort, int maxPlayers = 8)
         {
+            ForgetRejoin();
             if (_busy)
             {
                 StillWaiting();
@@ -301,6 +313,8 @@ namespace RavenfieldVR.Net
                 return;
             }
             End("Joining ...");
+            _rejoinLobby = lobby;
+            _rejoinAddress = null;
             _busy = true;
             _busySince = Time.unscaledTime;
             int request = ++_request;
@@ -318,6 +332,11 @@ namespace RavenfieldVR.Net
                 if (host == 0)
                 {
                     Say("Not joined: " + (problem ?? "Steam did not say why") + ".");
+                    if (_rejoinTries > 0 && _rejoinTries < 3 && _rejoinLobby == lobby)
+                    {
+                        _rejoinTries++;
+                        _rejoinAt = Time.unscaledTime + 4f; // (a rejoin Steam refused for now: its next try)
+                    }
                     return;
                 }
                 var transport = new SteamTransport { Accept = id => _lobbies != null && _lobbies.IsMember(id) };
@@ -346,6 +365,8 @@ namespace RavenfieldVR.Net
                 }
                 var transport = new UdpTransport(0);
                 Begin(NetSession.Join(transport, host, OwnInfo()), transport);
+                _rejoinAddress = address;
+                _rejoinLobby = 0;
                 Say($"Joining {address} ...");
             }
             catch (Exception e)
@@ -354,8 +375,48 @@ namespace RavenfieldVR.Net
             }
         }
 
+        // What this player joined last, to join it again by itself after a lost line (see Begin's Closed).
+        private static ulong _rejoinLobby;
+        private static string _rejoinAddress;
+        private static int _rejoinTries;
+        private static float _rejoinAt = -1f;
+
+        private static void ForgetRejoin()
+        {
+            _rejoinLobby = 0;
+            _rejoinAddress = null;
+            _rejoinTries = 0;
+            _rejoinAt = -1f;
+        }
+
+        private static void RejoinWhenDue()
+        {
+            if (_rejoinAt < 0f || Time.unscaledTime < _rejoinAt)
+            {
+                return;
+            }
+            _rejoinAt = -1f;
+            if (Active || _busy)
+            {
+                return; // (in a game again by the player's own hand meanwhile)
+            }
+            ulong lobby = _rejoinLobby;
+            string address = _rejoinAddress;
+            int tries = _rejoinTries;
+            if (lobby != 0)
+            {
+                JoinLobby(lobby);
+            }
+            else if (address != null)
+            {
+                JoinAddress(address);
+            }
+            _rejoinTries = tries; // (the join just made set its target again, not the count)
+        }
+
         public static void Leave()
         {
+            ForgetRejoin(); // (left by the player: not joined again)
             if (Session != null || _busy)
             {
                 End("Not in a game.");
@@ -487,6 +548,7 @@ namespace RavenfieldVR.Net
         /// <summary>Once a frame, in the menu and in a match alike.</summary>
         public static void Update()
         {
+            RejoinWhenDue();
             SteamStatus.Update(); // (friends see what the player is doing)
             LanDiscovery.Update(); // (a LAN host says so; the LAN page hears them)
             Local.SplitPlayers.Update(); // (the splitscreen's players, while it is on and a match runs)
