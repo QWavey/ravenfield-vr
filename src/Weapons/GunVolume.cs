@@ -599,15 +599,46 @@ namespace RavenfieldVR.Weapons
             }
         }
 
+        /// <summary>Volumes dropped while still measuring: their hull pieces come only when the worker finishes (scout, 2026-12-01: never retired).</summary>
+        private static readonly List<GunVolume> DroppedMeasuring = new List<GunVolume>();
+
+        /// <summary>A dropped volume's hull retired now, or once its measuring finishes (main thread only: see <see cref="SweepDropped"/>).</summary>
+        private static void RetireHull(GunVolume v)
+        {
+            if (v._ready || v.Failed)
+            {
+                ShapeFit.Retire(v.HullPieces);
+            }
+            else if (!DroppedMeasuring.Contains(v))
+            {
+                DroppedMeasuring.Add(v);
+            }
+        }
+
+        /// <summary>The dropped volumes whose measuring has finished since: their hulls retired (on the main thread, from For and ClearCache).</summary>
+        private static void SweepDropped()
+        {
+            for (int i = DroppedMeasuring.Count - 1; i >= 0; i--)
+            {
+                GunVolume v = DroppedMeasuring[i];
+                if (v._ready || v.Failed || v.Stalled)
+                {
+                    ShapeFit.Retire(v.HullPieces);
+                    DroppedMeasuring.RemoveAt(i);
+                }
+            }
+        }
+
         /// <summary>Drops every measured shape (the weapon overrides changed the grip frames they were measured in).</summary>
         internal static void ClearCache()
         {
             // Their places too: a measuring that had stalled (a read-back never back) held one for the rest of the session, and
             // five of them kept the warm-up waiting its full 2 s at every step (bug hunt, 2026-10-20 night).
+            SweepDropped();
             foreach (GunVolume v in Cache.Values)
             {
                 v.ReleasePlace();
-                ShapeFit.Retire(v.HullPieces); // (their hull meshes: forgotten, they and their cooked data stayed for the session; round 11)
+                RetireHull(v); // (their hull meshes: forgotten, they and their cooked data stayed for the session; round 11)
             }
             Cache.Clear();
             CacheOrder.Clear();
@@ -646,6 +677,7 @@ namespace RavenfieldVR.Weapons
             {
                 return null; // not kept: tried again the next time it is held
             }
+            SweepDropped();
             Cache[key] = v;
             CacheOrder.Add(key);
             while (CacheOrder.Count > CacheSize)
@@ -655,7 +687,7 @@ namespace RavenfieldVR.Weapons
                 if (Cache.TryGetValue(CacheOrder[oldest], out GunVolume evicted))
                 {
                     evicted.ReleasePlace(); // (released once only: a measuring that finishes later releases nothing)
-                    ShapeFit.Retire(evicted.HullPieces); // (destroyed at a scene change once nothing uses them)
+                    RetireHull(evicted); // (destroyed at a scene change once nothing uses them)
                 }
                 Cache.Remove(CacheOrder[oldest]);
                 CacheOrder.RemoveAt(oldest);
