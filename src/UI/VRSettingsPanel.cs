@@ -187,6 +187,7 @@ namespace RavenfieldVR.UI
             // Voice between the players of a shared match (off by default: the user and his friend talk on Discord), and the microphone.
             Choice("Voice chat (multiplayer)", VRConfig.VoiceChat, new[] { false, true }, new[] { "Off", "On" });
             Choice("Your name to the enemy team", VRConfig.HideNameFromEnemies, new[] { true, false }, new[] { "Hidden", "Shown" });
+            Choice("Your voice to the enemy team", VRConfig.VoiceToEnemies, new[] { false, true }, new[] { "Off", "On" });
             Stepper("Microphone", MicrophoneName, d =>
             {
                 string[] devices = Net.NetVoice.Devices(fresh: true);

@@ -159,7 +159,7 @@ Each time the game starts, a choice stands over the main menu: **Single player**
 - Point with the squad button to show your friend a place: an order you give that way, or with no squad of your own a plain SPOT, puts your name, the distance and a marker over that place on his screen for 10 seconds (red for an enemy).
 - Hand your friend a magazine: let go of a loaded magazine at his hand while he holds the same gun, and its rounds go into his reserve. A gun one of you puts down can be picked up by the other, with the rounds it had.
 - In the sandbox the host places what the joined player asks for: his vehicle and soldier tool works too, and what it makes is shared (the field settings stay the host's).
-- Your name is hidden from the enemy team by default (no tag over your head, a soldier's name in their kill feed and scoreboard); your own team sees it. Settings, Display: "Your name to the enemy team", Hidden or Shown. Each player chooses for his own name.
+- Your name is hidden from the enemy team by default (no tag over your head, a soldier's name in their kill feed and scoreboard); your own team sees it. Settings, Display: "Your name to the enemy team", Hidden or Shown. Each player chooses for his own name. With voice chat on, the other team does not hear you either ("Your voice to the enemy team", Off by default).
 - Voice chat (off by default): turn it on in Settings, Display ("Voice chat (multiplayer)") and pick your microphone there; you then hear each other from your soldiers' heads, louder when near. It sends only while you speak. Both players need it on.
 - Played over Steam it needs no open port. It has been checked with a second player simulated on one PC; a real session between two PCs is its first full test.
 
