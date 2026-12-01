@@ -80,6 +80,7 @@ namespace RavenfieldVR.Weapons
             TickTriggerReset();
             ApplyChamberShells(d);
             ApplyBoltRounds(d);
+            ApplyMagazineRounds(d);
             ApplySightParts();
 
             AmmoState ammo = ActiveAmmo ?? Ammo;
@@ -494,6 +495,58 @@ namespace RavenfieldVR.Weapons
             }
         }
 
+        private List<Renderer> _magRounds;
+        private bool _magRoundsHidden;
+
+        /// <summary>
+        /// The rounds a mod models in the gun's seated magazine (the K13's '556 ammo nato' pieces): drawn only while it holds rounds. Always
+        /// drawn, an empty magazine still showed its top rounds (the user, 2026-12-01: realism, "the bullet stays in and goes out when fired").
+        /// </summary>
+        private void ApplyMagazineRounds(WeaponRigData d)
+        {
+            if (_magRounds == null)
+            {
+                _magRounds = new List<Renderer>();
+                var parts = new List<Transform>(Rig.MagazineParts);
+                if (Rig.Magazine != null)
+                {
+                    parts.Add(Rig.Magazine);
+                }
+                foreach (Transform part in parts)
+                {
+                    if (part == null)
+                    {
+                        continue;
+                    }
+                    foreach (Renderer r in part.GetComponentsInChildren<Renderer>(true))
+                    {
+                        if (r != null && !_magRounds.Contains(r) && r.transform != part && NamedRound(r.transform, part))
+                        {
+                            _magRounds.Add(r);
+                        }
+                    }
+                }
+            }
+            if (_magRounds.Count == 0 || Ammo == null || !Ammo.UsesDetachableMag)
+            {
+                return;
+            }
+            bool manual = Ammo.Participates && VRConfig.ReloadNow == ReloadMode.Manual && (Weapon == null || !Weapon.reloading);
+            bool hide = manual && Ammo.MagInserted && Ammo.MagRounds <= 0;
+            if (hide == _magRoundsHidden)
+            {
+                return;
+            }
+            _magRoundsHidden = hide;
+            foreach (Renderer r in _magRounds)
+            {
+                if (r != null)
+                {
+                    r.forceRenderingOff = hide;
+                }
+            }
+        }
+
         /// <summary>Whether this part or one of its parents up to <paramref name="top"/> is named as a single round.</summary>
         private static bool NamedRound(Transform t, Transform top)
         {
@@ -521,6 +574,17 @@ namespace RavenfieldVR.Weapons
 
         private void RestoreBoltRounds()
         {
+            if (_magRounds != null && _magRoundsHidden)
+            {
+                foreach (Renderer r in _magRounds)
+                {
+                    if (r != null)
+                    {
+                        r.forceRenderingOff = false;
+                    }
+                }
+            }
+            _magRoundsHidden = false;
             if (_boltRounds != null && _boltRoundsHidden)
             {
                 foreach (Renderer r in _boltRounds)
