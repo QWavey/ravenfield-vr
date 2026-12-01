@@ -896,7 +896,7 @@ namespace RavenfieldVR.Weapons
                     // With the box in and its belt still to lay, the belt is the next step: the cover weighs full, so a belt
                     // end about as near wins (the cover's latch was taken instead; 255.I3-8).
                     bool beltNext = VRConfig.BeltByHand.Value && Ammo.BeltToLay;
-                    Consider(5, d / radius * (beltNext ? 1f : 0.65f), ref choice, ref best);
+                    Consider(5, d / radius * (beltNext ? 1f : 0.66f), ref choice, ref best); // (0.66: the rack's 0.85 / 1.3 is 0.654, and at 0.65 the cover took a tie from the handle; cover scout, 2026-12-01)
                 }
             }
             if (Manual && VRConfig.BeltByHand.Value && Ammo.HasCover && Ammo.CoverOpen && Ammo.MagInserted && !Ammo.BeltLaid && Ammo.MagRounds > 0)
