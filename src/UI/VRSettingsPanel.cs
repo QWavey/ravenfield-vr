@@ -167,6 +167,9 @@ namespace RavenfieldVR.UI
             Choice("Magazine pouch", VRConfig.Pouch, new[] { PouchLocation.OffHandHip, PouchLocation.OffHandChest, PouchLocation.Chest, PouchLocation.DominantHip },
                 new[] { "Hip", "Off chest", "Chest", "Other hip" });
             TogglePair("Grip to hold", VRConfig.GripToHoldWeapon, "Load magazines by hand", VRConfig.LoadMagazinesByHand);
+            // (Both read live; on the panel since 2026-12-01, the file only before: the long guns hidden on the back, or the arm tiring, could
+            // be changed only by editing it; settings scout.)
+            TogglePair("Long guns on back", VRConfig.ShowLongHolsters, "Arm fatigue", VRConfig.ArmFatigue);
             Stepper("Gun pitch", () => $"{VRConfig.GunPitchTrim.Value:+0.#;-0.#;0}°", d => VRConfig.GunPitchTrim.Value = Mathf.Clamp(VRConfig.GunPitchTrim.Value + d * 2.5f, -45f, 45f));
             Stepper("Recoil", () => $"{VRConfig.RecoilStrength.Value * 100f:0}%", d => VRConfig.RecoilStrength.Value = Mathf.Clamp(Mathf.Round((VRConfig.RecoilStrength.Value + d * 0.25f) * 100f) / 100f, 0f, 3f));
         }
