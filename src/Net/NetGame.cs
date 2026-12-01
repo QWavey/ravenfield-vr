@@ -90,6 +90,8 @@ namespace RavenfieldVR.Net
             public bool ToldReloading;
             /// <summary>His reload told, not yet started here (the stand-in still drawing its gun): tried each frame until it starts.</summary>
             public bool ReloadPending;
+            /// <summary>His owner has put his gun away (on foot): the stand-in holds none and draws none of its own.</summary>
+            public bool Holstered;
             public bool HasState, HasInfo, WeaponChanged;
 
             /// <summary>A VR player's head, hands and gun as his game tells them (null: none told; NetAvatar).</summary>
@@ -1382,7 +1384,7 @@ namespace RavenfieldVR.Net
         /// </summary>
         private static bool OnSwitchWeapon(Actor __instance)
         {
-            return _switching || !_anyRemote || !ByActor.TryGetValue(__instance, out Remote r) || r.Slot < 0;
+            return _switching || !_anyRemote || !ByActor.TryGetValue(__instance, out Remote r) || r.Slot < 0 && !(r.Holstered && !__instance.IsSeated());
         }
 
         /// <summary>The shooter's PC decides (see the class's summary). False: the game's own damage is not run here.</summary>
@@ -1592,6 +1594,7 @@ namespace RavenfieldVR.Net
                             remote.WeaponChanged |= remote.HasInfo && (remote.Loadout == null || slot != remote.Slot || !carried.SequenceEqual(remote.Loadout));
                             remote.Loadout = carried;
                             remote.Slot = slot < 5 ? slot : -1;
+                            remote.Holstered = slot == HolsteredSlot;
                         }
                         // (A byte more from 1.19.70: his name hidden from the other team; an older sender's word ends before it: shown.)
                         remote.HideName = r.Remaining > 0 && r.Byte() != 0;
@@ -2642,6 +2645,10 @@ namespace RavenfieldVR.Net
                         }
                     }
                 }
+                if (slot == 255 && a == player && !a.dead && a.activeWeapon == null && !a.IsSeated())
+                {
+                    slot = HolsteredSlot; // (his gun put away: shown so on the other PCs; 255 stays "not known")
+                }
                 carriedHash = carriedHash * 31 + slot;
                 bool hide = a == player && VRConfig.HideNameFromEnemies.Value;
                 // (Told again when the setting or another player's side changes: kept to weapon changes, a name hidden mid-match went on
@@ -3092,6 +3099,20 @@ namespace RavenfieldVR.Net
                     }
                     // The weapon in his hands is the one his owner has in his (the stand-in's own AI would pick another for
                     // what it sees): looked at twice a second.
+                    // (His gun put away there: put away here too. The stand-in kept the last one, or its own AI drew one; shots scout, 2026-12-01.)
+                    if (r.Holstered && a.activeWeapon != null && !a.IsSeated() && !a.fallenOver && now >= r.NextSlotCheck)
+                    {
+                        r.NextSlotCheck = now + 0.5f;
+                        _switching = true;
+                        try
+                        {
+                            a.HolsterActiveWeapon();
+                        }
+                        finally
+                        {
+                            _switching = false;
+                        }
+                    }
                     if (r.Slot >= 0 && now >= r.NextSlotCheck && !a.fallenOver)
                     {
                         r.NextSlotCheck = now + 0.5f;
@@ -3215,6 +3236,9 @@ namespace RavenfieldVR.Net
                 }
             }
         }
+
+        /// <summary>The slot byte for "his gun put away" (255: not known; a 1.19.70 PC reads both as not known).</summary>
+        private const int HolsteredSlot = 254;
 
         private static void WriteActorInfo(Own own, string name, string weapon, int slot, Actor a, bool hide)
         {
