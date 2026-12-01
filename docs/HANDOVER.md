@@ -2,6 +2,13 @@
 
 Where the work stands, for whoever picks it up next, a compacted session included. Kept current during a run; the detail is in `docs/Tasks.md` (the newest numbered entry) and the mechanisms in `docs/PROJECT_DOCUMENTATION.md`.
 
+## State 2026-12-01 evening: **1.19.70 INSTALLED** 18:26 (hash checked) and **on GitHub** (v1.19.70 release, branch tasks-98-113 pushed); the user plays it with a friend now: no game runs or installs from here until they say so
+
+- Tasks 421 (the user's list mid-run): names hidden from the enemy team (HideNameFromEnemies, on), in-headset friend invites + incoming invitation rows + Steam "Join game" (rich presence connect), turret grip glow boxed (the aim never ran while it threw), ARS M500 (Bot Friendly) pumped at its forend, rack sounds split for a home clip or pull clip holding the whole rack, a joined player rejoins by itself after a lost line.
+- Scout rounds after 1.19.69: setup (short Steam cache, locked vdf, read-only folder/files, no File.Replace), VR start keeps trying after the compositor, preset caps reset at VR stop, input (come-back press, NaN square deadzone, axis cleared), lens drops pause, sandbox GLB reader, UI laser release, showcase finish.
+- Read after the user plays: homerack / rackpull lines (which guns' rack sounds were split), the invitation lines, 'virtualslide' for the M500 (Bot Friendly) now "at the support hand (a pump)"; whether its pump cut a piece at the forend or added a latch (boltknob line).
+- Run state: .claude/wul-raven-* (banked 15; stop when the 5-hour meter reaches 70).
+
 ## State 2026-12-01 (work-until-limit 85, the user's list after playing 1.19.54, Tasks 420; **1.19.69 INSTALLED**, hash checked; run state in .claude/wul-config/wul-banked/wul-log: banked 15 from the 15:30 reset, stop when the 5-hour meter reaches 70)
 
 - Tasks 420: the next shell of a reach goes in over a short draw back and push (it hung at the port), shells slide fully in over 0.22 s (no parking), the sight looked through takes its mode (scoped MGs: picture and aim pose), K13 stray rounds kept to the magazine's box, the support hand held at its rest place while aiming (double barrels), the world stand-in jumps back at 30 cm, the kick's push capped at 6 cm, two repeating log errors fixed. The off-hand jump lines now name what held the gun back; a missed-aim line logs MGs that never aim. Read both after the user plays.
