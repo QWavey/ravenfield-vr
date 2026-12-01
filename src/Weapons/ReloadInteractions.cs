@@ -468,6 +468,10 @@ namespace RavenfieldVR.Weapons
             {
                 UpdateDetent(off, dom);
             }
+            else if (!Manual && _almostSeated != null)
+            {
+                DropAlmostSeated(); // (the reload mode switched with one at its latch: it stayed drawn in the well, nothing to take it; scout)
+            }
 
             if (VRInput.GetPressed(DigitalAction.MagRelease, dom.Side) && !Manual)
             {

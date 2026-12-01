@@ -226,7 +226,7 @@ namespace RavenfieldVR.Weapons
                 VRInput.Consume(DigitalAction.MagRelease, dom.Side);
                 _almostSeated = null;
                 prop.OnRail = false;
-                prop.Drop(dom.Velocity - insert * 0.6f, Vector3.zero);
+                prop.Drop(Vector3.ClampMagnitude(dom.ThrowVelocity(), 4f) - insert * 0.6f, Vector3.zero); // (smoothed, as FinishEject's: a tracking spike threw it; scout)
                 return;
             }
             if (!off.Tracked || off.Role != HandRole.Free || off.Held != null)
@@ -583,6 +583,7 @@ namespace RavenfieldVR.Weapons
                 // palmed one too: left, it stayed drawn in the emptied hand, nothing releasing it (round-6 scout). Not promoted into
                 // the hand: still 45 cm past the gun, it was lost again the next frame.
                 prop.LostByHand = false;
+                _atDetent = false; // (as ReleaseProp: the next magazine's latch starts fresh)
                 prop.Drop(Vector3.zero, Vector3.zero); // out of the hand (Drop frees it)
                 MagazineProp palmed = _palmed;
                 _palmed = null;
@@ -810,6 +811,10 @@ namespace RavenfieldVR.Weapons
                     }
                     prop.OnRail = true;
                     _railInSpeed = 0f;
+                    if (magazine && _almostSeated != null && !ReferenceEquals(_almostSeated, prop))
+                    {
+                        DropAlmostSeated(); // (another at its latch: out of the well's mouth as this one goes on, not drawn through it; scout)
+                    }
                     prop.RailDepth = Mathf.Clamp(along, rocket ? -RocketLineAhead : 0f, prop.RailLength);
                     if (magazine)
                     {
@@ -1329,7 +1334,7 @@ namespace RavenfieldVR.Weapons
             Vector3 push = Vector3.ClampMagnitude(off.BodyThrowVelocity() - _sys.Rig.Dominant.BodyThrowVelocity(), 2.5f);
             // Forward along the barrel with the strike and the gun hand's motion; out of the well, a little away from the gun
             // hand and only a touch down. (Sideways and down alone, it fell straight down.)
-            Vector3 velocity = _sys.Rig.Dominant.Velocity + push * 0.5f + aim * Random.Range(1.4f, 1.9f) + side * 0.6f - insert * 0.6f + Vector3.down * 0.2f;
+            Vector3 velocity = Vector3.ClampMagnitude(_sys.Rig.Dominant.ThrowVelocity(), 4f) + push * 0.5f + aim * Random.Range(1.4f, 1.9f) + side * 0.6f - insert * 0.6f + Vector3.down * 0.2f;
             // End over end with the top (the insertion end) leading forward: the spin is about the axis across the gun, insert
             // x aim, which carries the top along the barrel. A spin about the barrel itself only rolled it.
             Vector3 tumble = Vector3.Cross(insert, aim).normalized * Random.Range(6f, 9f) + Random.insideUnitSphere * 1.5f;
