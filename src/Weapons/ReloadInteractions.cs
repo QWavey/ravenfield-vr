@@ -364,7 +364,28 @@ namespace RavenfieldVR.Weapons
         /// fire clip's stroke never showed; the ARS Glock 19, the user, 2026-11-28: "doesnt go back when shooting").
         /// </remarks>
         private bool ShotCycles => !Data.CyclesByHand && (Data.TFireSlideBack < 0f || Data.SlideRestsBackInAnimation) && Rig.Slide != null
-                                   && Data.SlideTravel.sqrMagnitude > 1e-6f && Data.Action != ActionType.BreakOpen && Data.Action != ActionType.NoAmmo;
+                                   && Data.SlideTravel.sqrMagnitude > 1e-6f && Data.Action != ActionType.BreakOpen && Data.Action != ActionType.NoAmmo
+                                   && !HandleStaysOnShot(Data.SlideMethod);
+
+        /// <summary>
+        /// Whether the part found as the slide is a charging handle that stays forward when the gun fires (an AR's T, the F2000's,
+        /// the MK46's): found by the reload's hand, and its fire clip leaves it alone because it does not move on a real gun. The
+        /// mod's own shot cycle took it back at every shot (the user, 2026-12-01: "when shooting some guns go backwards (the pull
+        /// thing not the eject thingy)"). A handle carrying the bolt (a PKM's, a QJB201's) does go with each shot and keeps it.
+        /// Pure: the offline tests check it.
+        /// </summary>
+        internal static bool HandleStaysOnShot(string slideMethod)
+        {
+            if (string.IsNullOrEmpty(slideMethod))
+            {
+                return false;
+            }
+            if (slideMethod.Contains("(AR-pattern: its own handle)"))
+            {
+                return true;
+            }
+            return slideMethod.StartsWith("reload motion (charging handle)", System.StringComparison.Ordinal);
+        }
 
         /// <summary>Time into the mod's shot cycle (game seconds; -1: none running) and how long it lasts.</summary>
         private float _shotCycleT = -1f, _shotCycleLength = 0.08f;

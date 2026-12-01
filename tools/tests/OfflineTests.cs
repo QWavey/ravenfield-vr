@@ -262,6 +262,20 @@ namespace RavenfieldVR.Tests
                     "Gun feel: a shot's cycle goes back fast and home with the spring");
             }
 
+            // A charging handle that stays forward on a real gun's shot (an AR's T, the F2000's) is not cycled by the mod; one carrying the bolt is.
+            System.Reflection.MethodInfo stays = mod.GetType("RavenfieldVR.Weapons.ReloadInteractions")?.GetMethod("HandleStaysOnShot", flags);
+            Check(stays != null, "Gun feel: HandleStaysOnShot found");
+            if (stays != null)
+            {
+                bool S(string m) => (bool)stays.Invoke(null, new object[] { m });
+                Check(S("reload motion (charging handle)") && S("reload motion (charging handle) (AR-pattern: its own handle)")
+                      && S("reload motion (charging handle carrying the bolt) (AR-pattern: its own handle)"),
+                    "Gun feel: an AR's or F2000's charging handle stays forward on a shot");
+                Check(!S("reload motion (charging handle carrying the bolt)") && !S("fire motion") && !S("name 'Slide'") && !S(null)
+                      && !S("fire motion + its T handle '416F ZG' (still in the animations)"),
+                    "Gun feel: a slide, a bolt carrier or a handle carrying the bolt still cycles on a shot");
+            }
+
             // The next shell of a reach: drawn back 1.5 cm or more, it goes in over the push back to where the last one went in.
             System.Reflection.MethodInfo nextShell = mod.GetType("RavenfieldVR.Weapons.ReloadInteractions")?.GetMethod("NextShellDepth", flags);
             Check(nextShell != null, "Shells: NextShellDepth found");
