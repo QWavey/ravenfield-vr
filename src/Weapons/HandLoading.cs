@@ -51,7 +51,8 @@ namespace RavenfieldVR.Weapons
             {
                 return port;
             }
-            return gun.ActiveRig.ToWorld(gun.ActiveRig.Data.RackPoint);
+            // (Over the chamber, where its cases leave by: the rack point was a pump's grip on the ARS M500; scout, 2026-12-01.)
+            return gun.ActiveRig.ToWorld(Casings.GuessedPort(gun.ActiveRig.Data));
         }
 
         /// <summary>

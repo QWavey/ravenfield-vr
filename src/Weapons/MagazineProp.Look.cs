@@ -61,7 +61,8 @@ namespace RavenfieldVR.Weapons
             }
             if (points.Count < 24 || tipMax - tipMin < 0.01f)
             {
-                return; // (nothing readable to tell the ends by)
+                Log.InfoOnce("shell-rim:" + key, $"{key}: its shell's ends could not be told apart ({(points.Count < 24 ? "its mesh is not readable" : "too short along its way in")}): drawn as it comes.");
+                return;
             }
             float length = tipMax - tipMin, lead = 0f, trail = 0f;
             foreach (Vector3 p in points)

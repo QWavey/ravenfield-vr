@@ -88,6 +88,9 @@ namespace RavenfieldVR.Weapons
             _parkedShell = null;
         }
 
+        /// <summary>How far (m) the hand draws back before the next shell of a reach starts going in.</summary>
+        internal const float NextShellBack = 0.008f;
+
         /// <summary>
         /// How far in (m) the next shell of a reach is, the hand <paramref name="along"/> on the way in, the last one gone in at
         /// <paramref name="anchor"/>, the hand drawn back <paramref name="back"/> from it since: nothing until it has come back 1.5 cm, then
@@ -95,7 +98,7 @@ namespace RavenfieldVR.Weapons
         /// </summary>
         internal static float NextShellDepth(float along, float anchor, float back, float railLength)
         {
-            if (back < 0.015f)
+            if (back < NextShellBack)
             {
                 return 0f;
             }
@@ -852,7 +855,7 @@ namespace RavenfieldVR.Weapons
             }
             if (prop.NextOfReach)
             {
-                // The next shell of the reach: drawn back at least 1.5 cm (up to 8 cm stays on the line), it goes in over the push back to
+                // The next shell of the reach: drawn back at least 8 mm (NextShellBack; up to 8 cm stays on the line), it goes in over the push back to
                 // where the last one went in. Counted from that place alone, it needed a push a whole shell's length deeper than the last,
                 // and drawn back 3 cm it fell off the line: it hung at the port and never went in (the user, 2026-12-01: "after the 2nd
                 // bullet is looking out its not getting pushed in").
@@ -1161,10 +1164,11 @@ namespace RavenfieldVR.Weapons
             {
                 return false;
             }
-            // (Only a real port: the rack point a gun with none falls back to is a pump's grip, where the hand works the pump and loads the tube.)
+            // (A real port, or with none (no casing particles: the ARS M500) the guessed one over the chamber the cases leave by (Casings.GuessedPort),
+            // never the rack point, which on a pump is its grip, where the hand works the pump and loads the tube; scout, 2026-12-01.)
             if (!Casings.TryPort(_held.ActiveWeapon, out Vector3 port))
             {
-                return false;
+                port = Rig.ToWorld(Casings.GuessedPort(Data));
             }
             Vector3 centre = prop.Go.transform.TransformPoint((prop.TipLocal + prop.BaseLocal) * 0.5f);
             if ((centre - port).sqrMagnitude > 0.05f * 0.05f || !Ammo.ChamberByHand())

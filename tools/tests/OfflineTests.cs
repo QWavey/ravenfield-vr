@@ -268,7 +268,7 @@ namespace RavenfieldVR.Tests
             if (nextShell != null)
             {
                 float N(float along, float back) => (float)nextShell.Invoke(null, new object[] { along, 0.5f, back, 0.06f });
-                Check(N(0.49f, 0.01f) == 0f, "Shells: not drawn back far enough, the next shell stays at the mouth");
+                Check(N(0.495f, 0.005f) == 0f, "Shells: not drawn back far enough, the next shell stays at the mouth");
                 Check(N(0.47f, 0.03f) == 0f && Math.Abs(N(0.49f, 0.03f) - 0.06f) < 1e-5f && Math.Abs(N(0.5f, 0.03f) - 0.06f) < 1e-5f && Math.Abs(N(0.48f, 0.03f) - 0.03f) < 1e-5f,
                     "Shells: drawn back 3 cm, it goes in over the push back to a centimetre short of where the last went in");
             }
