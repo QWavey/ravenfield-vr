@@ -77,6 +77,7 @@ namespace RavenfieldVR.Net
                     _lobbies = new SteamLobbies();
                     // A friend's invitation or "Join game" in Steam's overlay: joined at once, whatever was going on.
                     _lobbies.JoinRequested += lobby => JoinLobby(lobby);
+                    _lobbies.Invited += OnInvited;
                     _lobbies.OwnerLeft += () =>
                     {
                         if (Active && !Hosting)
@@ -169,6 +170,7 @@ namespace RavenfieldVR.Net
 
         private static void End(string status)
         {
+            InvitedFriends.Clear();
             NetSession session = Session;
             Session = null;
             if (session != null)
@@ -398,6 +400,69 @@ namespace RavenfieldVR.Net
         }
 
         public static void InviteFriends() => _lobbies?.InviteFriends();
+
+        /// <summary>An invitation a friend sent (Steam's own pop-up shows on the desktop only, never in the headset).</summary>
+        internal sealed class Invitation
+        {
+            public ulong From, Lobby;
+            public string Name;
+            public float At;
+        }
+
+        /// <summary>The invitations not yet taken or turned down, the newest first (each kept 10 minutes).</summary>
+        public static readonly List<Invitation> Invitations = new List<Invitation>();
+
+        private static void OnInvited(ulong from, ulong lobby)
+        {
+            Invitations.RemoveAll(i => i.From == from || i.Lobby == lobby || Time.unscaledTime - i.At > 600f);
+            string name = SteamLobbies.FriendName(from);
+            Invitations.Insert(0, new Invitation { From = from, Lobby = lobby, Name = name, At = Time.unscaledTime });
+            // (In the headset: the wrist/settings footer's Multiplayer opens the panel, its top row joins.)
+            UI.UISystem.Instance?.Notice?.Show($"{name} invites you to play. Open Multiplayer (VR settings) and press Join at the top.", 10f);
+            Log.Info($"Multiplayer: invitation from {name} into lobby {lobby}.");
+            Changed?.Invoke();
+        }
+
+        /// <summary>An invitation taken: its game joined.</summary>
+        public static void AcceptInvitation(Invitation inv)
+        {
+            Invitations.Remove(inv);
+            JoinLobby(inv.Lobby);
+        }
+
+        public static void DeclineInvitation(Invitation inv)
+        {
+            Invitations.Remove(inv);
+            Changed?.Invoke();
+        }
+
+        /// <summary>The friends online, for the panel's invite list (empty without Steam).</summary>
+        public static List<SteamLobbies.Friend> OnlineFriends()
+        {
+            try
+            {
+                return Steam?.OnlineFriends() ?? new List<SteamLobbies.Friend>();
+            }
+            catch (Exception e)
+            {
+                Log.WarnOnce("mp-friends", "Friends list not read: " + e.Message);
+                return new List<SteamLobbies.Friend>();
+            }
+        }
+
+        /// <summary>The friends invited in this game (the panel's buttons read "Invited").</summary>
+        public static readonly HashSet<ulong> InvitedFriends = new HashSet<ulong>();
+
+        /// <summary>One friend invited into this player's game, straight from the headset.</summary>
+        public static void InviteFriend(ulong friend, string name)
+        {
+            bool sent = _lobbies != null && _lobbies.InviteFriend(friend);
+            if (sent)
+            {
+                InvitedFriends.Add(friend);
+            }
+            Say(sent ? $"Invitation sent to {name}: his game shows it (his Steam too)." : $"The invitation to {name} could not be sent.");
+        }
 
         /// <summary>What the host is choosing, as his game told it (for a player who joined: he follows, he does not choose).</summary>
         public static string[] HostLines { get; private set; } = new string[0];

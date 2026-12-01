@@ -233,6 +233,15 @@ namespace RavenfieldVR.Net
         private readonly CallResult<LobbyEnter_t> _entered = CallResult<LobbyEnter_t>.Create();
         private readonly Callback<GameLobbyJoinRequested_t> _joinRequested;
         private readonly Callback<LobbyChatUpdate_t> _chat;
+        private readonly Callback<LobbyInvite_t> _invited;
+        private readonly Callback<GameRichPresenceJoinRequested_t> _presenceJoin;
+
+        /// <summary>A friend invited this player into his lobby (in game: Steam shows its own pop-up only on the desktop, never in the
+        /// headset; the user, 2026-12-01: "the invite doesnt work nothing pops up for me to click"). The friend and the lobby.</summary>
+        public event Action<ulong, ulong> Invited;
+
+        /// <summary>The game's id with Steam (Ravenfield): friends playing it come first in the invite list.</summary>
+        private const uint RavenfieldApp = 636480;
 
         /// <summary>The lobby this player is in (0: none), and whether he made it.</summary>
         public ulong Current { get; private set; }
@@ -265,6 +274,84 @@ namespace RavenfieldVR.Net
         {
             _joinRequested = Callback<GameLobbyJoinRequested_t>.Create(r => JoinRequested?.Invoke(r.m_steamIDLobby.m_SteamID));
             _chat = Callback<LobbyChatUpdate_t>.Create(OnChat);
+            _invited = Callback<LobbyInvite_t>.Create(r =>
+            {
+                if (r.m_ulSteamIDLobby != 0 && r.m_ulSteamIDLobby != Current)
+                {
+                    Invited?.Invoke(r.m_ulSteamIDUser, r.m_ulSteamIDLobby);
+                }
+            });
+            // "Join game" on this player in a friend's Steam list: the connect string set below, read back here.
+            _presenceJoin = Callback<GameRichPresenceJoinRequested_t>.Create(r =>
+            {
+                ulong lobby = SteamConnect.Lobby(r.m_rgchConnect);
+                if (lobby != 0)
+                {
+                    JoinRequested?.Invoke(lobby);
+                }
+            });
+        }
+
+        /// <summary>Friends can press "Join game" on this player in their Steam list while he is in a lobby (rich presence "connect").</summary>
+        private void SetConnect()
+        {
+            try
+            {
+                SteamFriends.SetRichPresence("connect", Current != 0 ? SteamConnect.Prefix + Current : "");
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        }
+
+        /// <summary>A friend as the invite list shows him.</summary>
+        internal struct Friend
+        {
+            public ulong Id;
+            public string Name;
+            public bool InRavenfield;
+        }
+
+        /// <summary>The friends online now, the ones playing Ravenfield first, then by name.</summary>
+        public List<Friend> OnlineFriends()
+        {
+            var list = new List<Friend>();
+            if (!Available)
+            {
+                return list;
+            }
+            int n = SteamFriends.GetFriendCount(EFriendFlags.k_EFriendFlagImmediate);
+            for (int i = 0; i < n; i++)
+            {
+                CSteamID id = SteamFriends.GetFriendByIndex(i, EFriendFlags.k_EFriendFlagImmediate);
+                EPersonaState state = SteamFriends.GetFriendPersonaState(id);
+                if (state == EPersonaState.k_EPersonaStateOffline)
+                {
+                    continue;
+                }
+                bool rf = SteamFriends.GetFriendGamePlayed(id, out FriendGameInfo_t game) && game.m_gameID.AppID().m_AppId == RavenfieldApp;
+                list.Add(new Friend { Id = id.m_SteamID, Name = SteamFriends.GetFriendPersonaName(id), InRavenfield = rf });
+            }
+            list.Sort((a, b) => a.InRavenfield != b.InRavenfield ? (a.InRavenfield ? -1 : 1) : string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
+            return list;
+        }
+
+        /// <summary>An invitation into this player's lobby sent to one friend; his game shows it (this mod's own prompt in the headset).</summary>
+        public bool InviteFriend(ulong friend)
+        {
+            return Current != 0 && SteamMatchmaking.InviteUserToLobby(new CSteamID(Current), new CSteamID(friend));
+        }
+
+        public static string FriendName(ulong id)
+        {
+            try
+            {
+                return Available ? SteamFriends.GetFriendPersonaName(new CSteamID(id)) : "A friend";
+            }
+            catch (InvalidOperationException)
+            {
+                return "A friend";
+            }
         }
 
         private void OnChat(LobbyChatUpdate_t update)
@@ -301,6 +388,7 @@ namespace RavenfieldVR.Net
                 Owner = true;
                 _host = SteamUser.GetSteamID().m_SteamID;
                 Set(Mark, MarkValue);
+                SetConnect();
                 done(Current, null);
             });
         }
@@ -404,6 +492,7 @@ namespace RavenfieldVR.Net
                     done(0, "Steam did not name that game's host");
                     return;
                 }
+                SetConnect(); // (a joined player can be joined through too: friends of his land in the same game)
                 done(_host, null);
             });
         }
@@ -485,9 +574,14 @@ namespace RavenfieldVR.Net
                     // (Steam already shut down: the lobby went with it, and the rest of the leaving still runs.)
                 }
             }
+            bool had = Current != 0;
             Current = 0;
             Owner = false;
             _host = 0;
+            if (had && Available)
+            {
+                SetConnect();
+            }
         }
 
         public void Dispose()
@@ -498,6 +592,8 @@ namespace RavenfieldVR.Net
             _entered.Dispose();
             _joinRequested.Dispose();
             _chat.Dispose();
+            _invited.Dispose();
+            _presenceJoin.Dispose();
         }
     }
 }

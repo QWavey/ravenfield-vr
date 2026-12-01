@@ -114,6 +114,7 @@ namespace RavenfieldVR.UI
         protected override void Build()
         {
             Title("Multiplayer", Multiplayer.Status);
+            InvitationRows();
             if (Multiplayer.Active)
             {
                 InGame();
@@ -272,9 +273,9 @@ namespace RavenfieldVR.UI
             Label("No slow motion and no pause in a shared match: it runs at one speed for everyone.", 19, FontStyle.Italic);
             Label("Vehicles are shared: whoever sits in the driver's seat drives it for everyone, turrets too.", 19, FontStyle.Italic);
             Gap(8f);
-            if (session.IsHost && Multiplayer.OverSteam)
+            if (Multiplayer.OverSteam && session.State != NetState.Connecting)
             {
-                ActionRow("Friends, through Steam's overlay.", "Invite", Multiplayer.InviteFriends);
+                FriendRows();
             }
             if (session.IsHost)
             {
@@ -282,6 +283,55 @@ namespace RavenfieldVR.UI
                 Label("Start a match from the game's own menu: everyone in your game comes along.", 19, FontStyle.Italic);
             }
             ActionRow(session.IsHost ? "Close your game (everyone leaves)." : "Leave this game.", session.IsHost ? "Close" : "Leave", Multiplayer.Leave);
+        }
+
+        /// <summary>Invitations friends sent: joined from here, in the headset (Steam's own pop-up is on the desktop only; the user,
+        /// 2026-12-01: "the invite doesnt work nothing pops up for me to click").</summary>
+        private void InvitationRows()
+        {
+            Multiplayer.Invitations.RemoveAll(i => Time.unscaledTime - i.At > 600f);
+            if (Multiplayer.Invitations.Count == 0)
+            {
+                return;
+            }
+            Section("Invitations");
+            foreach (Multiplayer.Invitation inv in Multiplayer.Invitations.Take(3).ToList())
+            {
+                ActionRow(Cut($"{inv.Name} invites you{(Multiplayer.Active ? " (you leave this game)" : "")}", 48), "Join", () => Multiplayer.AcceptInvitation(inv),
+                          "No", () => Multiplayer.DeclineInvitation(inv), 150f);
+            }
+        }
+
+        private int _friendPage;
+        private const int FriendsPerPage = 5;
+
+        /// <summary>Friends online, each invited with one press, the ones playing Ravenfield first (no overlay needed in the headset).</summary>
+        private void FriendRows()
+        {
+            Section("Invite friends");
+            List<SteamLobbies.Friend> friends = Multiplayer.OnlineFriends();
+            if (friends.Count == 0)
+            {
+                ActionRow("No friends online right now.", "Overlay", Multiplayer.InviteFriends);
+                return;
+            }
+            int pages = (friends.Count + FriendsPerPage - 1) / FriendsPerPage;
+            _friendPage = Mathf.Clamp(_friendPage, 0, pages - 1);
+            for (int i = _friendPage * FriendsPerPage; i < Mathf.Min(friends.Count, (_friendPage + 1) * FriendsPerPage); i++)
+            {
+                SteamLobbies.Friend f = friends[i];
+                bool sent = Multiplayer.InvitedFriends.Contains(f.Id);
+                ActionRow(Cut(f.Name, 30) + (f.InRavenfield ? "   in Ravenfield" : ""), sent ? "Again" : "Invite", () => Multiplayer.InviteFriend(f.Id, f.Name), null, null, 150f);
+            }
+            string under = $"{friends.Count} online" + (pages > 1 ? $"   Page {_friendPage + 1} of {pages}." : ".");
+            if (pages > 1)
+            {
+                ActionRow(under, "Next", () => { _friendPage = (_friendPage + 1) % pages; Rebuild(); }, "Overlay", Multiplayer.InviteFriends, 150f);
+            }
+            else
+            {
+                ActionRow(under, "Overlay", Multiplayer.InviteFriends, null, null, 150f);
+            }
         }
 
         private void Host()

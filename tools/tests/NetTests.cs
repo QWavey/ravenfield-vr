@@ -45,6 +45,7 @@ namespace RavenfieldVR.Tests
             Run(SessionTests, "session");
             Run(UdpTests, "udp");
             Run(VoiceCodecTests, "voice codec");
+            Run(ConnectTests, "steam connect string");
             Console.WriteLine($"net: {_passed} passed, {_failed} failed");
             return _failed == 0 ? 0 : 1;
         }
@@ -545,6 +546,14 @@ namespace RavenfieldVR.Tests
             Check(alone.Session.State == NetState.Connecting, "a join waits 15 s for its host");
             Step(2.0);
             Check(alone.Session.State == NetState.Closed && alone.Session.CloseReason.Contains("no answer"), "then gives up with a reason: " + alone.Session.CloseReason);
+        }
+
+        private static void ConnectTests()
+        {
+            Check(SteamConnect.Lobby(SteamConnect.Prefix + 109775241234567890UL) == 109775241234567890UL, "connect string read back");
+            Check(SteamConnect.Lobby("+connect_lobby 42 +other") == 42, "connect string with more after it");
+            Check(SteamConnect.Lobby("") == 0 && SteamConnect.Lobby(null) == 0, "no connect string");
+            Check(SteamConnect.Lobby("+connect 1.2.3.4") == 0 && SteamConnect.Lobby("+connect_lobby x") == 0, "not a lobby id");
         }
 
         private static void VoiceCodecTests()
