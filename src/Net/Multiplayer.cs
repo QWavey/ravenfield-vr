@@ -514,6 +514,11 @@ namespace RavenfieldVR.Net
         /// <summary>An invitation taken: its game joined.</summary>
         public static void AcceptInvitation(Invitation inv)
         {
+            if (_busy)
+            {
+                StillWaiting(); // (kept for a press once the earlier call is answered: taken off first, it was lost to the busy refusal)
+                return;
+            }
             Invitations.Remove(inv);
             JoinLobby(inv.Lobby);
         }
