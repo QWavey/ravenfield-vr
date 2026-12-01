@@ -243,7 +243,9 @@ namespace RavenfieldVR.Net
                 {
                     continue;
                 }
-                if (!VRConfig.VoiceToEnemies.Value && remote != null && remote.Actor != null && me != null && remote.Actor.team != me.team)
+                // (His side from his word when his soldier is not here yet: skipped then, the voice went to the other side too; review.)
+                int hisSide = remote != null && remote.Actor != null ? remote.Actor.team : NetGame.SideOf(other.Id);
+                if (!VRConfig.VoiceToEnemies.Value && me != null && hisSide >= 0 && hisSide != me.team)
                 {
                     continue; // (not to the other side: heard from the soldier's head, it gave away where he was; with the name hidden too)
                 }

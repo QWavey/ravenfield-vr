@@ -3085,6 +3085,7 @@ namespace RavenfieldVR.Net
                         SetTeamAndHitboxes(a, r.Team);
                     }
                     a.SpawnAt(r.Position, Quaternion.Euler(0f, r.Yaw, 0f), LoadoutOf(r));
+                    r.AppliedName = null; // (named again after a respawn: a pooled soldier may come back with the game's name; review)
                     r.WeaponChanged = false;
                     r.NextSlotCheck = 0f;
                     if (a.controller is AiActorController ai && ai.squad == null)
@@ -3338,7 +3339,7 @@ namespace RavenfieldVR.Net
         }
 
         /// <summary>The side another player's own soldier is on, as his word says (-1: not heard yet).</summary>
-        private static int SideOf(byte owner)
+        internal static int SideOf(byte owner)
         {
             foreach (Remote r in Remotes.Values)
             {
