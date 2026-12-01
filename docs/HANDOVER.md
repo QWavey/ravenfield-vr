@@ -2,7 +2,7 @@
 
 Where the work stands, for whoever picks it up next, a compacted session included. Kept current during a run; the detail is in `docs/Tasks.md` (the newest numbered entry) and the mechanisms in `docs/PROJECT_DOCUMENTATION.md`.
 
-## State 2026-12-01 (work-until-limit 85, the user's list after playing 1.19.54, Tasks 420; **1.19.55 INSTALLED**, hash checked; newer commits after it)
+## State 2026-12-01 (work-until-limit 85, the user's list after playing 1.19.54, Tasks 420; **1.19.59 INSTALLED**, hash checked; run state in .claude/wul-config/wul-banked/wul-log: banked 15 from the 15:30 reset, stop when the 5-hour meter reaches 70)
 
 - Tasks 420: the next shell of a reach goes in over a short draw back and push (it hung at the port), shells slide fully in over 0.22 s (no parking), the sight looked through takes its mode (scoped MGs: picture and aim pose), K13 stray rounds kept to the magazine's box, the support hand held at its rest place while aiming (double barrels), the world stand-in jumps back at 30 cm, the kick's push capped at 6 cm, two repeating log errors fixed. The off-hand jump lines now name what held the gun back; a missed-aim line logs MGs that never aim. Read both after the user plays.
 
