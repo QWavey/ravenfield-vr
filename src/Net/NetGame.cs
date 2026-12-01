@@ -236,6 +236,7 @@ namespace RavenfieldVR.Net
         {
             _session = session;
             _backPending = false;
+            _pendingWinner = -9;
             NetMods.Clear();
             _hostWasInMatch = false; // (left over from a game hosted before, it sent a joined player's own match back to the menu; scout)
             session.Message += OnMessage;
