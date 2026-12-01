@@ -1905,8 +1905,15 @@ class Workbench(QWidget):
         """Written to a temporary file and moved into place: an error part way never leaves a cut file."""
         os.makedirs(os.path.dirname(path), exist_ok=True)
         tmp = path + '.tmp'
-        with open(tmp, 'w', encoding='utf-8') as f:
-            json.dump(doc, f, indent=1)
+        try:
+            with open(tmp, 'w', encoding='utf-8') as f:
+                json.dump(doc, f, indent=1, allow_nan=False)  # (NaN written was refused on the way back in: never saved)
+        except (TypeError, ValueError) as e:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+            raise OSError(f'the pose has a value that cannot be saved: {e}') from e
         os.replace(tmp, path)
 
     def keep_old(self, path, why=''):

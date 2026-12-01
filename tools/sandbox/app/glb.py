@@ -80,12 +80,27 @@ def load(path):
         return binary[o: o + v['byteLength']]
 
     def accessor(i):
+        # (The accessor's own offset, an interleaved view's stride, normalised integers and a view-less (all zero) accessor:
+        # read as packed from the view's start, an outside GLB gave wrong vertices or a KeyError; sandbox scout, 2026-12-01.
+        # The mod's own export uses none of them.)
         a = js['accessors'][i]
-        dtype = COMPONENTS[a['componentType']]
+        dtype = np.dtype(COMPONENTS[a['componentType']])
         n = SIZES[a['type']]
-        raw = view_bytes(a['bufferView'])
-        arr = np.frombuffer(raw, dtype=dtype, count=a['count'] * n)
-        return arr.reshape(a['count'], n) if n > 1 else arr
+        count = a['count']
+        if a.get('bufferView') is None:
+            arr = np.zeros((count, n), dtype)
+        else:
+            v = views[a['bufferView']]
+            base = v.get('byteOffset', 0) + a.get('byteOffset', 0)
+            stride = v.get('byteStride') or dtype.itemsize * n
+            if stride == dtype.itemsize * n:
+                arr = np.frombuffer(binary, dtype=dtype, count=count * n, offset=base).reshape(count, n)
+            else:
+                arr = np.lib.stride_tricks.as_strided(np.frombuffer(binary, dtype=np.uint8, offset=base),
+                                                      shape=(count, dtype.itemsize * n), strides=(stride, 1)).copy().view(dtype).reshape(count, n)
+        if a.get('normalized') and dtype.kind in 'iu':
+            arr = np.maximum(arr.astype(np.float32) / np.iinfo(dtype).max, -1.0)
+        return arr.reshape(count, n) if n > 1 else arr.reshape(count)
 
     images = []
     for img in js.get('images', []):
@@ -104,9 +119,13 @@ def load(path):
     default = Material('default', (0.7, 0.7, 0.7, 1), None, False, False)
     nodes = []
     for n in js.get('nodes', []):
+        if n.get('mesh') is None:
+            continue  # (a group or camera node: no parts of its own; it was a KeyError)
         mesh = js['meshes'][n['mesh']]
         prims = []
         for p in mesh['primitives']:
+            if p.get('mode', 4) != 4:
+                continue  # (lines, points, strips: not triangles; picking reshaped their indices by 3 and threw)
             at = p['attributes']
             pos = accessor(at['POSITION']).astype(np.float32)
             nor = accessor(at['NORMAL']).astype(np.float32) if 'NORMAL' in at else np.tile([0, 1, 0], (len(pos), 1)).astype(np.float32)
