@@ -74,7 +74,19 @@ namespace RavenfieldVR.Weapons
         /// <summary>Per weapon (null where it has no shell of its own to show).</summary>
         private static readonly Dictionary<string, OwnShell> OwnShells = new Dictionary<string, OwnShell>();
         /// <summary>A content reload: the shells' meshes of the old weapons let go (keyless guns added one a spawn; leak scout, 2026-12-01).</summary>
-        internal static void ClearOwnShells() => OwnShells.Clear();
+        internal static void ClearOwnShells()
+        {
+            OwnShells.Clear();
+            OwnRounds.Clear();
+            foreach (OwnShell c in OwnCases.Values)
+            {
+                if (c != null && c.Mesh != null)
+                {
+                    Object.Destroy(c.Mesh); // (the cut cases are the mod's own meshes)
+                }
+            }
+            OwnCases.Clear();
+        }
 
         /// <summary>
         /// The gun's own shell for its thrown shells, when its shell part (the reload's, or the one in its chamber) is a shell's
@@ -115,6 +127,230 @@ namespace RavenfieldVR.Weapons
             Vector3 b = along * new Vector3(width, width, length);
             bounds = new Bounds(Vector3.zero, new Vector3(Mathf.Abs(b.x), Mathf.Abs(b.y), Mathf.Abs(b.z)));
             return root;
+        }
+
+        /// <summary>The gun's own shell, or for a rifle or pistol its own round: whole while live, its case (the bullet cut off) once fired.</summary>
+        private static OwnShell OwnShellOf(WeaponRig rig, Kind kind, bool live)
+        {
+            if (kind == Kind.Shell)
+            {
+                return OwnShellOf(rig, kind);
+            }
+            return rig != null ? OwnRoundOf(rig, live) : null;
+        }
+
+        private static readonly Dictionary<string, OwnShell> OwnRounds = new Dictionary<string, OwnShell>();
+        private static readonly Dictionary<string, OwnShell> OwnCases = new Dictionary<string, OwnShell>();
+
+        /// <summary>A single round's name, as the analyzer's.</summary>
+        private static readonly System.Text.RegularExpressions.Regex RoundPieceName = new System.Text.RegularExpressions.Regex(
+            @"(^|[^a-z])(bullets?|rounds?|cartridges?|shells?|ammo)($|[^a-z])|子弹|弹头", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+        /// <summary>
+        /// The gun's own round, found in its magazine (the round pieces a mod draws on top of it) or modelled on its bolt: the cases and
+        /// rounds it throws out are that round, not the mod's made one of its class (the user, 2026-12-01: "rn we only have one standard
+        /// for many which is bad ... detect the bullet from the modded or vanilla gun and use it"). Live: the round whole. Fired: its case,
+        /// the round's mesh with its front 32% (the bullet) cut off. Null where the gun shows no round of its own (the made one, as before).
+        /// </summary>
+        private static OwnShell OwnRoundOf(WeaponRig rig, bool live)
+        {
+            string key = rig.Data.Key ?? "#" + rig.GunBody.GetInstanceID();
+            Dictionary<string, OwnShell> cache = live ? OwnRounds : OwnCases;
+            if (cache.TryGetValue(key, out OwnShell known) && (known == null || known.Mesh != null))
+            {
+                return known;
+            }
+            OwnShell round = null;
+            if (!OwnRounds.TryGetValue(key, out round) || round != null && round.Mesh == null)
+            {
+                round = FindOwnRound(rig, key);
+                OwnRounds[key] = round;
+            }
+            if (live)
+            {
+                return round;
+            }
+            OwnShell kase = round != null ? CaseOf(round) : null;
+            OwnCases[key] = kase;
+            return kase;
+        }
+
+        private static OwnShell FindOwnRound(WeaponRig rig, string key)
+        {
+            var places = new List<Transform>();
+            if (rig.Magazine != null)
+            {
+                places.Add(rig.Magazine);
+            }
+            foreach (Transform m in rig.MagazineParts)
+            {
+                if (m != null)
+                {
+                    places.Add(m);
+                }
+            }
+            int fromMagazine = places.Count;
+            if (rig.Bolt != null)
+            {
+                places.Add(rig.Bolt);
+            }
+            if (rig.Slide != null)
+            {
+                places.Add(rig.Slide);
+            }
+            MeshFilter best = null;
+            Vector3 bestScale = Vector3.one;
+            float bestLength = 0f;
+            bool bestNamed = false;
+            Vector3[] hidden = rig.ShowMagazineForCopy(); // (the magazine scaled to nothing while held: read at its real size)
+            try
+            {
+                for (int i = 0; i < places.Count; i++)
+                {
+                    foreach (MeshFilter f in places[i].GetComponentsInChildren<MeshFilter>(true))
+                    {
+                        if (f.sharedMesh == null || f.GetComponent<MeshRenderer>() == null)
+                        {
+                            continue;
+                        }
+                        Vector3 lossy = f.transform.lossyScale;
+                        lossy = new Vector3(Mathf.Abs(lossy.x), Mathf.Abs(lossy.y), Mathf.Abs(lossy.z));
+                        Vector3 size = Vector3.Scale(f.sharedMesh.bounds.size, lossy);
+                        bool named = RoundPieceName.IsMatch(f.name);
+                        // (On the bolt only one named as a round: its carrier's small pieces are round-shaped too.)
+                        if (!MagazineProp.RoundShaped(size) || i >= fromMagazine && !named)
+                        {
+                            continue;
+                        }
+                        float length = Mathf.Max(size.x, Mathf.Max(size.y, size.z));
+                        if (length < 0.015f || length > 0.09f)
+                        {
+                            continue;
+                        }
+                        // A named round first, then the longest (a round over a stray small part).
+                        if (best == null || named && !bestNamed || named == bestNamed && length > bestLength)
+                        {
+                            best = f;
+                            bestScale = lossy;
+                            bestLength = length;
+                            bestNamed = named;
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                rig.RestoreMagazineScales(hidden);
+            }
+            if (best == null)
+            {
+                Log.InfoOnce("ownround:" + key, $"Rounds thrown by {key}: the made ones of its class (no round of its own found in its magazine or on its bolt).");
+                return null;
+            }
+            Mesh mesh = best.sharedMesh;
+            Vector3 sized = Vector3.Scale(mesh.bounds.size, bestScale);
+            int axis = sized.x >= sized.y && sized.x >= sized.z ? 0 : sized.y >= sized.z ? 1 : 2;
+            Vector3 along = Vector3.zero;
+            along[axis] = TipSign(mesh, axis);
+            Log.InfoOnce("ownround:" + key, $"Rounds thrown by {key}: its own '{best.name}' ({bestLength * 100f:0.0} cm), its cases the same with the bullet off.");
+            return new OwnShell
+            {
+                Mesh = mesh, Materials = best.GetComponent<MeshRenderer>().sharedMaterials, Scale = bestScale,
+                Turn = Quaternion.FromToRotation(along, Vector3.forward), Axis = axis,
+            };
+        }
+
+        /// <summary>Which end of a round's long axis is its bullet: the narrower one (+1 or -1). An unreadable mesh: +1.</summary>
+        private static float TipSign(Mesh mesh, int axis)
+        {
+            if (!mesh.isReadable)
+            {
+                return 1f;
+            }
+            Vector3[] v = mesh.vertices;
+            Bounds b = mesh.bounds;
+            float lo = b.min[axis], len = Mathf.Max(1e-6f, b.size[axis]);
+            float wideLo = 0f, wideHi = 0f;
+            int nLo = 0, nHi = 0;
+            foreach (Vector3 p in v)
+            {
+                float t = (p[axis] - lo) / len;
+                Vector3 off = p - b.center;
+                off[axis] = 0f;
+                if (t < 0.15f)
+                {
+                    wideLo += off.magnitude;
+                    nLo++;
+                }
+                else if (t > 0.85f)
+                {
+                    wideHi += off.magnitude;
+                    nHi++;
+                }
+            }
+            if (nLo == 0 || nHi == 0)
+            {
+                return 1f;
+            }
+            return wideHi / nHi <= wideLo / nLo ? 1f : -1f;
+        }
+
+        /// <summary>A round's case: its mesh's triangles behind 68% of its length from the base (the bullet's end left), made once a gun.
+        /// Null for a mesh that cannot be read (the made case then).</summary>
+        private static OwnShell CaseOf(OwnShell round)
+        {
+            Mesh mesh = round.Mesh;
+            if (mesh == null || !mesh.isReadable)
+            {
+                return null;
+            }
+            Vector3[] v = mesh.vertices;
+            Bounds b = mesh.bounds;
+            int axis = round.Axis;
+            // The base is the end away from the bullet (Turn takes the bullet's end onto +z).
+            float tipSign = Mathf.Sign((round.Turn * (axis == 0 ? Vector3.right : axis == 1 ? Vector3.up : Vector3.forward)).z);
+            float lo = b.min[axis], len = Mathf.Max(1e-6f, b.size[axis]);
+            var keepVert = new bool[v.Length];
+            for (int i = 0; i < v.Length; i++)
+            {
+                float t = (v[i][axis] - lo) / len; // 0 at the min end
+                float fromBase = tipSign > 0f ? t : 1f - t;
+                keepVert[i] = fromBase <= 0.68f;
+            }
+            var cut = new Mesh { name = mesh.name + " (case)" };
+            cut.vertices = v;
+            if (mesh.normals.Length == v.Length) cut.normals = mesh.normals;
+            if (mesh.uv.Length == v.Length) cut.uv = mesh.uv;
+            cut.subMeshCount = mesh.subMeshCount;
+            int kept = 0;
+            for (int sm = 0; sm < mesh.subMeshCount; sm++)
+            {
+                if (mesh.GetTopology(sm) != MeshTopology.Triangles)
+                {
+                    cut.SetTriangles(new int[0], sm);
+                    continue;
+                }
+                int[] tris = mesh.GetTriangles(sm);
+                var keep = new List<int>(tris.Length);
+                for (int i = 0; i + 2 < tris.Length; i += 3)
+                {
+                    if (keepVert[tris[i]] && keepVert[tris[i + 1]] && keepVert[tris[i + 2]])
+                    {
+                        keep.Add(tris[i]);
+                        keep.Add(tris[i + 1]);
+                        keep.Add(tris[i + 2]);
+                    }
+                }
+                kept += keep.Count / 3;
+                cut.SetTriangles(keep, sm);
+            }
+            if (kept < 4)
+            {
+                Object.Destroy(cut);
+                return null;
+            }
+            cut.RecalculateBounds();
+            return new OwnShell { Mesh = cut, Materials = round.Materials, Scale = round.Scale, Turn = round.Turn, Axis = round.Axis };
         }
 
         private static OwnShell OwnShellOf(WeaponRig rig, Kind kind)
@@ -296,7 +532,7 @@ namespace RavenfieldVR.Weapons
             Vector3 lead = hand * Mathf.Min(Time.unscaledDeltaTime, 0.05f);
             Kind kind = KindOf(rig, weapon);
             Case c = Spawn(kind, live, portAt + lead + right * 0.01f, Quaternion.LookRotation(right, up), velocity,
-                Random.insideUnitSphere * 25f + rig.DirToWorld(d.Up) * 10f, OwnShellOf(rig, kind));
+                Random.insideUnitSphere * 25f + rig.DirToWorld(d.Up) * 10f, OwnShellOf(rig, kind, live));
             if (live && HandLoading.Enabled && VRConfig.LoseRoundOnRack.Value && kind != Kind.Shell)
             {
                 c.Key = d.Key;
@@ -318,7 +554,7 @@ namespace RavenfieldVR.Weapons
                 return;
             }
             Kind kind = KindOf(held);
-            OwnShell own = OwnShellOf(held, kind);
+            OwnShell own = OwnShellOf(held.ActiveRig, kind, live);
             Vector3 aim = held.ActiveRig.AimWorld;
             for (int i = 0; i < Mathf.Min(count, 8); i++)
             {
@@ -697,7 +933,7 @@ namespace RavenfieldVR.Weapons
             MeshFilter mf = _chamber.GetComponent<MeshFilter>();
             // The gun's own shell, as the ones it throws out (the port showed the made 12-gauge shell while the gun ejected its
             // own; props scout, 2026-10-24).
-            OwnShell own = OwnShellOf(held, kind);
+            OwnShell own = OwnShellOf(held.ActiveRig, kind, live);
             Mesh mesh = own != null ? own.Mesh : live ? _liveMeshes[(int)kind] : _meshes[(int)kind];
             if (mf.sharedMesh != mesh || _chamberLive != live || !ReferenceEquals(_chamberOwn, own))
             {
