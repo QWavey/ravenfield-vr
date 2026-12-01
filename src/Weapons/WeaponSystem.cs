@@ -1434,6 +1434,7 @@ namespace RavenfieldVR.Weapons
             {
                 to.Model.KeepGraspOffset = true; // (the glove stays where it held the gun, not back onto the tracked hand) 
                 to.Model.GraspAnchor = null; // (its support anchor is no longer its: the offset it has is kept from here)
+                to.Model.GraspPinch = false; // (nor a bolt's pinch: its grip point stayed at the fingertips; glove scout, 2026-12-01)
             }
             to.Haptic(0.04f, 140f, 0.5f);
             Log.InfoOnce("passhand", $"Weapon passed to the {to.Side} hand, held where that hand holds it.");

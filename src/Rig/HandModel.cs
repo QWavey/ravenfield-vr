@@ -885,6 +885,7 @@ namespace RavenfieldVR.Rig
                 // Not drawn, but its grip point kept live: the arm's IK settles on it (a stale one pulled the weapon's own
                 // arm up to 5 cm toward where the hand had been before the weapon was taken).
                 _graspOffset = Vector3.zero;
+                _keptOffsetTaken = false; // (nor an offset kept from a pass: shown again, the glove glided off the hand toward it; glove scout)
                 // And no snap blend kept from before it was hidden: a rifle's grip pose held at full weight came back when the
                 // hand showed again (a kit drawn straight after it, then let go), and the glove glided over from there (review,
                 // 2026-10-20).
@@ -1047,8 +1048,9 @@ namespace RavenfieldVR.Rig
                             // (And at least a pull's worth past where it rests: the trigger sits right under the finger, so the curl
                             // onto it stopped at once and the glove's finger never showed the pull (the user, 2026-11-28: "when
                             // pressing fire, my finger doesn't move"). The gun's trigger part turns back with the pull, the finger follows it.)
-                            _solved[1] = Mathf.Lerp(r1, Mathf.Max(r1 + TriggerPullCurl, _solved[1]), pull);
-                            _solved[2] = Mathf.Lerp(r2, Mathf.Max(r2 + TriggerPullCurl * 1.3f, _solved[2]), pull);
+                            // (At most a full curl: from a curled rest the pull took the joints past their limit; glove scout, 2026-12-01.)
+                            _solved[1] = Mathf.Lerp(r1, Mathf.Min(1f, Mathf.Max(r1 + TriggerPullCurl, _solved[1])), pull);
+                            _solved[2] = Mathf.Lerp(r2, Mathf.Min(1f, Mathf.Max(r2 + TriggerPullCurl * 1.3f, _solved[2])), pull);
                         }
                     }
                     _fingerValid[f] = true;
