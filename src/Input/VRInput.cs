@@ -153,7 +153,13 @@ namespace RavenfieldVR.Input
                     return false;
                 }
 
-                Check(input.GetActionSetHandle("/actions/main", ref _set), "/actions/main");
+                // (Every handle cleared first: a lookup that failed on a restart kept the last session's value; input scout, 2026-12-01.)
+                _set = 0;
+                System.Array.Clear(HandSource, 0, HandSource.Length);
+                System.Array.Clear(DigitalHandle, 0, DigitalHandle.Length);
+                System.Array.Clear(SkeletonHandle, 0, SkeletonHandle.Length);
+                _triggerPull = _gripPull = _move = _turn = _pose = _poseGrip = _poseTip = _haptic = 0;
+                bool essential = Check(input.GetActionSetHandle("/actions/main", ref _set), "/actions/main");
                 Check(input.GetInputSourceHandle("/user/hand/left", ref HandSource[0]), "/user/hand/left");
                 Check(input.GetInputSourceHandle("/user/hand/right", ref HandSource[1]), "/user/hand/right");
                 for (int i = 0; i < DigitalCount; i++)
@@ -164,13 +170,19 @@ namespace RavenfieldVR.Input
                 Check(input.GetActionHandle("/actions/main/in/GripPull", ref _gripPull), "GripPull");
                 Check(input.GetActionHandle("/actions/main/in/Move", ref _move), "Move");
                 Check(input.GetActionHandle("/actions/main/in/TurnStick", ref _turn), "TurnStick");
-                Check(input.GetActionHandle("/actions/main/in/Pose", ref _pose), "Pose");
+                essential &= Check(input.GetActionHandle("/actions/main/in/Pose", ref _pose), "Pose");
                 Check(input.GetActionHandle("/actions/main/in/PoseGrip", ref _poseGrip), "PoseGrip");
                 Check(input.GetActionHandle("/actions/main/in/PoseTip", ref _poseTip), "PoseTip");
                 Check(input.GetActionHandle("/actions/main/in/SkeletonLeft", ref SkeletonHandle[0]), "SkeletonLeft");
                 Check(input.GetActionHandle("/actions/main/in/SkeletonRight", ref SkeletonHandle[1]), "SkeletonRight");
                 Check(input.GetActionHandle("/actions/main/out/Haptic", ref _haptic), "Haptic");
 
+                if (!essential)
+                {
+                    // (The action set or the hand pose missing: no controller works; said, as a failed start is, not left looking ready.)
+                    InitError = "SteamVR gave no handle for the controllers' actions (see the log).";
+                    return false;
+                }
                 _activeSets = new[] { new VRActiveActionSet_t { ulActionSet = _set, ulRestrictedToDevice = OpenVR.k_ulInvalidInputValueHandle, nPriority = 0 } };
                 Ready = true;
                 _diagnoseUntil = Time.unscaledTime + 90f;
@@ -185,12 +197,14 @@ namespace RavenfieldVR.Input
             }
         }
 
-        private static void Check(EVRInputError err, string what)
+        private static bool Check(EVRInputError err, string what)
         {
             if (err != EVRInputError.None)
             {
                 Log.Warn($"SteamVR Input: handle for {what} failed ({err}).");
+                return false;
             }
+            return true;
         }
 
         private static void ExtractManifests(string dir)
