@@ -2,6 +2,10 @@
 
 Where the work stands, for whoever picks it up next, a compacted session included. Kept current during a run; the detail is in `docs/Tasks.md` (the newest numbered entry) and the mechanisms in `docs/PROJECT_DOCUMENTATION.md`.
 
+## State 2026-12-01 (work-until-limit 85, the user's list after playing 1.19.54, Tasks 420; **1.19.55 INSTALLED**, hash checked; newer commits after it)
+
+- Tasks 420: the next shell of a reach goes in over a short draw back and push (it hung at the port), shells slide fully in over 0.22 s (no parking), the sight looked through takes its mode (scoped MGs: picture and aim pose), K13 stray rounds kept to the magazine's box, the support hand held at its rest place while aiming (double barrels), the world stand-in jumps back at 30 cm, the kick's push capped at 6 cm, two repeating log errors fixed. The off-hand jump lines now name what held the gun back; a missed-aim line logs MGs that never aim. Read both after the user plays.
+
 ## State 2026-11-28 evening: **1.19.54 INSTALLED** 19:00 (Tasks 417-419 from the user's play: see those entries; open: K13 round behind a fresh magazine, ARS M500 hatch, the off-hand jump log lines)
 
 ## State 2026-11-28 midday (work-until-limit 85, gun feel like H3VR and Boneworks, Tasks 416; **1.19.51 INSTALLED** 13:15, hash checked, Defender clean; GitHub has v1.19.45)
