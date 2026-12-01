@@ -2654,7 +2654,9 @@ namespace RavenfieldVR.Rig
             if (gun != null && _aimSet)
             {
                 // The right thumbstick (the gun hand's) turns it too: 70 degrees a second sideways, 35 up and down at full push.
-                Vector2 stick = VRGameInput.ApplyDeadzone(VRGameInput.TurnStickRaw, VRConfig.StickDeadzone.Value);
+                // (Not in a pause or a menu: the stick last read there turned the turret behind the dashboard; input scout, 2026-12-01.)
+                Vector2 stick = GameManager.IsPaused() || GameContext.GameMenuOpen ? Vector2.zero
+                    : VRGameInput.ApplyDeadzone(VRGameInput.TurnStickRaw, VRConfig.StickDeadzone.Value);
                 float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
                 if (stick.sqrMagnitude > 0f)
                 {
