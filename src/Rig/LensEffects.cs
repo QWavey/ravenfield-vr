@@ -100,6 +100,9 @@ namespace RavenfieldVR.Rig
         private bool _hitBalance, _hitNew;
         private float _lowHealth;
         private float _dropsAt = -10f;
+        // (The drops' own clock, stopped in the pause menu as the mud's is: on the wall clock, paused just after surfacing they dried
+        // behind the menu; effects scout, 2026-12-01.)
+        private float _dropsClock;
         private int _dropsSeed;
 
         // The worker.
@@ -325,7 +328,7 @@ namespace RavenfieldVR.Rig
         /// <summary>Fresh water drops on the view (coming up out of the water); they dry within about 3 s.</summary>
         internal void WaterDrops()
         {
-            _dropsAt = Time.unscaledTime;
+            _dropsAt = _dropsClock;
             _dropsSeed = _dropsSeed % 100000 + 1 + UnityEngine.Random.Range(0, 1000) * 7;
         }
 
@@ -333,7 +336,7 @@ namespace RavenfieldVR.Rig
         internal static bool TestDrops;
 
         /// <summary>Autotest: the drops' strength now (0 when there are none).</summary>
-        internal float DropsShown => DropsFade(Time.unscaledTime);
+        internal float DropsShown => DropsFade(_dropsClock);
 
         /// <summary>The drops stay a second, then dry over two.</summary>
         private float DropsFade(float now)
@@ -355,6 +358,10 @@ namespace RavenfieldVR.Rig
                 _workerError = null;
             }
             float now = Time.unscaledTime;
+            if (!GameManager.IsPaused())
+            {
+                _dropsClock += Time.unscaledDeltaTime;
+            }
             _frameDt = Mathf.Lerp(_frameDt, Mathf.Clamp(Time.unscaledDeltaTime, 0.005f, 0.05f), 0.1f);
             bool dead = Util.GameContext.PlayerActor == null || Util.GameContext.PlayerActor.dead;
             for (int e = 0; e < 2; e++)
@@ -466,7 +473,7 @@ namespace RavenfieldVR.Rig
                     j.HitEye[1] = side < 0f ? 1f + 0.45f * side : 1f;
                 }
                 j.LowHealth = dead ? 0f : _lowHealth;
-                j.Drops = dead || !(VRConfig.WaterDrops.Value || TestDrops) ? 0f : DropsFade(now);
+                j.Drops = dead || !(VRConfig.WaterDrops.Value || TestDrops) ? 0f : DropsFade(_dropsClock);
                 j.DropsSeed = _dropsSeed;
                 bool others = any || j.Hit > 0.001f || j.Drops > 0.001f;
                 any = others || j.LowHealth > 0.001f;

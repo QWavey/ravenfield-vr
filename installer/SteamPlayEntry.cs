@@ -222,6 +222,12 @@ namespace RavenfieldVR.Setup
         public static AppInfoFile Load(string file)
         {
             var f = new AppInfoFile { _data = File.ReadAllBytes(file) };
+            if (f._data.Length < 8)
+            {
+                // (A cache cut short, an empty file after a crash: read past its end it threw out of range, which --uninstall did not
+                // catch, and the mod was never removed; installer scout, 2026-12-01.)
+                throw new InvalidDataException($"Steam's app cache is too short ({f._data.Length} bytes).");
+            }
             uint magic = BitConverter.ToUInt32(f._data, 0);
             if (magic != V28 && magic != V29)
             {
@@ -321,6 +327,10 @@ namespace RavenfieldVR.Setup
         /// </summary>
         private int RecordEnd(int at)
         {
+            if (at < 0 || at > _data.Length - 8)
+            {
+                throw new InvalidDataException($"Steam's app cache ends inside a record header (at {at} of {_data.Length} bytes).");
+            }
             uint size = BitConverter.ToUInt32(_data, at + 4);
             if (size < HeaderSize - 8 || size > (uint)(_data.Length - at - 8))
             {

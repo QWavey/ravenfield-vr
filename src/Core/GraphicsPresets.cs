@@ -561,6 +561,9 @@ namespace RavenfieldVR.Core
             RestoreGameQuality();
             _gameQuality = null;
             _cabinBoost = false;
+            FarClipCap = float.PositiveInfinity; // (as the Game preset leaves them: a VR stop kept the last preset's caps; core scout)
+            ForceMsaa = null;
+            AllowHdr = null;
         }
 
         private static void RestoreTerrains()

@@ -84,6 +84,9 @@ namespace RavenfieldVR.Core
                     yield return new WaitForSecondsRealtime(1f);
                 }
                 yield return new WaitForSecondsRealtime(2f);
+                // (Tries after the compositor too: its wait could spend the whole budget on a slow Link start, leaving one try before
+                // flat; core scout, 2026-12-01.)
+                giveUpAt = Mathf.Max(giveUpAt, Time.realtimeSinceStartup + 30f);
             }
             int attempts = 0;
             while (!OpenVRRuntime.Start())

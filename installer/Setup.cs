@@ -134,7 +134,16 @@ namespace RavenfieldVR.Setup
                         }
                         if (entry)
                         {
-                            SteamPlayEntry.Apply(write);
+                            // (The mod is installed by now: a Steam cache this cannot change is said, the run still ends as installed;
+                            // it returned 1 after a whole install; installer scout, 2026-12-01.)
+                            try
+                            {
+                                SteamPlayEntry.Apply(write);
+                            }
+                            catch (Exception e) when (e is FormatException || e is InvalidDataException || e is IOException || e is UnauthorizedAccessException)
+                            {
+                                write("Could not add the Play entry to Steam: " + e.Message);
+                            }
                         }
                     }
                 }
@@ -174,7 +183,14 @@ namespace RavenfieldVR.Setup
                 {
                     throw new ArgumentException("Unknown arguments: " + string.Join(" ", args));
                 }
-                File.WriteAllLines(logPath, log);
+                try
+                {
+                    File.WriteAllLines(logPath, log);
+                }
+                catch (Exception)
+                {
+                    // (A setup run from a read-only folder: the work is done, the run ends 0 as the header says; installer scout.)
+                }
                 return 0;
             }
             catch (Exception e)
@@ -313,9 +329,19 @@ namespace RavenfieldVR.Setup
             string steam = SteamDir();
             libs.Add(steam);
             string vdf = Path.Combine(steam, "steamapps", "libraryfolders.vdf");
-            if (File.Exists(vdf))
+            string vdfText = null;
+            try
             {
-                foreach (Match m in Regex.Matches(File.ReadAllText(vdf), "\"path\"\\s+\"([^\"]+)\""))
+                vdfText = File.Exists(vdf) ? File.ReadAllText(vdf) : null;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                // (Held by Steam as it rewrites it, or by a scanner: the default library only, Browse still works; it stopped the window
+                // from opening; installer scout, 2026-12-01.)
+            }
+            if (vdfText != null)
+            {
+                foreach (Match m in Regex.Matches(vdfText, "\"path\"\\s+\"([^\"]+)\""))
                 {
                     string p = m.Groups[1].Value.Replace(@"\\", @"\");
                     if (!libs.Contains(p, StringComparer.OrdinalIgnoreCase))
@@ -448,6 +474,7 @@ namespace RavenfieldVR.Setup
                 {
                     if (!string.Equals(Path.GetFileName(f), Path.GetFileName(ManifestRelative), StringComparison.OrdinalIgnoreCase))
                     {
+                        File.SetAttributes(f, FileAttributes.Normal); // (a read-only file stopped the update half way; installer scout)
                         File.Delete(f);
                     }
                 }
@@ -489,7 +516,7 @@ namespace RavenfieldVR.Setup
                 File.WriteAllLines(tmp, lines, new UTF8Encoding(false));
                 if (File.Exists(manifestPath))
                 {
-                    File.Replace(tmp, manifestPath, null);
+                    SteamLaunchOption.ReplaceFile(tmp, manifestPath); // (with its copy fallback: FAT and some network drives have no Replace)
                 }
                 else
                 {
