@@ -1641,6 +1641,11 @@ namespace RavenfieldVR.Weapons
         {
             ShowHiddenRounds(); // (the gun put away, dropped or given: its magazine as the game draws it)
             DropAlmostSeated();
+            // (Nor a shot's cycle, a catch pending or a shell drawn going in carried on: a sub weapon taken in place kept the same
+            // instance, and the main gun's cycle moved the launcher's part for a moment; release scout, 2026-12-01.)
+            _shotCycleT = -1f;
+            _toCatch = false;
+            TakeParkedShell();
             VRHand off = _sys.Rig.Off;
             if (!keepSeatedHold)
             {
