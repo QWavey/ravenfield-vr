@@ -88,6 +88,8 @@ namespace RavenfieldVR.Net
             /// <summary>Since when his stand-in here lies knocked over while he is told on his feet (-1: it stands).</summary>
             public float FallenSince = -1f;
             public bool ToldReloading;
+            /// <summary>His reload told, not yet started here (the stand-in still drawing its gun): tried each frame until it starts.</summary>
+            public bool ReloadPending;
             public bool HasState, HasInfo, WeaponChanged;
 
             /// <summary>A VR player's head, hands and gun as his game tells them (null: none told; NetAvatar).</summary>
@@ -793,7 +795,17 @@ namespace RavenfieldVR.Net
         {
             Weapon held = a.activeWeapon;
             bool told = r.Is(Reloading);
-            bool started = told && !r.ToldReloading; // (on its start only: his reload done sooner here than there, not begun again)
+            // (On its start only: his reload done sooner here than there, not begun again. Kept pending while the stand-in could not
+            // start it (still drawing): one told in its first frames was never seen; shots scout, 2026-12-01.)
+            if (told && !r.ToldReloading)
+            {
+                r.ReloadPending = true;
+            }
+            else if (!told)
+            {
+                r.ReloadPending = false;
+            }
+            bool started = told && r.ReloadPending;
             r.ToldReloading = told;
             // (Not a grenade or a kit: refilled, a thrower had grenades without end. Seated only with a gun of his own in hand.)
             if (held == null || held.configuration == null || held.configuration.ammo <= 0 || held is ThrowableWeapon || held is MountedWeapon
@@ -807,6 +819,7 @@ namespace RavenfieldVR.Net
                 // the game refused had left the gun dry for the whole of his owner's (review, 2026-11-14).
                 if (started && !held.reloading && held.unholstered)
                 {
+                    r.ReloadPending = false;
                     if (!held.HasSpareAmmo())
                     {
                         // (A stand-in's reserve is the told reloads', never its own count: -1 or 0 here, and the game refused the reload;
