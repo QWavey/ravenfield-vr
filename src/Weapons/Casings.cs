@@ -313,7 +313,7 @@ namespace RavenfieldVR.Weapons
             // Whatever its flat casing particles: an opened break action or cylinder always lets its fired cases out (the
             // vanilla DOUBLE-BARREL and SAWED-OFF have none, and their shells stayed in; user, 2026-10-16). The count was
             // already taken from the gun, so returning here lost them.
-            if (held == null || held.ActiveWeapon == null)
+            if (held == null || held.ActiveWeapon == null || held.ActiveRig == null || held.ActiveRig.GunBody == null) // (as Eject's guard; casings scout)
             {
                 return;
             }
