@@ -36,6 +36,7 @@ namespace RavenfieldVR.Weapons
         /// <summary>The support hand's place on the gun at rest (gun body space), held while aiming; and how far that hold is eased in.</summary>
         private RigidPose? _restSupportInGun;
         private float _aimHold;
+        private float _offSupportIdleFor;
 
         /// <summary>The support hand's fingers as its reload holds the magazine (MagHoldPose), and how far the hand has gone onto it.</summary>
         private readonly Transform[] _magFingers;
@@ -208,7 +209,11 @@ namespace RavenfieldVR.Weapons
                 // (Taken only from a settled hold, the hand fully on the handguard, not on its way there; and held only while it is on the
                 // gun: let go while aiming, the hand goes with the controller as ever; review, 2026-12-01.)
                 bool mainGun = ReferenceEquals(_held.ActiveRig, _held.Rig); // (not a sub weapon taken in place: its own space, the rifle's rest pulled the hand off the launcher; arms scout)
-                if (mainGun && !_held.Aiming && !GameReloading && onSupport && onGun && _onGunBlend >= 0.999f)
+                // (A gun whose idle bone never comes within the 14 cm: its rest is the idle pose once it has stood half a second; the hold
+                // was never taken on those and their arm still lifted when aiming; open item of Tasks 420, 2026-12-01.)
+                bool idleSettled = mainGun && !_held.Aiming && !GameReloading && onGun && _onGunBlend >= 0.999f;
+                _offSupportIdleFor = idleSettled && !onSupport ? _offSupportIdleFor + Mathf.Min(Time.unscaledDeltaTime, 0.05f) : 0f;
+                if (idleSettled && (onSupport || _offSupportIdleFor > 0.5f))
                 {
                     _restSupportInGun = _held.Rig.GunBodyPose.Inverse().Multiply(grip);
                 }
