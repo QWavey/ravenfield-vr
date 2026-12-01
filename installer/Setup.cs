@@ -1642,8 +1642,16 @@ namespace RavenfieldVR.Setup
             {
                 if (add && launchOption)
                 {
-                    Clipboard.SetText(option);
-                    Log("Copied the launch option to the clipboard: " + option);
+                    // (Another program holding the clipboard threw here, out of the click: the generic crash box; installer scout, 2026-12-01.)
+                    try
+                    {
+                        Clipboard.SetText(option);
+                        Log("Copied the launch option to the clipboard: " + option);
+                    }
+                    catch (Exception e)
+                    {
+                        Log("The launch option could not be copied to the clipboard (" + e.Message + "); it is: " + option);
+                    }
                 }
             }
             if (SteamLaunchOption.SteamRunning())

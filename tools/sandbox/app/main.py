@@ -832,7 +832,14 @@ class Workbench(QWidget):
             try:
                 with open(pose_file, encoding='utf-8') as f:
                     self.saved_doc = json.load(f)
-                self.scene.read_pose_document(self.saved_doc)
+                # A pose saved for another key (a renamed weapon, two keys in one folder): the mod refuses it (SandboxPoses), so it is not shown
+                # as this weapon's saved pose either (sandbox scout, 2026-12-01).
+                saved_key = self.saved_doc.get('key') if isinstance(self.saved_doc, dict) else None
+                if saved_key and w.rig.get('key') and saved_key != w.rig.get('key'):
+                    self.toast('The saved pose is another weapon\'s', f'{pose_file} was saved for {saved_key}, not {w.rig.get("key")}: not used.', error=True)
+                    self.saved_doc = None
+                else:
+                    self.scene.read_pose_document(self.saved_doc)
             except Exception as e:  # noqa: BLE001 (a hand-made or cut file)
                 self.log_error(f'reading the saved pose {pose_file}', e)
                 try:

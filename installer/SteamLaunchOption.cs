@@ -41,7 +41,23 @@ namespace RavenfieldVR.Setup
         public static int Apply(string launcherPath, Action<string> log)
         {
             List<string> configs = LocalConfigs().ToList();
-            int changed = configs.Count(file => ApplyToFile(file, launcherPath, log));
+            // (Each account on its own: one locked or broken settings file threw out of the count, the ones after it never written; installer
+            // scout, 2026-12-01.)
+            int changed = 0;
+            foreach (string file in configs)
+            {
+                try
+                {
+                    if (ApplyToFile(file, launcherPath, log))
+                    {
+                        changed++;
+                    }
+                }
+                catch (Exception e)
+                {
+                    log("Steam's settings in " + file + " could not be changed (" + e.GetType().Name + ": " + e.Message + "); the others are.");
+                }
+            }
             // With no account's settings found (Steam elsewhere than the registry says, never signed in here) nothing was set:
             // "already" claimed a launch option that does not exist (installer scout, 2026-10-23).
             log(configs.Count == 0

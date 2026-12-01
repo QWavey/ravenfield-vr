@@ -106,7 +106,7 @@ namespace RavenfieldVR.Weapons
                         {
                             // Only a thumb posed in the sandbox: else the mod's own thumb rule (along a pistol's frame...).
                             d.GripThumbBase = Mathf.Clamp01(MiniJson.Num(right, "thumb", 0.35f));
-                            d.GripThumbCurl = Mathf.Clamp01(curls[0]);
+                            d.GripThumbCurl = curls[0] < 0f ? -1f : Mathf.Clamp01(curls[0]); // (-1: not measured, as the other curls keep it; sandbox scout)
                         }
                     }
                     usedRight = true;
