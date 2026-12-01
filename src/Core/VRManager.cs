@@ -712,6 +712,7 @@ namespace RavenfieldVR.Core
         // failed on F6, SteamVR closed) ended a game the player hosted for a friend (startup scout, 2026-11-12).
         private void OnApplicationQuit()
         {
+            Log.Guard("SplitGames.KillCopies", Local.SplitGames.KillCopies);
             Shutdown();
             Log.Guard("Multiplayer.Shutdown", Net.Multiplayer.Shutdown);
         }

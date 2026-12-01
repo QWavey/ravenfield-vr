@@ -606,6 +606,7 @@ namespace RavenfieldVR.Local
             {
                 Log.Warn("Splitscreen: this game's own file could not be found: " + e.Message);
                 Retry(i);
+                _nextStart = Time.unscaledTime + 5f; // (as a failed start: tried again the next frame, three times in three frames; scout)
                 return;
             }
             string mods = Args.FirstOrDefault(a => a.StartsWith("-rfvr-mods=", StringComparison.OrdinalIgnoreCase));
@@ -820,6 +821,20 @@ namespace RavenfieldVR.Local
             Log.Info($"Splitscreen: {n} players, each with a whole copy of the game (this one hosts on port {GamePort}).");
         }
 
+        /// <summary>This game's process id, read once (Process.GetCurrentProcess made a process object five times a second; scout).</summary>
+        private static uint OwnPid => _ownPid != 0 ? _ownPid : (_ownPid = (uint)System.Diagnostics.Process.GetCurrentProcess().Id);
+        private static uint _ownPid;
+
+        /// <summary>The game is quitting: the copies go with it (Windows leaves child processes running; they lingered until their own
+        /// 10 s silence check; split-games scout, 2026-12-01).</summary>
+        internal static void KillCopies()
+        {
+            if (Copies.Count > 0)
+            {
+                HostStop();
+            }
+        }
+
         private static void HostStop()
         {
             foreach (Copy c in Copies)
@@ -831,6 +846,13 @@ namespace RavenfieldVR.Local
                         c.Process.Kill();
                         c.Process.WaitForExit(3000); // (its input port free before a new session's copy binds it)
                     }
+                }
+                catch (Exception)
+                {
+                }
+                try
+                {
+                    c.Process?.Dispose();
                 }
                 catch (Exception)
                 {
@@ -951,7 +973,7 @@ namespace RavenfieldVR.Local
             }
             _nextFrontLook = Time.unscaledTime + 0.2f;
             GetWindowThreadProcessId(GetForegroundWindow(), out uint pid);
-            bool game = pid == (uint)Process.GetCurrentProcess().Id;
+            bool game = pid == OwnPid;
             foreach (Copy c in Copies)
             {
                 game |= c.Process != null && pid == (uint)c.Process.Id;

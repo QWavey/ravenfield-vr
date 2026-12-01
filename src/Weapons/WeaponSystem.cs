@@ -1124,7 +1124,8 @@ namespace RavenfieldVR.Weapons
             bool gunHand = hand == Rig.Dominant;
             // The gun hand may hold its weapon; the free hand only draws while it holds nothing (not the handguard, a bolt,
             // a magazine).
-            bool canDraw = gunHand ? hand.Role != HandRole.Magazine : hand.Role == HandRole.Free && hand.Held == null;
+            // (Never a hand holding a soldier: the gun hand drew into the hand still holding him; weapon-system scout, 2026-12-01.)
+            bool canDraw = hand.Role != HandRole.Body && (gunHand ? hand.Role != HandRole.Magazine : hand.Role == HandRole.Free && hand.Held == null);
             if (!gunHand && hand.Tracked && Second != null && Second.Hand == hand && !VRConfig.GripToHoldWeapon.Value)
             {
                 PutBackSecond(actor, hand, i);
@@ -1636,6 +1637,7 @@ namespace RavenfieldVR.Weapons
             FireSelector.Clear();
             _ammo.Clear();
             _rigs.Clear();
+            _lastHeldWeapon = _lastFedWeapon = null; // (the pouch's feed of the last scene: its state was just cleared; scout)
             _attachFailed.Clear(); // as the analysis's failures: tried again in the new scene (lifecycle hunt, 2026-10-20)
             WeaponAnalyzer.ForgetFailed(); // a weapon whose analysis threw is analysed again in the new scene (2026-10-19)
         }
