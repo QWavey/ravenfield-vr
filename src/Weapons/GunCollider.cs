@@ -783,7 +783,7 @@ namespace RavenfieldVR.Weapons
         {
             get
             {
-                Collider c = _driver != null ? _driver.LastContact : null;
+                Collider c = _driver != null && _driver.TouchingWorld ? _driver.LastContact : null; // (only while touching: not an old contact)
                 if (c == null)
                 {
                     return null;

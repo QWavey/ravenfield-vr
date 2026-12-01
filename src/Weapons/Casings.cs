@@ -73,6 +73,8 @@ namespace RavenfieldVR.Weapons
 
         /// <summary>Per weapon (null where it has no shell of its own to show).</summary>
         private static readonly Dictionary<string, OwnShell> OwnShells = new Dictionary<string, OwnShell>();
+        /// <summary>A content reload: the shells' meshes of the old weapons let go (keyless guns added one a spawn; leak scout, 2026-12-01).</summary>
+        internal static void ClearOwnShells() => OwnShells.Clear();
 
         /// <summary>
         /// The gun's own shell for its thrown shells, when its shell part (the reload's, or the one in its chamber) is a shell's

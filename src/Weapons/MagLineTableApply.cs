@@ -19,6 +19,9 @@ namespace RavenfieldVR.Weapons
         /// <summary>A table line farther than this from the game's analysed line is not taken (the table's tilts reach 19 degrees).</summary>
         private const float MaxTurn = 25f;
 
+        /// <summary>A content reload: the old analyses' rigs let go (kept here, each held its cues and sights alive; leak scout, 2026-12-01).</summary>
+        internal static void ClearApplied() => Applied.Clear();
+
         /// <summary>Whether this rig's magazine line came from the table (the in-game fit leaves it alone).</summary>
         public static bool From(WeaponRigData d) => d != null && Applied.Contains(d);
 

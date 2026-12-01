@@ -119,6 +119,7 @@ namespace RavenfieldVR.Rig
             }
             if (!Climbing || player == null || player.controller == null)
             {
+                _turnSeen = VRRig.TurnedTotal; // (turns while not climbing are not the holds': taken as one swing when it went on; scout)
                 return;
             }
             // Turned since the last frame (a snap or smooth turn, about the head): the holds turn with the player, as the hands do. Left in

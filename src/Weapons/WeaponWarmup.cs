@@ -479,6 +479,9 @@ namespace RavenfieldVR.Weapons
             WeaponDrops.ClearShapes();
             MagazineProp.ClearLooks();
             HeldWeapon.ClearNameCaches();
+            MagLineTable.ClearApplied();
+            Casings.ClearOwnShells();
+            ReloadInteractions.ClearPings(); // (a reloaded gun's ping clip is a new one: the kept one was destroyed)
             BoltPiece.ClearCache();
             Util.MaterialFix.ClearCache();
             ThirdPersonAimPatch.ForgetReported();

@@ -2211,6 +2211,7 @@ namespace RavenfieldVR.Weapons
         /// <summary>Where the drawn grip was last frame against the hand (m), for <see cref="WatchOffHand"/>.</summary>
         private Vector3 _lastGripOff;
         private float _offHandSaidAt = -10f;
+        private int _offHandFrames;
         private int _offHandSaid;
 
         /// <summary>
@@ -2223,6 +2224,11 @@ namespace RavenfieldVR.Weapons
             Vector3 off = gripDrawn - handPos;
             float jump = (off - _lastGripOff).magnitude;
             _lastGripOff = off;
+            if (_offHandFrames < 30)
+            {
+                _offHandFrames++; // (not in its first half second: from zero, a heavy gun's draw-time sag read as a jump; first-frame scout)
+                return;
+            }
             if (jump < 0.04f || off.magnitude < 0.06f || _offHandSaid >= 20 || Time.unscaledTime - _offHandSaidAt < 2f || Time.timeScale <= 0f)
             {
                 return;

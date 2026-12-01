@@ -565,6 +565,7 @@ namespace RavenfieldVR.Weapons
         /// m1 has no ping sound after the first ping sound").
         /// </summary>
         private static readonly System.Collections.Generic.Dictionary<string, AudioClip> PingClips = new System.Collections.Generic.Dictionary<string, AudioClip>();
+        internal static void ClearPings() => PingClips.Clear();
 
         /// <summary>
         /// The last round of an en-bloc clip fired: the empty clip flies up out of the open action with the gun's own ping
