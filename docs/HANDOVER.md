@@ -4,6 +4,7 @@ Where the work stands, for whoever picks it up next, a compacted session include
 
 ## State 2026-12-01 night: **1.19.71 INSTALLED and released (v1.19.71)**; work-until-limit 85 run (Tasks 422) going on, offline only (the game counts as running: no game, vrshots or install unasked); run files .claude/wul-raven-*
 
+- Tasks 423 (the user mid-run): each rifle's/pistol's thrown rounds and cases are its own round (Casings.OwnRoundOf, 88 of 227 export guns), the seated magazine's modelled rounds hidden when it is empty. Tasks 422 also: voice not sent to the other team (VoiceToEnemies, off), the ARS M500 (Bot Friendly) forend cut as a box and moved as the pump (BoltPiece.PumpBox), the vehicle periscope drawn only in view, vehicle state ordering, many scout fixes. Nothing of 422/423 is tested in the game; 1.19.72 is to be packaged at the run's end (not installed).
 - Tasks 422: (1) the mod's shot cycle no longer moves a charging handle that stays forward on a real gun (HandleStaysOnShot); (2) a round modelled on the bolt/slide (K13, P220/1911 families) shows only while chambered (ApplyBoltRounds). Then many scout rounds, all in Tasks 422.
 
 ## State 2026-12-01 later: **1.19.71 BUILT, not installed** (dist/RavenfieldVR-Setup-1.19.71.exe; the user plays 1.19.70; the game counts as running always: install only when asked)
