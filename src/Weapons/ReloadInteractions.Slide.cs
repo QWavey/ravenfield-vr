@@ -530,7 +530,8 @@ namespace RavenfieldVR.Weapons
                 float cooldown = _held.ActiveWeapon != null && _held.ActiveWeapon.configuration != null ? _held.ActiveWeapon.configuration.cooldown : 0.1f;
                 _shotCycleLength = Mathf.Clamp(cooldown * 0.85f, 0.04f, 0.1f);
                 _shotCycleT = 0f;
-                Log.InfoOnce("shotcycle:" + Data.Key, $"{Data.Key}: its fire animation does not take the slide or bolt back; the mod cycles it at each shot ({_shotCycleLength * 1000f:0} ms).");
+                Log.InfoOnce("shotcycle:" + Data.Key, $"{Data.Key}: its fire animation does not take the slide or bolt back; the mod cycles it at each shot ({_shotCycleLength * 1000f:0} ms; "
+                                                     + $"{(Rig.Handle != null ? (Data.HandleCycles ? $"its handle '{Rig.Handle.name}' goes with it" : $"its handle '{Rig.Handle.name}' stays (a charging handle)") : "no handle apart")}).");
             }
             if (Manual && Ammo != null && Ammo.MagLoose && Ammo.MagInserted && Ammo.UsesDetachableMag)
             {
