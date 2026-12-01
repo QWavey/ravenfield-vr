@@ -1041,7 +1041,7 @@ namespace RavenfieldVR.Input
         public static Vector2 ApplyDeadzoneSquare(Vector2 v, float deadzone)
         {
             float m = v.magnitude;
-            if (m <= deadzone || m < 1e-4f)
+            if (!(m > deadzone) || m < 1e-4f) // (NaN is no push here either, as in ApplyDeadzone; input scout, 2026-12-01)
             {
                 return Vector2.zero;
             }
@@ -1128,6 +1128,7 @@ namespace RavenfieldVR.Input
             // (And what was held: kept, the next session's first frame sent the game a release for a key let go while VR was down.)
             System.Array.Clear(Held, 0, Held.Length);
             System.Array.Clear(WasHeld, 0, WasHeld.Length);
+            System.Array.Clear(Axis, 0, Axis.Length); // (the walk stick too: merged into the game's axes before the next Compute; scout)
             _useHeldThroughSwap = false;
             // (The support hand's trigger, set and cleared by the weapon system's update: a launcher trigger held as VR stopped or the
             // scene changed kept Fire held into the next session's first frames; input scout, 2026-11-24.)

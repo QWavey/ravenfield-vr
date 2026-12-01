@@ -342,7 +342,9 @@ namespace RavenfieldVR.Input
                         bool back = recovering && HeldBeforeOutage[a, 2] || HandRecovering[0] && HeldBeforeOutage[a, 0] || HandRecovering[1] && HeldBeforeOutage[a, 1];
                         // A press on either hand is a press here, the other hand already holding it too: from the combined state alone,
                         // a tap with the second hand while the first held the action was lost to "either hand" readers (input scout, 2026-11-25).
-                        pressed = (state && !was || Pressed[a, 0] || Pressed[a, 1]) && !back;
+                        // (The come-back guard on the combined edge only: each hand's own press has it already, and the other hand's
+                        // fresh press in the frame one hand came back was lost; input scout, 2026-12-01.)
+                        pressed = state && !was && !back || Pressed[a, 0] || Pressed[a, 1];
                         released = !state && was;
                     }
                     Held[a, slot] = state;
