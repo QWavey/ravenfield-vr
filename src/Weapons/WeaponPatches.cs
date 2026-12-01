@@ -254,6 +254,10 @@ namespace RavenfieldVR.Weapons
 
         private static void AlongTheSights(Weapon w, Transform muzzle)
         {
+            if (_turned != null)
+            {
+                _turned.rotation = _turnedBack; // (a shot that threw skipped the postfix: the muzzle stayed turned; patches scout)
+            }
             _turned = null;
             HeldWeapon held = WeaponSystem.Instance != null ? WeaponSystem.Instance.Held : null;
             WeaponRig rig = held != null ? held.ActiveRig : null;
