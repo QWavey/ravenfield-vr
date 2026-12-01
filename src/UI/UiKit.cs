@@ -27,13 +27,28 @@ namespace RavenfieldVR.UI
         {
             get
             {
+                if (_font == null && _fallback != null && Time.unscaledTime < _fontRetryAt)
+                {
+                    return _fallback; // (looked again at most every 2 s: the look walks every text in memory)
+                }
                 if (_font == null)
                 {
-                    _font = FindGameFont();
+                    Font found = FindGameFont();
+                    _fontRetryAt = Time.unscaledTime + 2f;
+                    _fallback = found;
+                    // (The built-in fallback not kept: asked before the game's font was loaded, every panel kept Arial for the session; scout.)
+                    if (found == null || found.name == "Arial")
+                    {
+                        return found;
+                    }
+                    _font = found;
                 }
                 return _font;
             }
         }
+
+        private static Font _fallback;
+        private static float _fontRetryAt;
 
         private static Font FindGameFont()
         {

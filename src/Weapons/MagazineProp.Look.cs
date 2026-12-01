@@ -852,13 +852,21 @@ namespace RavenfieldVR.Weapons
         /// </summary>
         private static bool RoundSized(Renderer r)
         {
-            MeshFilter mf = r is MeshRenderer ? r.GetComponent<MeshFilter>() : null;
-            if (mf == null || mf.sharedMesh == null)
+            if (!DrawnSize(r, out Vector3 drawn))
             {
                 return false;
             }
-            float size = Vector3.Scale(mf.sharedMesh.bounds.size, r.transform.lossyScale).magnitude;
+            float size = drawn.magnitude;
             return size > 0.003f && size < 0.08f;
+        }
+
+        /// <summary>A piece's mesh size as drawn: a plain mesh's, or a skinned one's own mesh (skinned rounds were never taken for rounds:
+        /// shown in an empty magazine, left out of a full one; magazine-look scout, 2026-12-01).</summary>
+        private static bool DrawnSize(Renderer r, out Vector3 size)
+        {
+            Mesh mesh = r is SkinnedMeshRenderer skinned ? skinned.sharedMesh : r is MeshRenderer ? r.GetComponent<MeshFilter>()?.sharedMesh : null;
+            size = mesh != null ? Vector3.Scale(mesh.bounds.size, r.transform.lossyScale) : Vector3.zero;
+            return mesh != null;
         }
 
         /// <summary>
@@ -867,8 +875,7 @@ namespace RavenfieldVR.Weapons
         /// </summary>
         internal static bool RoundShaped(Renderer r)
         {
-            MeshFilter mf = r is MeshRenderer ? r.GetComponent<MeshFilter>() : null;
-            return mf != null && mf.sharedMesh != null && RoundShaped(Vector3.Scale(mf.sharedMesh.bounds.size, r.transform.lossyScale));
+            return DrawnSize(r, out Vector3 size) && RoundShaped(size);
         }
 
         /// <summary>The test on a piece's size (m). Pure: the offline tests check it.</summary>
