@@ -2385,7 +2385,10 @@ namespace RavenfieldVR.Weapons
                     // in one frame (support hunt, 2026-10-20).
                     float ahead = Vector3.Dot(dirWorld.normalized, gunRot * dirGun);
                     e *= Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.2f, 0.3f, ahead))
-                         * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.03f, 0.08f, dirWorld.magnitude));
+                         * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.03f, 0.08f, dirWorld.magnitude))
+                         // (And faded out as the line between the palms comes along the gun palm's up: there the roll is not defined and
+                         // the gun rolled half a turn crossing it; two-hand scout, 2026-12-01.)
+                         * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.8f, 0.97f, Mathf.Abs(Vector3.Dot(dirWorld.normalized, hand.Up)))));
                     gunRot = Quaternion.Slerp(gunRot, twoHand, e);
                 }
             }
