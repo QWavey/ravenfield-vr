@@ -1303,13 +1303,13 @@ namespace RavenfieldVR.Weapons
                 for (int k = count - 1; k >= 0 && !carried; k--)
                 {
                     Vector3 at = Vector3.Lerp(butt, muzzle, k / (float)(count - 1));
-                    float moved = (at - body.TransformPoint(_bashInRig[k])).magnitude;
-                    if (moved > 0.25f)
+                    float stepped = (at - body.TransformPoint(_bashInRig[k])).magnitude;
+                    if (stepped > 0.25f)
                     {
                         carried = true; // (a tracking jump, not a swing: 30 cm in a frame read as 72 m/s and a full blow; melee scout, 2026-12-01)
                         break;
                     }
-                    float speed = moved / dt;
+                    float speed = stepped / dt;
                     if (speed <= need)
                     {
                         continue;
