@@ -390,12 +390,14 @@ namespace RavenfieldVR.Rig
 
             SettleInSeat(player);
             HandleTurning(player);
-            _cockpit.Update();
-            _turretGrip?.Update(); // (an open mounted gun by its handles)
+            // (Each vehicle step in its own guard: in the one guard of the whole update, the mounted gun's grip throwing every frame (its
+            // markers gone with their scene) stopped everything after it, room-scale and crouch with it, for the session; error scout, 2026-12-01.)
+            Log.Guard("Rig.Cockpit", _cockpitTick ?? (_cockpitTick = () => _cockpit.Update()));
+            Log.Guard("Rig.TurretGrip", _turretTick ?? (_turretTick = () => _turretGrip?.Update())); // (an open mounted gun by its handles)
             Log.Guard("Rig.HullInside", _hullTick ?? (_hullTick = () => _hullInside?.Update())); // (a closed vehicle's own walls drawn from inside: no see-through hull)
             Log.Guard("Rig.Interior", _interiorTick ?? (_interiorTick = () => _interior?.Update())); // (a closed vehicle's inside, its handwheels and buttons)
-            VehicleFeel.Update(this);
-            _touchEnter.Update(); // after the cockpit: a hand on the rim is not also a hand at a door (and on foot only, so never both)
+            Log.Guard("Rig.VehicleFeel", _feelTick ?? (_feelTick = () => VehicleFeel.Update(this)));
+            Log.Guard("Rig.TouchEnter", _touchTick ?? (_touchTick = () => _touchEnter.Update())); // after the cockpit: a hand on the rim is not also a hand at a door (and on foot only, so never both)
             if (Mode == RigMode.OnFoot && player != null && player.actor != null && player.actor.IsSeated())
             {
                 // Seated by a hand at a door just now: the seat's mode from this frame. One frame of the on-foot follow ran on the
@@ -1016,6 +1018,7 @@ namespace RavenfieldVR.Rig
 
         // (Made once: a lambda that captures the rig is a new delegate at each pass, two a frame; allocation scout.)
         private System.Action _hullTick, _interiorTick;
+        private System.Action _cockpitTick, _turretTick, _feelTick, _touchTick;
 
         private float _settleUntil = -1f, _settleStill, _settleLastYaw;
         private Vector3 _settleLast;
