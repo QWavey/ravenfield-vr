@@ -49,6 +49,8 @@ namespace RavenfieldVR.Net
             /// name the game gave his stand-in, shown in its place to an enemy.</summary>
             public bool HideName;
             public string GameName;
+            /// <summary>The name last put on his stand-in (compared instead of reading the actor's name, a new string each read).</summary>
+            public string AppliedName;
 
             /// <summary>Everything he carries, by slot (null: only the weapon in his hands was told), and the slot in his hands.</summary>
             public string[] Loadout;
@@ -3019,6 +3021,7 @@ namespace RavenfieldVR.Net
                         }
                         _anyRemote = true;
                         r.GameName = a.name; // (the soldier's name the game gave it: what an enemy is shown instead of a hidden name)
+                        r.AppliedName = null; // (a new stand-in: named again)
                         ApplyName(r, a);
                     }
                     catch (Exception e)
@@ -3335,14 +3338,12 @@ namespace RavenfieldVR.Net
             // (No name sent: he hides it from this side, the soldier's name again, also after his real one was shown here before.)
             bool hidden = string.IsNullOrEmpty(r.Name) || NameHidden(r, a);
             string wanted = hidden ? r.GameName : r.Name;
-            if (string.IsNullOrEmpty(wanted))
+            if (string.IsNullOrEmpty(wanted) || ReferenceEquals(r.AppliedName, wanted))
             {
                 return;
             }
-            if (!ReferenceEquals(a.name, wanted) && a.name != wanted)
-            {
-                a.name = wanted;
-            }
+            r.AppliedName = wanted;
+            a.name = wanted;
         }
 
         /// <summary>

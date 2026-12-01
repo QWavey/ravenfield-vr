@@ -75,6 +75,7 @@ namespace RavenfieldVR.Net
 
         private readonly INetTransport _transport;
         private readonly Dictionary<byte, NetPlayer> _players = new Dictionary<byte, NetPlayer>();
+        private readonly List<NetPlayer> _playerScratch = new List<NetPlayer>();
         private readonly Dictionary<ulong, byte> _byPeer = new Dictionary<ulong, byte>();
         private readonly NetWriter _out = new NetWriter(512);
         private readonly Action<ulong, byte[], int> _received;
@@ -91,7 +92,8 @@ namespace RavenfieldVR.Net
         public NetPlayerInfo LocalInfo { get; }
         public int MaxPlayers = 16;
 
-        public IEnumerable<NetPlayer> Players => _players.Values;
+        // (The value collection itself: as IEnumerable its enumerator was boxed at every foreach, the voice's 50 a second; scout.)
+        public Dictionary<byte, NetPlayer>.ValueCollection Players => _players.Values;
         public NetPlayer Player(byte id) => _players.TryGetValue(id, out NetPlayer p) ? p : null;
         public int PlayerCount => _players.Count;
 
@@ -170,7 +172,10 @@ namespace RavenfieldVR.Net
                 }
                 return;
             }
-            foreach (NetPlayer p in _players.Values.ToArray())
+            // (A kept list, not a new array each frame: Drop removes players inside the loop; allocation scout, 2026-12-01.)
+            _playerScratch.Clear();
+            _playerScratch.AddRange(_players.Values);
+            foreach (NetPlayer p in _playerScratch)
             {
                 if (p.Id == LocalId || !IsHost && p.Id != 0)
                 {

@@ -145,9 +145,11 @@ namespace RavenfieldVR.Net
             Raw(EndPointOf(peer), _out, length + 1);
         }
 
+        private readonly EndPoint _from = new IPEndPoint(IPAddress.Any, 0);
+
         public void Poll(double now, Action<ulong, byte[], int> received, Action<ulong> lost)
         {
-            EndPoint from = new IPEndPoint(IPAddress.Any, 0);
+            EndPoint from = _from; // (kept: a new one each frame, idle or not; allocation scout)
             for (int i = 0; i < 2000; i++) // (at most this many a frame: a flood does not hold the frame)
             {
                 int length;
