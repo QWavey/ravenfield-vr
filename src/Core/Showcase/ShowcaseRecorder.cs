@@ -319,9 +319,17 @@ namespace RavenfieldVR.Core.Showcase
             {
                 Current = null;
             }
-            File.WriteAllText(Path.Combine(_dir, Sound ? "sound-events.txt" : "events.txt"), _events.ToString());
+            // (The game's clock and music first: a file that could not be written left the capture rate at 60 and the music off; scout.)
             Time.captureFramerate = 0;
             MuteMusic(false);
+            try
+            {
+                File.WriteAllText(Path.Combine(_dir, Sound ? "sound-events.txt" : "events.txt"), _events.ToString());
+            }
+            catch (System.Exception e) when (e is IOException || e is System.UnauthorizedAccessException)
+            {
+                Log.Warn("Showcase: the events file was not written: " + e.Message);
+            }
             if (Sound)
             {
                 long samples = 0;

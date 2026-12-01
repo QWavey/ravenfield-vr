@@ -74,7 +74,7 @@ namespace RavenfieldVR.Core.Showcase
                 {
                     if (sound)
                     {
-                        yield return spot.Restore(report);
+                        yield return Guarded(spot.Restore(report), e => failed = e); // (as every other step: a throw left the run half done; scout)
                     }
                     var rec = new ShowcaseRecorder(dir, sound);
                     string pass = sound ? "sound" : "picture";

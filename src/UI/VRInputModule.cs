@@ -440,7 +440,10 @@ namespace RavenfieldVR.UI
         private void Release(GameObject over, bool cancel = false)
         {
             _pressed = false;
-            ExecuteEvents.Execute(_data.pointerPress, _data, ExecuteEvents.pointerUpHandler);
+            if (_data.pointerPress != null) // (destroyed with its scene while held: a released laser sent it the up anyway; UI scout, 2026-12-01)
+            {
+                ExecuteEvents.Execute(_data.pointerPress, _data, ExecuteEvents.pointerUpHandler);
+            }
             if (cancel)
             {
                 over = null;
