@@ -1611,6 +1611,12 @@ namespace RavenfieldVR.Net
                     case ActorStates:
                     {
                         int count = r.Byte();
+                        // (A packet that came after a newer one of the same sender is left out: a battle's soldiers go in two or more packets
+                        // a tick, and a late one slid them back a tick and a dead one up again; states scout, 2026-12-01.)
+                        if (r.Remaining == count * StateBytes + 1 && StaleStates(sender, r.PeekLast()))
+                        {
+                            break;
+                        }
                         for (int i = 0; i < count; i++)
                         {
                             Remote remote = Get(sender, r.UShort());
@@ -2820,6 +2826,7 @@ namespace RavenfieldVR.Net
                     }
                     PutState(Out, Owned[a].Id, flags, a.Position(), velocity, facing);
                 }
+                Out.Byte((byte)(_tellTick & 255)); // (the tick at the end: a 1.19.71 PC reads its entries and stops before it)
                 session.Send(ActorStates, Out, false);
                 at += n;
             }
@@ -2838,6 +2845,40 @@ namespace RavenfieldVR.Net
         private static bool FiredJustNow(Actor a) => a.activeWeapon != null && Time.time - a.activeWeapon.lastFiredTimestamp < 0.2f;
 
         /// <summary>One soldier's state as it goes over the line (21 bytes).</summary>
+        /// <summary>The bytes of one soldier's state as PutState writes it.</summary>
+        internal const int StateBytes = 21;
+
+        private static readonly int[] LastStateTick = NewTicks();
+        private static readonly float[] LastStateAt = new float[256];
+
+        private static int[] NewTicks()
+        {
+            var t = new int[256];
+            for (int i = 0; i < t.Length; i++)
+            {
+                t[i] = -1;
+            }
+            return t;
+        }
+
+        /// <summary>Whether a states packet with this tick came after a newer one from its sender (within a second; the same tick is not).</summary>
+        private static bool StaleStates(byte sender, int tick)
+        {
+            int last = LastStateTick[sender];
+            float now = Time.unscaledTime;
+            if (last >= 0 && now - LastStateAt[sender] < 1f)
+            {
+                int behind = (last - tick) & 255;
+                if (behind > 0 && behind < 128)
+                {
+                    return true;
+                }
+            }
+            LastStateTick[sender] = tick;
+            LastStateAt[sender] = now;
+            return false;
+        }
+
         internal static void PutState(NetWriter w, ushort id, int flags, Vector3 position, Vector3 velocity, Vector3 facing)
         {
             w.UShort(id);

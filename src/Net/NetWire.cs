@@ -219,6 +219,9 @@ namespace RavenfieldVR.Net
 
         public int Remaining => _end - _at;
 
+        /// <summary>The message's last byte, not read (a trailer whose presence the length tells).</summary>
+        public byte PeekLast() => _end > _at ? _buf[_end - 1] : (byte)0;
+
         private void Need(int count)
         {
             if (count < 0 || _at + count > _end)
