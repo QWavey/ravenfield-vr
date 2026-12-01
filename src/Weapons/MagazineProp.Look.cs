@@ -878,6 +878,18 @@ namespace RavenfieldVR.Weapons
             return shortest > 0.002f && middle < 0.016f && longest >= middle * 2f && longest < 0.09f;
         }
 
+        /// <summary>A switched-off round-sized piece whose middle lies in the magazine's analysed box (its part's frame), 1.5 cm of play.</summary>
+        private static bool InMagazineBox(WeaponRig rig, Transform source, Renderer r)
+        {
+            Bounds box = rig.Data.MagBounds;
+            if (box.size.sqrMagnitude < 1e-6f)
+            {
+                return (r.transform.position - source.position).sqrMagnitude < 0.15f * 0.15f; // (no box measured: near the magazine only)
+            }
+            box.Expand(0.03f);
+            return box.Contains(Runtime.RigidPose.Conjugate(source.rotation) * (r.bounds.center - source.position)); // (as the copy lays its pieces: turned, not scaled)
+        }
+
         private static GameObject CopyVisualsShown(WeaponRig rig, bool roundsToo = false, bool roundsOut = false)
         {
             int roundsAdded = 0;
@@ -926,7 +938,9 @@ namespace RavenfieldVR.Weapons
                     if (anyShown && (!r.enabled || !r.gameObject.activeInHierarchy) || loadedLook != null && !loadedLook.Contains(r))
                     {
                         // (On the magazine itself: one switched off and parked a metre away would hang beside it in the hand.)
-                        if (!(roundsToo && anyShown && RoundSized(r) && (r.transform.position - source.position).sqrMagnitude < 0.35f * 0.35f))
+                        // (Inside the magazine's own box, 1.5 cm of play: within 35 cm of it, a round the K13s' empty pose parks behind the
+                        // magazine came along and showed behind the fresh one in the hand; the user, 2026-11-28 and 2026-12-01.)
+                        if (!(roundsToo && anyShown && RoundSized(r) && InMagazineBox(rig, source, r)))
                         {
                             continue;
                         }

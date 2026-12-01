@@ -1595,6 +1595,87 @@ namespace RavenfieldVR.Weapons
         internal float AimMiss { get; private set; } = float.MaxValue;
         internal float AimAngle { get; private set; }
 
+        /// <summary>
+        /// The eye on another of the gun's sights than the selected one: that sight's mode is taken (the game's own NextSightMode, round
+        /// to it). A scoped machine gun's mode was its iron sight, which the scope stands over, so looking through the scope was no aim:
+        /// its picture stayed off and the aim's hand pose never played (the user, 2026-12-01: "on MGs the scope doesnt work and the aim
+        /// hand animation doesnt play"). Modes on one line (a magnifier in or out) take or miss the eye together, so they never flip.
+        /// </summary>
+        private bool TakeSightLookedThrough(Transform head, Vector3 eyeL, Vector3 eyeR)
+        {
+            SightLine[] sights = Rig.Data.Sights;
+            Weapon w = Weapon;
+            if (sights == null || sights.Length < 2 || w == null || !w.HasAnyAltSightModes() || Time.unscaledTime < _sightTakenAt + 0.5f)
+            {
+                return false;
+            }
+            int now = w.GetSightModeIndex();
+            for (int i = 0; i < sights.Length; i++)
+            {
+                if (i == now || sights[i] == null)
+                {
+                    continue;
+                }
+                Vector3 eyePoint = Rig.ToWorld(sights[i].EyePoint);
+                Vector3 dir = Rig.DirToWorld(sights[i].EyeDirection);
+                float best = float.MaxValue;
+                foreach (Vector3 e in Eyes(eyeL, eyeR))
+                {
+                    Vector3 rel = e - eyePoint;
+                    float along = Vector3.Dot(rel, dir);
+                    if (along >= -0.6f && along <= 0.15f)
+                    {
+                        best = Mathf.Min(best, (rel - dir * along).magnitude);
+                    }
+                }
+                if (best < 0.045f && Vector3.Angle(head.forward, dir) < 25f)
+                {
+                    for (int step = 0; step < sights.Length && w.GetSightModeIndex() != i; step++)
+                    {
+                        w.NextSightMode();
+                    }
+                    _sightTakenAt = Time.unscaledTime;
+                    Log.InfoOnce("sighttaken:" + Rig.Data.Key, $"{Rig.Data.Key}: the eye on its sight {i} (mode {now} selected): that sight's mode taken.");
+                    return w.GetSightModeIndex() == i;
+                }
+            }
+            return false;
+        }
+
+        private float _sightTakenAt = -10f;
+        private float _nearAimSince = -1f;
+
+        /// <summary>
+        /// Once a gun: the head held behind the gun looking along it (within 18 cm of the bore, 20 degrees of it) for half a second with no
+        /// aim taken is logged with how far the eye was from the sight, for the guns whose aim never comes (the user's MGs, 2026-12-01).
+        /// </summary>
+        private void WatchMissedAim(Transform head, bool aim)
+        {
+            if (aim || Log.Logged("missedaim:" + Rig.Data.Key))
+            {
+                _nearAimSince = -1f;
+                return;
+            }
+            Vector3 axis = Rig.AimWorld, muzzle = Rig.ToWorld(Rig.Data.MuzzlePoint);
+            Vector3 rel = head.position - muzzle;
+            bool behind = -Vector3.Dot(rel, axis) > 0.2f && Vector3.ProjectOnPlane(rel, axis).magnitude < 0.18f && Vector3.Angle(head.forward, axis) < 20f;
+            if (!behind)
+            {
+                _nearAimSince = -1f;
+                return;
+            }
+            if (_nearAimSince < 0f)
+            {
+                _nearAimSince = Time.unscaledTime;
+            }
+            else if (Time.unscaledTime - _nearAimSince > 0.5f)
+            {
+                Weapon w = Weapon;
+                Log.InfoOnce("missedaim:" + Rig.Data.Key, $"{Rig.Data.Key}: the head held behind the gun along its barrel, no aim taken: the eye {(AimMiss < 1f ? $"{AimMiss * 100f:0.0} cm" : "far")} off the sight line "
+                    + $"(4.5 at most), {AimAngle:0} deg off it (25 at most); {(Rig.Data.HasEyePoint ? "an eye point" : "no eye point: the bore line")}, {(Rig.Data.Sights != null ? Rig.Data.Sights.Length : 0)} sight(s), mode {(w != null ? w.GetSightModeIndex() : -1)}.");
+            }
+        }
+
         private void UpdateAim()
         {
             Transform head = _system.Rig.Head;
@@ -1624,6 +1705,10 @@ namespace RavenfieldVR.Weapons
                 aim = Aiming ? best < 0.07f && angle < 35f : best < 0.045f && angle < 25f;
                 AimMiss = best;
                 AimAngle = angle;
+                if (!aim && TakeSightLookedThrough(head, eyeL, eyeR))
+                {
+                    aim = true; // (its picture and the game's aim follow from the next frame on, with the mode switched)
+                }
             }
             else
             {
@@ -1648,6 +1733,7 @@ namespace RavenfieldVR.Weapons
                 _system.Rig.Dominant.Haptic(0.012f, 160f, 0.18f); // the sight taken: a light tick (85-agent review)
             }
             Aiming = aim;
+            WatchMissedAim(head, aim);
         }
 
         private readonly Vector3[] _eyes = new Vector3[2];
@@ -2051,6 +2137,9 @@ namespace RavenfieldVR.Weapons
             }
         }
 
+        /// <summary>The furthest (m) the kick pushes the gun off the hand, however long the burst.</summary>
+        internal const float RecoilPushMax = 0.06f;
+
         /// <summary>The kick's twist about the bore (degrees) and its speed: a spring of its own, as stiff as the climb's.</summary>
         private float _recoilRoll, _recoilRollVel;
 
@@ -2080,7 +2169,7 @@ namespace RavenfieldVR.Weapons
             _offHandSaid++;
             Log.Info($"{Rig.Data.Key}: the drawn gun jumped {jump * 100f:0.0} cm off the hand ({off.magnitude * 100f:0.0} cm now): weight lag {_lagPos.magnitude * 100f:0.0} cm, "
                      + $"recoil {_recoilWorld.magnitude * 100f:0.0} cm, world block {_blockBlend:0.00}, "
-                     + $"two-hand steer {_twoHandBlend:0.00}, droop {_sagWeight:0.00}, tired {Tired:0.00}{(passing ? ", held where passed" : "")}, hinge {HingeOpenness:0.00}, "
+                     + $"{(_blockBlend > 0.05f ? $"(by {_gunCollider?.ContactName ?? "?"}), " : "")}two-hand steer {_twoHandBlend:0.00}, droop {_sagWeight:0.00}, tired {Tired:0.00}{(passing ? ", held where passed" : "")}, hinge {HingeOpenness:0.00}, "
                      + $"support {_system.Rig.Off.Role}, speed {_system.Rig.Dominant.BodyRelativeVelocity.magnitude:0.0} m/s.");
         }
 
@@ -2126,10 +2215,11 @@ namespace RavenfieldVR.Weapons
             }
             // At the limits the way out is spent too: left in, a big kick sat pinned there about a tenth of a second until it had bled off,
             // and came back from a flat top rather than a curve (motion scout, 2026-11-04).
-            if (_recoilPos.sqrMagnitude > 0.12f * 0.12f)
+            // (6 cm at most: one-handed long bursts piled up to 12 and the gun stood 14 cm off the hand, the apc45 in the log of 2026-12-01.)
+            if (_recoilPos.sqrMagnitude > RecoilPushMax * RecoilPushMax)
             {
                 Vector3 way = _recoilPos.normalized;
-                _recoilPos = way * 0.12f;
+                _recoilPos = way * RecoilPushMax;
                 _recoilPosVel -= way * Mathf.Max(0f, Vector3.Dot(_recoilPosVel, way));
             }
             if (_recoilRot.sqrMagnitude > 25f * 25f)

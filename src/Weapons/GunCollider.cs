@@ -778,6 +778,21 @@ namespace RavenfieldVR.Weapons
             return true;
         }
 
+        /// <summary>What held the stand-in back last: its name, layer and parent (for the log), or null.</summary>
+        public string ContactName
+        {
+            get
+            {
+                Collider c = _driver != null ? _driver.LastContact : null;
+                if (c == null)
+                {
+                    return null;
+                }
+                Transform p = c.transform.parent;
+                return $"'{c.name}' ({c.GetType().Name}, layer {c.gameObject.layer}{(p != null ? $", under '{p.name}'" : "")})";
+            }
+        }
+
         /// <summary>How many convex pieces make up the held gun's shape (self-test and logs).</summary>
         public int BoxCount => _boxes.Count;
 
@@ -1460,7 +1475,7 @@ namespace RavenfieldVR.Weapons
     /// <summary>Drives the gun's stand-in toward its target pose each physics step by setting its velocity.</summary>
     internal sealed class GunProxyBody : MonoBehaviour
     {
-        private const float SnapDistanceSq = 0.45f * 0.45f; // held back 45 cm (the hand pushed through a wall): jump back to it
+        private const float SnapDistanceSq = 0.3f * 0.3f; // held back 30 cm (the hand pushed through a wall): jump back to it (45 left it 32-39 cm off the hand, read as a glitch; log 2026-12-01)
         private const float MaxSpeed = 25f;
 
         public Rigidbody Body;
@@ -1524,7 +1539,11 @@ namespace RavenfieldVR.Weapons
             // In game time, a few physics steps long: in the game's slow motion the steps come further apart in real time,
             // and a real-time window flickered between held back and free.
             _worldContactUntil = Time.time + Mathf.Max(0.12f, Time.fixedDeltaTime * 3f);
+            LastContact = c.collider;
         }
+
+        /// <summary>What held the gun back last (for the log of a drawn gun jumping off the hand).</summary>
+        public Collider LastContact;
 
         private void FixedUpdate()
         {

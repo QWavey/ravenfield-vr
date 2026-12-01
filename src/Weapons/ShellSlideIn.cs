@@ -26,7 +26,7 @@ namespace RavenfieldVR.Weapons
         private Vector3 _way;
 
         /// <summary>A drawn copy of <paramref name="shell"/> slid <paramref name="distance"/> on along <paramref name="insertWorld"/> into <paramref name="gun"/>; with <paramref name="park"/> it stays there.</summary>
-        internal static ShellSlideIn Start(GameObject shell, Transform gun, Vector3 insertWorld, float distance, bool park = false)
+        internal static ShellSlideIn Start(GameObject shell, Transform gun, Vector3 insertWorld, float distance, bool park = false, float seconds = Seconds)
         {
             if (shell == null || gun == null || distance <= 0.002f)
             {
@@ -36,6 +36,7 @@ namespace RavenfieldVR.Weapons
             slide._way = gun.InverseTransformVector(insertWorld.normalized);
             slide._to = slide._from + slide._way * distance;
             slide._parks = park;
+            slide._seconds = Mathf.Max(seconds, 0.01f);
             return slide != null && slide.gameObject != null && slide.gameObject.activeInHierarchy ? slide : null;
         }
 

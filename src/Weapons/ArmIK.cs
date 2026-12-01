@@ -33,6 +33,9 @@ namespace RavenfieldVR.Weapons
 
         /// <summary>How far the off arm has gone over to the weapon's support grip (0: the controller, 1: the grip).</summary>
         private float _onGunBlend = -1f;
+        /// <summary>The support hand's place on the gun at rest (gun body space), held while aiming; and how far that hold is eased in.</summary>
+        private RigidPose? _restSupportInGun;
+        private float _aimHold;
 
         /// <summary>The support hand's fingers as its reload holds the magazine (MagHoldPose), and how far the hand has gone onto it.</summary>
         private readonly Transform[] _magFingers;
@@ -195,6 +198,21 @@ namespace RavenfieldVR.Weapons
                 WeaponRigData data = _held.Rig.Data;
                 bool onSupport = !data.HasSupportPoint || (animatedGrip.position - _held.Rig.ToWorld(data.SupportPoint)).sqrMagnitude < 0.14f * 0.14f;
                 RigidPose grip = _supportGrip.SteadyEased(animatedGrip, _held.Rig.GunBodyPose, onSupport, GameReloading, Time.frameCount, Time.unscaledTime);
+                // Aiming, the support hand stays where it sits on the gun at rest: some guns' aim animations lift it off the handguard (the
+                // double barrels and M1878s, within the 14 cm the steadying allows), and the arm hung in the air beside the gun (the user,
+                // 2026-12-01). Taken from the rest pose while not aiming and not reloading; eased in and out over a tenth of a second.
+                if (!_held.Aiming && !GameReloading && onSupport)
+                {
+                    _restSupportInGun = _held.Rig.GunBodyPose.Inverse().Multiply(grip);
+                }
+                float aimHoldWant = _held.Aiming && !GameReloading && _restSupportInGun.HasValue ? 1f : 0f;
+                _aimHold = Mathf.MoveTowards(_aimHold, aimHoldWant, Mathf.Min(Time.unscaledDeltaTime, 0.05f) * 10f);
+                if (_aimHold > 0f && _restSupportInGun.HasValue)
+                {
+                    RigidPose rest = _held.Rig.GunBodyPose.Multiply(_restSupportInGun.Value);
+                    float h = _aimHold * _aimHold * (3f - 2f * _aimHold);
+                    grip = new RigidPose(Vector3.Lerp(grip.position, rest.position, h), Quaternion.Slerp(grip.rotation, rest.rotation, h));
+                }
                 // On a pump the support grip is the pump: it goes back with it. The weapon's hand stayed on the pump's place at rest
                 // while the pump was worked (the user, 2026-11-14: "the hands (weapon hands) still dont move with the shotgun rack").
                 if (data.CyclesByHand && data.HasSupportPoint && _held.SlideOffset > 0.0005f && data.SlideTravel.sqrMagnitude > 1e-8f

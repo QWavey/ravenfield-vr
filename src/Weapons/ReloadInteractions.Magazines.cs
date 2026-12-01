@@ -75,11 +75,11 @@ namespace RavenfieldVR.Weapons
 
         private float _refusedAt = -10f;
 
-        /// <summary>The last shell loaded into the tube, drawn at the loading port (null: none to show).</summary>
+        /// <summary>The last shell loaded into the tube while it is still drawn sliding in (null or gone: none).</summary>
         private ShellSlideIn _parkedShell;
 
-        /// <summary>How far (share of its length) a shell pushed home slides on from the end of its way in: its base just inside the port.</summary>
-        internal const float ParkedShellIn = 0.45f;
+        /// <summary>How long (s) a shell pushed home takes to slide on into the tube, slow enough to be seen.</summary>
+        internal const float ShellInSeconds = 0.22f;
 
         /// <summary>The parked shell fed out of the tube by the gun being worked (or the tube emptied otherwise).</summary>
         private void TakeParkedShell()
@@ -1356,12 +1356,13 @@ namespace RavenfieldVR.Weapons
                     {
                         // Into the tube for its whole length (ShellSlideIn): taken away where its short way in ended, a third of it was
                         // still out of the port and it vanished beside the gun.
-                        // The last one in stays in sight, its base just inside the loading port (ParkedShellIn), until the next pushes it on
-                        // into the tube, where it goes, or the gun feeds it (the user, 2026-11-28). A break action's chambers are left as they were.
-                        float shellLength = Mathf.Abs(Vector3.Dot(prop.TipLocal - prop.BaseLocal, prop.InsertDirLocal));
+                        // Seen going in: it slides its whole length into the tube over a fifth of a second, and one still on its way is pushed on
+                        // by the next (the user, 2026-11-28). Parked half in at the port (1.19.54) it stood out of the gun on the BRYSON 800,
+                        // whose shell copy is 2.4 cm along its way, and looked stuck: "after the 2nd ... its not getting pushed in" (2026-12-01).
+                        float shellLength = Mathf.Max(Mathf.Abs(Vector3.Dot(prop.TipLocal - prop.BaseLocal, prop.InsertDirLocal)), 0.05f);
                         Vector3 insertWorld = SeatPose.TransformDirection(prop.InsertDirLocal);
-                        _parkedShell?.PushOn(shellLength * 0.7f);
-                        _parkedShell = ShellSlideIn.Start(prop.Go, Rig.GunBody, insertWorld, shellLength * ParkedShellIn, park: Data.Action == ActionType.ShellFed);
+                        _parkedShell?.PushOn(shellLength);
+                        _parkedShell = ShellSlideIn.Start(prop.Go, Rig.GunBody, insertWorld, shellLength * 0.95f, seconds: ShellInSeconds);
                     }
                     if (prop.Rounds > 1 && Ammo.TubeRoom > 1 && ReferenceEquals(off.Held, prop))
                     {
