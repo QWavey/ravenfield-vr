@@ -2043,7 +2043,8 @@ namespace RavenfieldVR.Weapons
             if (hb != null && hb.parent is Actor hit && hit != _owner && hit != _by && !hit.dead)
             {
                 Hurt(hit, damage, speed, point, -dir, null);
-                if (!hit.dead && hit.ragdoll != null && !hit.ragdoll.IsRagdoll()) // (killed by this blow: the game's death has him)
+                // (Knocked over only by a blow that counted: a contact refused as part of the same impact knocked him again each time; scout.)
+                if (_hurtDealt && !hit.dead && hit.ragdoll != null && !hit.ragdoll.IsRagdoll()) // (killed by this blow: the game's death has him)
                 {
                     hit.KnockOver(-dir * Mathf.Min(speed, 15f) * 20f);
                 }
@@ -2058,8 +2059,12 @@ namespace RavenfieldVR.Weapons
             return body != null && own != null && System.Array.IndexOf(own, body) >= 0;
         }
 
+        /// <summary>Whether the last Hurt dealt anything (not refused as the same impact's, nor to a dead soldier).</summary>
+        private static bool _hurtDealt;
+
         private static void Hurt(Actor a, float damage, float speed, Vector3 point, Vector3 dir, Collider against)
         {
+            _hurtDealt = false;
             // (A friend thrown or slammed is hurt as an enemy is: the player's bullets hurt his own side too.)
             if (a == null || a.dead)
             {
@@ -2081,6 +2086,7 @@ namespace RavenfieldVR.Weapons
             {
                 LastHit[a] = new HitWindow { At = Time.time, Dealt = damage };
             }
+            _hurtDealt = true;
             try
             {
                 var info = new DamageInfo(DamageInfo.DamageSourceType.Melee, _by, null)
