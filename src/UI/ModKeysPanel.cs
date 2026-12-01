@@ -187,7 +187,9 @@ namespace RavenfieldVR.UI
         private void KeyRow(ScriptKey key, string label, Weapon onWeapon = null)
         {
             RectTransform row = Row(UiKit.RowHeight);
-            Text t = UiKit.MakeText(row, label, 22, FontStyle.Normal, UiKit.TextColor, TextAnchor.MiddleLeft);
+            // (Held to what fits before the key: a mod's long behaviour name ran under the key text; UI scout, 2026-12-01.)
+            string shown = label != null && label.Length > 40 ? label.Substring(0, 39) + "…" : label;
+            Text t = UiKit.MakeText(row, shown, 22, FontStyle.Normal, UiKit.TextColor, TextAnchor.MiddleLeft);
             UiKit.Stretch(t.rectTransform, 34f, 330f);
             Text k = UiKit.MakeText(row, key.KeyLabel, 22, FontStyle.Bold, UiKit.Accent, TextAnchor.MiddleRight);
             RectTransform kr = k.rectTransform;

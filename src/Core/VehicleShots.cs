@@ -185,11 +185,12 @@ namespace RavenfieldVR.Core
                     break;
                 }
                 Vehicle v = null;
+                GameObject made = null;
                 try
                 {
                     // Made ahead of where he started, by its own size: its nearest side 8 m off (the last one, which he sits in, is
                     // taken away only once he is in the next).
-                    GameObject made = UnityEngine.Object.Instantiate(prefab, start + fwd * 40f + Vector3.up * 30f, Quaternion.LookRotation(fwd, Vector3.up));
+                    made = UnityEngine.Object.Instantiate(prefab, start + fwd * 40f + Vector3.up * 30f, Quaternion.LookRotation(fwd, Vector3.up));
                     v = made.GetComponent<Vehicle>();
                     if (v != null)
                     {
@@ -225,6 +226,10 @@ namespace RavenfieldVR.Core
                     {
                         Remove(v); // (made, then the placing threw: left standing for the session)
                     }
+                    else if (made != null)
+                    {
+                        UnityEngine.Object.Destroy(made); // (no Vehicle on it: nothing else takes it away; showcase scout)
+                    }
                     continue;
                 }
                 yield return new WaitForSecondsRealtime(0.5f);
@@ -234,6 +239,10 @@ namespace RavenfieldVR.Core
                     if (v != null)
                     {
                         Remove(v);
+                    }
+                    else if (made != null)
+                    {
+                        UnityEngine.Object.Destroy(made);
                     }
                     continue;
                 }
