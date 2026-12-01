@@ -45,6 +45,8 @@ namespace RavenfieldVR.Weapons
             /// nothing (ammo scout, 2026-12-01).
             /// </summary>
             public bool PouchOnly;
+            /// <summary>The gun's own round or shell's turn onto the made pieces' frame (identity for a made one): held, it is kept.</summary>
+            public Quaternion Turn = Quaternion.identity;
         }
 
         private static readonly List<Case> Alive = new List<Case>();
@@ -78,14 +80,7 @@ namespace RavenfieldVR.Weapons
         {
             OwnShells.Clear();
             OwnRounds.Clear();
-            foreach (OwnShell c in OwnCases.Values)
-            {
-                if (c != null && c.Mesh != null)
-                {
-                    Object.Destroy(c.Mesh); // (the cut cases are the mod's own meshes)
-                }
-            }
-            OwnCases.Clear();
+            OwnCases.Clear(); // (their cut meshes not destroyed: a case lying on the ground still draws one; small, one a gun)
         }
 
         /// <summary>
@@ -144,7 +139,7 @@ namespace RavenfieldVR.Weapons
 
         /// <summary>A single round's name, as the analyzer's.</summary>
         private static readonly System.Text.RegularExpressions.Regex RoundPieceName = new System.Text.RegularExpressions.Regex(
-            @"(^|[^a-z])(bullets?|rounds?|cartridges?|shells?|ammo)($|[^a-z])|子弹|弹头", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            @"\b(bullets?|rounds?|cartridges?|shells?|ammo)\b|子弹|弹头", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
         /// <summary>
         /// The gun's own round, found in its magazine (the round pieces a mod draws on top of it) or modelled on its bolt: the cases and
@@ -317,7 +312,7 @@ namespace RavenfieldVR.Weapons
                 float fromBase = tipSign > 0f ? t : 1f - t;
                 keepVert[i] = fromBase <= 0.68f;
             }
-            var cut = new Mesh { name = mesh.name + " (case)" };
+            var cut = new Mesh { name = mesh.name + " (case)", indexFormat = mesh.indexFormat }; // (a round over 65535 vertices: refused in 16 bits)
             cut.vertices = v;
             if (mesh.normals.Length == v.Length) cut.normals = mesh.normals;
             if (mesh.uv.Length == v.Length) cut.uv = mesh.uv;
@@ -648,6 +643,7 @@ namespace RavenfieldVR.Weapons
             go.layer = layer >= 0 ? layer : 0; // bullets pass through it
             go.transform.SetPositionAndRotation(position, own != null ? rotation * own.Turn : rotation);
             go.transform.localScale = own != null ? own.Scale : Vector3.one; // (a pooled case may have been another gun's shell)
+            c.Turn = own != null ? own.Turn : Quaternion.identity;
             Mesh mesh = own != null ? own.Mesh : live ? _liveMeshes[(int)kind] : _meshes[(int)kind];
             c.Filter.sharedMesh = mesh;
             c.Renderer.sharedMaterials = own != null ? own.Materials : MaterialsFor(kind, live);
@@ -795,6 +791,7 @@ namespace RavenfieldVR.Weapons
                 at = hand.Palm.TransformPoint(hand.Model.PinchInPalm);
                 rot = Quaternion.LookRotation(axis, up.sqrMagnitude > 1e-6f ? up : hand.Palm.Up);
             }
+            rot *= c.Turn; // (the gun's own round held as it flies: its long axis along the pinch, its bullet forward; review)
             Transform t = c.Go.transform;
             t.SetPositionAndRotation(at - rot * Vector3.Scale(c.Collider.center, t.localScale), rot);
         }
@@ -956,7 +953,10 @@ namespace RavenfieldVR.Weapons
             Vector3 muzzle = rig.ToWorld(rig.Data.MuzzlePoint);
             Vector3 bore = muzzle + aim * Vector3.Dot(port.position - muzzle, aim);
             Vector3 at = bore + Vector3.ClampMagnitude(port.position - bore, 0.01f);
-            _chamber.transform.SetPositionAndRotation(at - aim * length * 0.5f, own != null ? look * own.Turn : look);
+            // (On its own centre: a round whose pivot is at its middle stood half its length out of the chamber; review.)
+            Quaternion chamberRot = own != null ? look * own.Turn : look;
+            Vector3 centreOff = own != null ? chamberRot * Vector3.Scale(mesh.bounds.center, own.Scale) : Vector3.zero;
+            _chamber.transform.SetPositionAndRotation(at - aim * length * 0.5f - centreOff, chamberRot);
             if (!_chamber.activeSelf)
             {
                 _chamber.SetActive(true);

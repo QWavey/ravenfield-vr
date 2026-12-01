@@ -445,7 +445,7 @@ namespace RavenfieldVR.Weapons
                 }
                 subTris.Add(local);
             }
-            var cutMesh = new Mesh { name = mesh.name + " (bolt piece)" };
+            var cutMesh = new Mesh { name = mesh.name + " (bolt piece)", indexFormat = mesh.indexFormat };
             cutMesh.SetVertices(pv);
             if (pn.Count == pv.Count) cutMesh.SetNormals(pn);
             if (pt.Count == pv.Count) cutMesh.SetTangents(pt);
