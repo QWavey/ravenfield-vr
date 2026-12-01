@@ -88,6 +88,20 @@ namespace RavenfieldVR.Weapons
             _parkedShell = null;
         }
 
+        /// <summary>
+        /// How far in (m) the next shell of a reach is, the hand <paramref name="along"/> on the way in, the last one gone in at
+        /// <paramref name="anchor"/>, the hand drawn back <paramref name="back"/> from it since: nothing until it has come back 1.5 cm, then
+        /// its whole way over the push back to the anchor.
+        /// </summary>
+        internal static float NextShellDepth(float along, float anchor, float back, float railLength)
+        {
+            if (back < 0.015f)
+            {
+                return 0f;
+            }
+            return railLength * Mathf.Clamp01((along - (anchor - back)) / back);
+        }
+
         /// <summary>The last time a magazine caught on the well's lip (<see cref="Snags"/>): a knock at most every 0.4 s.</summary>
         private float _snagAt = -10f;
 
@@ -665,6 +679,7 @@ namespace RavenfieldVR.Weapons
                 prop.RailHandOffset = 0f;
                 prop.RailLateral0 = 0f;
                 prop.FromSeat = false;
+                prop.NextOfReach = false;
                 float angle = Vector3.Angle(hold.TransformDirection(prop.InsertDirLocal), insert);
                 // A pistol's well is in the gun hand's grip: the controllers meet before the magazine is quite lined up, so
                 // it is taken a little more loosely there.
@@ -829,6 +844,42 @@ namespace RavenfieldVR.Weapons
             {
                 prop.AnchorOnRail = false;
                 prop.RailHandOffset = along; // (the shell before it just went in: this one starts at the mouth from the hand's place)
+                prop.NextOfReach = true;
+                prop.NextAnchor = along;
+                prop.NextBack = 0f;
+            }
+            if (prop.NextOfReach)
+            {
+                // The next shell of the reach: drawn back at least 1.5 cm (up to 8 cm stays on the line), it goes in over the push back to
+                // where the last one went in. Counted from that place alone, it needed a push a whole shell's length deeper than the last,
+                // and drawn back 3 cm it fell off the line: it hung at the port and never went in (the user, 2026-12-01: "after the 2nd
+                // bullet is looking out its not getting pushed in").
+                prop.NextBack = Mathf.Max(prop.NextBack, prop.NextAnchor - along);
+                float depthNext = NextShellDepth(along, prop.NextAnchor, prop.NextBack, prop.RailLength);
+                if (prop.NextAnchor - along > 0.08f || lateral > 0.07f + prop.RailLateral0)
+                {
+                    prop.NextOfReach = false; // (taken away from the port: off the line, as any shell)
+                    prop.OnRail = false;
+                    prop.LeftRailAt = Time.unscaledTime;
+                    prop.RailHandOffset = 0f;
+                    prop.RailLateral0 = 0f;
+                    prop.FromSeat = false;
+                    return;
+                }
+                prop.PrevDepth = prop.RailDepth;
+                prop.RailDepth = depthNext;
+                if (Mathf.Abs(prop.RailDepth - prop.LastTick) > 0.01f)
+                {
+                    prop.LastTick = prop.RailDepth;
+                    off.Haptic(0.006f, 200f, 0.15f);
+                }
+                if (prop.RailDepth >= prop.RailLength * 0.985f)
+                {
+                    prop.NextOfReach = false;
+                    SeatProp(off, prop);
+                    BeginSeatedHold(off, prop);
+                }
+                return;
             }
             // On the rail: the hand pushes the prop along the axis only (from where it took it, when pulled out).
             along -= prop.RailHandOffset;

@@ -340,6 +340,14 @@ namespace RavenfieldVR.Weapons
         /// <summary>The next shell of a handful waits at the port's mouth on the line, counted from where the hand is now (set the frame after).</summary>
         public bool AnchorOnRail;
 
+        /// <summary>
+        /// The next shell of a reach waiting at the port (after the one before it went in): the hand draws back a little and pushes in
+        /// again to where the last one went in (<see cref="NextAnchor"/>, the hand's place then along the way in; <see cref="NextBack"/>,
+        /// how far back it has come since). The way in is measured over that stroke.
+        /// </summary>
+        public bool NextOfReach;
+        public float NextAnchor, NextBack;
+
         /// <summary>When the hand last took it off the well's line by going aside (Time.unscaledTime).</summary>
         public float LeftRailAt = -10f;
         /// <summary>Where it was drawn as it went onto or off the rail, against the rig (<see cref="ToRigSpace"/>).</summary>

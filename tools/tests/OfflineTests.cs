@@ -262,6 +262,17 @@ namespace RavenfieldVR.Tests
                     "Gun feel: a shot's cycle goes back fast and home with the spring");
             }
 
+            // The next shell of a reach: drawn back 1.5 cm or more, it goes in over the push back to where the last one went in.
+            System.Reflection.MethodInfo nextShell = mod.GetType("RavenfieldVR.Weapons.ReloadInteractions")?.GetMethod("NextShellDepth", flags);
+            Check(nextShell != null, "Shells: NextShellDepth found");
+            if (nextShell != null)
+            {
+                float N(float along, float back) => (float)nextShell.Invoke(null, new object[] { along, 0.5f, back, 0.06f });
+                Check(N(0.49f, 0.01f) == 0f, "Shells: not drawn back far enough, the next shell stays at the mouth");
+                Check(N(0.47f, 0.03f) == 0f && Math.Abs(N(0.5f, 0.03f) - 0.06f) < 1e-5f && Math.Abs(N(0.485f, 0.03f) - 0.03f) < 1e-5f,
+                    "Shells: drawn back 3 cm, it goes in over the push back to where the last went in");
+            }
+
             // A magazine turned too far at the well's mouth catches on the lip; lined up, aside, deeper or held some other way it does not.
             System.Reflection.MethodInfo snag = mod.GetType("RavenfieldVR.Weapons.ReloadInteractions")?.GetMethod("Snags", flags);
             Check(snag != null, "Gun feel: Snags found");
