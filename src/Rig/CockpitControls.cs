@@ -505,7 +505,7 @@ namespace RavenfieldVR.Rig
                     if (_wheel != null && !_onWheel[0] && !_onWheel[1] && RimWorld(out Vector3 centre, out Vector3 axis, out float radius))
                     {
                         Vector3 flat = Vector3.ProjectOnPlane(hand.PalmCentre - centre, axis);
-                        Vector3 p = centre + (flat.sqrMagnitude > 1e-6f ? flat.normalized : Vector3.ProjectOnPlane(Vector3.up, axis).normalized) * radius;
+                        Vector3 p = centre + (flat.sqrMagnitude > 1e-6f ? flat.normalized : CockpitPin.AnySquare(axis)) * radius; // (a boat's upright wheel: up gave none)
                         float d = Vector3.Distance(hand.PalmCentre, p);
                         if (d < rimD)
                         {

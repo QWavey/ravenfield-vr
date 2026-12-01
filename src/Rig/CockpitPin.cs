@@ -145,7 +145,14 @@ namespace RavenfieldVR.Rig
         internal static Vector3 OnRim(Vector3 centre, Vector3 axis, float radius, Vector3 palm)
         {
             Vector3 r = Vector3.ProjectOnPlane(palm - centre, axis);
-            return r.sqrMagnitude < 1e-8f ? centre + Vector3.Cross(axis, Vector3.right).normalized * radius : centre + r.normalized * radius;
+            return r.sqrMagnitude < 1e-8f ? centre + AnySquare(axis) * radius : centre + r.normalized * radius;
+        }
+
+        /// <summary>A direction square to <paramref name="axis"/> that is never zero (an axis along world right gave none: the hand at the hub; scout).</summary>
+        internal static Vector3 AnySquare(Vector3 axis)
+        {
+            Vector3 a = axis.normalized;
+            return Vector3.Cross(a, Mathf.Abs(a.x) < 0.9f ? Vector3.right : Vector3.up).normalized;
         }
     }
 }
