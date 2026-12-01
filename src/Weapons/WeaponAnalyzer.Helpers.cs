@@ -22,7 +22,9 @@ namespace RavenfieldVR.Weapons
         {
             if (d.SlidePath == null && !d.RackFromHand)
             {
-                bool pump = d.Action == ActionType.Manual && d.HasSupportPoint && !d.Handgun;
+                // (A tube shotgun worked by hand is a pump too: classed ShellFed, the ARS M500 (Bot Friendly)'s rack was guessed above the
+                // grip, and pumping its forend did nothing, no shell came out; the user, 2026-12-01: "it doesnt eject shells and doesnt move back".)
+                bool pump = (d.Action == ActionType.Manual || d.Action == ActionType.ShellFed && d.CyclesByHand) && d.HasSupportPoint && !d.Handgun;
                 d.RackPoint = pump ? d.SupportPoint : RackEstimate(d);
                 d.SlideTravel = -d.AimAxis * (d.Handgun ? 0.035f : 0.07f);
                 d.RackOnSurface = !pump; // an estimate above the grip: put on top of the receiver once the model is measured
