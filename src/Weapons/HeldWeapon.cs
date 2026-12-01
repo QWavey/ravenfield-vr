@@ -2329,7 +2329,8 @@ namespace RavenfieldVR.Weapons
             VRHand main = _system.Rig.Dominant;
             VRHand off = _system.Rig.Off;
             float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
-            StepRecoil(dt); // also while untracked, so shots in a tracking gap do not bank up into one big jolt
+            // (At the world's pace with slowed hands, as all they hold: at real speed the kick sprang back while the world crawled; scout.)
+            StepRecoil(VRConfig.SlowedHands ? dt * Time.timeScale : dt); // also while untracked, so shots in a tracking gap do not bank up into one big jolt
             if (!main.HasPose)
             {
                 // Never tracked yet: the game's pose stays, but the magazine, slide and hinge still show their real
@@ -2412,14 +2413,21 @@ namespace RavenfieldVR.Weapons
             // the arm rests for as long as it was.)
             float sinceTired = Time.unscaledTime - _fatigueAt;
             _fatigueAt = Time.unscaledTime;
-            if (sinceTired > 0.2f)
+            // (Not in a pause: the match stands still, and so does the arm, neither tiring nor resting; it rested over a pause before,
+            // against this very rule; slow-motion scout, 2026-12-01.)
+            if (Time.timeScale > 0f)
             {
-                // A hitch of under a second goes on as the arm was; longer, the gun was put away and the arm rested (review, 2026-11-28).
-                _fatigue = StepFatigue(_fatigue, sinceTired < 1f && _fatigueHolding, sinceTired);
+                if (sinceTired > 0.2f)
+                {
+                    // A hitch of under a second goes on as the arm was; longer, the gun was put away and the arm rested (review, 2026-11-28).
+                    _fatigue = StepFatigue(_fatigue, sinceTired < 1f && _fatigueHolding, sinceTired);
+                }
+                else
+                {
+                    _fatigueHolding = sagWant > 0f && VRConfig.ArmFatigue.Value && Vector3.Dot(gunRot * d.AimAxis, Vector3.up) > -0.6f;
+                    _fatigue = StepFatigue(_fatigue, _fatigueHolding, dt);
+                }
             }
-            // (Not in a pause: the match stands still, and so does the arm's tiring.)
-            _fatigueHolding = sagWant > 0f && VRConfig.ArmFatigue.Value && Vector3.Dot(gunRot * d.AimAxis, Vector3.up) > -0.6f && Time.timeScale > 0f;
-            _fatigue = StepFatigue(_fatigue, _fatigueHolding, dt);
             if (_sagWeight > 0f)
             {
                 float w = _sagWeight * _sagWeight * (3f - 2f * _sagWeight);

@@ -332,7 +332,8 @@ namespace RavenfieldVR.Weapons
                 _body.velocity = Vector3.zero;
                 return;
             }
-            _body.velocity = Vector3.ClampMagnitude(delta / dt, Time.time < _pressUntil ? PressSpeed : MaxSpeed);
+            // (The cap in game units, as the gun's stand-in has it: in slow motion a real punch outran 25 of them, lagged and jumped; scout.)
+            _body.velocity = Vector3.ClampMagnitude(delta / dt, Time.time < _pressUntil ? PressSpeed : MaxSpeed / BodyGrab.SlowMotion());
         }
 
         private void OnCollisionStay(Collision c)

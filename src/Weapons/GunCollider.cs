@@ -1489,7 +1489,9 @@ namespace RavenfieldVR.Weapons
 
         /// <summary>Touching something solid that does not give way (the level, a vehicle, a body) in the last moment.</summary>
         /// <remarks>Not while the game's time stands still (a finisher): no contact is told then, and the window never ran out (the gun stayed at the frozen stand-in).</remarks>
-        public bool TouchingWorld => Time.timeScale > 0f && Time.time < _worldContactUntil;
+        /// <remarks>In the pause menu (time stands still too) the last state is kept: let go there, the gun snapped to the hand behind the menu and
+        /// knocked again on the unpause (slow-motion scout, 2026-12-01).</remarks>
+        public bool TouchingWorld => (Time.timeScale > 0f || GameManager.IsPaused()) && Time.time < _worldContactUntil;
         private float _worldContactUntil;
         /// <summary>A moving body this heavy (a vehicle) holds the gun back like the level; lighter ones are pushed.</summary>
         private const float HeavyMass = 30f;
