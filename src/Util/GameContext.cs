@@ -163,6 +163,12 @@ namespace RavenfieldVR.Util
                 {
                     // After "Quit to menu" the game still points at the destroyed player, and its getter (a ?. test, which a
                     // destroyed object passes) threw every frame the rig asked: Unity's own test first, with the same fallbacks.
+                    // (No game manager yet, at the start before the menu: IsSpectating reads its parameters and threw some 165 times a start;
+                    // the log of 2026-12-01.)
+                    if (GameManager.instance == null || GameManager.instance.gameModeParameters == null)
+                    {
+                        return Camera.main;
+                    }
                     if (LocalPlayer.controller == null && !GameManager.IsSpectating())
                     {
                         SpectatorCamera s = SpectatorCamera.instance;

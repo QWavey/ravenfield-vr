@@ -405,6 +405,12 @@ namespace RavenfieldVR.Rig
             {
                 spots.Add(CockPoint());
             }
+            // (Markers gone with their scene, the vehicle left in a match that ended: dropped and made again. Kept, each frame threw at
+            // the first, 145 times in the log of 2026-12-01, on the RAZORBACK's mounted gun.)
+            if (_markers.Count > 0 && _markers[0] == null || _markers.Count > 1 && _markers[_markers.Count - 1] == null)
+            {
+                _markers.RemoveAll(GoneMarker);
+            }
             while (_markers.Count < spots.Count)
             {
                 if (_markerMat == null)
@@ -432,6 +438,8 @@ namespace RavenfieldVR.Rig
                 }
             }
         }
+
+        private static readonly System.Predicate<Transform> GoneMarker = t => t == null;
 
         private bool NearFreeHand(Vector3 at, float within)
         {
