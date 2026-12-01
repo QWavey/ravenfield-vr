@@ -1135,6 +1135,10 @@ namespace RavenfieldVR.Weapons
                 // Not in the hand: up while the bolt is open, down once it is shut (let go at home it falls into its notch).
                 _held.BoltTurn = Ammo != null && Ammo.BoltOpen ? 1f : 0f;
             }
+            if (_racking || Ammo != null && (Ammo.SlideLocked || Ammo.BoltOpen))
+            {
+                _shotCycleT = -1f; // (caught, open or in the hand: a shot's cycle left frozen there played its stroke later with no shot; parts scout)
+            }
             if (Ammo != null && Ammo.SlideLocked && !_racking)
             {
                 if (_toCatch && _held.SlideOffset < Travel)

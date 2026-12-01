@@ -15,7 +15,7 @@ namespace RavenfieldVR.Weapons
         private void ApplyPartOverrides()
         {
             WeaponRigData d = Rig.Data;
-            float fraction = SlideOffset / Mathf.Max(d.SlideTravel.magnitude, 1e-4f);
+            float fraction = SlideOffset / Mathf.Max(d.SlideTravel.magnitude, 0.005f); // (the floor ReloadInteractions.Travel has: under it a full stroke overshot; parts scout)
             // A charging handle apart from the bolt (a separate part, or one cut out of an AR's receiver) comes back only with
             // the hand: when the bolt locks open on an empty magazine, the handle stays forward (it showed pulled back). A hand-
             // driven action left open part-way (BoltOpen, not locked) keeps its handle with it: the handle snapped home on
