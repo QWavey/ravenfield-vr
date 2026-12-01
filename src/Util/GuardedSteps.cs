@@ -46,6 +46,17 @@ namespace RavenfieldVR.Util
             }
             finally
             {
+                if (!finished)
+                {
+                    // (The steps' own finally blocks run too: left undisposed, a step's clean-up never ran when it was stopped; util scout.)
+                    try
+                    {
+                        (steps as IDisposable)?.Dispose();
+                    }
+                    catch (Exception)
+                    {
+                    }
+                }
                 if (!finished && leftOver != null)
                 {
                     Core.Log.Guard("GuardedSteps: put back", leftOver);

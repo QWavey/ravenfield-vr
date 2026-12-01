@@ -236,7 +236,9 @@ namespace RavenfieldVR.Util
                     case "map_Kd":
                         if (m != null)
                         {
-                            string file = Path.Combine(dir, line.Substring(6).Trim());
+                            // (The file is the last word: "map_Kd -s 1 1 1 wood.png" took the options for the name; util scout.)
+                            string[] words = line.Substring(6).Trim().Split((char[])null, System.StringSplitOptions.RemoveEmptyEntries);
+                            string file = Path.Combine(dir, words.Length > 0 ? words[words.Length - 1] : "");
                             if (File.Exists(file))
                             {
                                 var tex = new Texture2D(2, 2, TextureFormat.RGBA32, true);
@@ -244,6 +246,10 @@ namespace RavenfieldVR.Util
                                 {
                                     tex.wrapMode = TextureWrapMode.Repeat;
                                     m.mainTexture = tex;
+                                }
+                                else
+                                {
+                                    UnityEngine.Object.Destroy(tex); // (an image it cannot read: not kept for the session)
                                 }
                             }
                         }
