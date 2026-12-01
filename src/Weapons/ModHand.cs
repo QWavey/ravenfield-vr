@@ -59,8 +59,16 @@ namespace RavenfieldVR.Weapons
                         far = f;
                     }
                 }
-                _index = near;
-                _pinky = far != near ? far : null;
+                // (Only the one not found by name: a named index was taken over by whichever finger sat nearest the thumb, and the palm's
+                // line across the knuckles turned with it; scout, 2026-12-01.)
+                if (_index == null)
+                {
+                    _index = near;
+                }
+                if (_pinky == null)
+                {
+                    _pinky = far != _index ? far : null;
+                }
             }
         }
 

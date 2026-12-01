@@ -320,6 +320,11 @@ namespace RavenfieldVR.Weapons
             {
                 // (Its setup set the hand's role before the work that can throw: the hand stayed "holding" nothing, unable to grab; holster scout.)
                 hand.Role = HandRole.Free;
+                // (And back in its holster: the setup drew it first, and it stayed out in no hand; second-weapon scout, 2026-12-01.)
+                if (weapon != null)
+                {
+                    Core.Log.Guard("Second weapon: holstered again", weapon.Holster);
+                }
                 Core.Log.Warn($"Second weapon: {(weapon != null ? weapon.name : "?")} could not be taken into the free hand: {e}");
                 return;
             }
