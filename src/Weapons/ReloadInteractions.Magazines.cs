@@ -99,7 +99,9 @@ namespace RavenfieldVR.Weapons
             {
                 return 0f;
             }
-            return railLength * Mathf.Clamp01((along - (anchor - back)) / back);
+            // (Full a centimetre short of the anchor: a push stopping a little short of where the last went in seats it too; at the anchor
+            // itself the hand had to come back within a millimetre; review, 2026-12-01.)
+            return railLength * Mathf.Clamp01((along - (anchor - back)) / Mathf.Max(back - 0.01f, 0.005f));
         }
 
         /// <summary>The last time a magazine caught on the well's lip (<see cref="Snags"/>): a knock at most every 0.4 s.</summary>

@@ -1604,12 +1604,28 @@ namespace RavenfieldVR.Weapons
         private bool TakeSightLookedThrough(Transform head, Vector3 eyeL, Vector3 eyeR)
         {
             SightLine[] sights = Rig.Data.Sights;
-            Weapon w = Weapon;
-            if (sights == null || sights.Length < 2 || w == null || !w.HasAnyAltSightModes() || Time.unscaledTime < _sightTakenAt + 0.5f)
+            Weapon w = Weapon != null ? Weapon.GetActiveSubWeapon() ?? Weapon : null; // (as the game switches: the active sub weapon's, its parent's when shared)
+            if (sights == null || sights.Length < 2 || w == null || !w.HasAnyAltSightModes())
             {
                 return false;
             }
             int now = w.GetSightModeIndex();
+            if (now != _sightModeSeen)
+            {
+                // The mode changed and not by this: the player's own sight button. Left alone for 3 s (else it went straight back to
+                // the sight the eye was nearer; review, 2026-12-01).
+                if (_sightModeSeen != int.MinValue && !_sightSetByUs)
+                {
+                    _sightTakenAt = Time.unscaledTime + 2.5f;
+                }
+                _sightModeSeen = now;
+                _sightSetByUs = false;
+            }
+            if (Time.unscaledTime < _sightTakenAt + 0.5f)
+            {
+                return false;
+            }
+            float selectedMiss = AimMiss; // (the selected sight's, measured just before)
             for (int i = 0; i < sights.Length; i++)
             {
                 if (i == now || sights[i] == null)
@@ -1628,13 +1644,22 @@ namespace RavenfieldVR.Weapons
                         best = Mathf.Min(best, (rel - dir * along).magnitude);
                     }
                 }
-                if (best < 0.045f && Vector3.Angle(head.forward, dir) < 25f)
+                // (Clearly nearer than the selected sight's line, a centimetre: lines close together, a magnifier's or a canted dot's
+                // beside an iron sight, are not taken from each other.)
+                if (best < 0.045f && best < selectedMiss - 0.01f && Vector3.Angle(head.forward, dir) < 25f)
                 {
                     for (int step = 0; step < sights.Length && w.GetSightModeIndex() != i; step++)
                     {
                         w.NextSightMode();
                     }
+                    // (And its aim's field of view, as the game's own switch does: left at the old mode's, the scope's zoom stayed the iron's.)
+                    if (LocalPlayer.controller != null)
+                    {
+                        LocalPlayer.controller.ChangeAimFieldOfView(w.GetAimFov());
+                    }
                     _sightTakenAt = Time.unscaledTime;
+                    _sightSetByUs = true;
+                    _sightModeSeen = w.GetSightModeIndex();
                     Log.InfoOnce("sighttaken:" + Rig.Data.Key, $"{Rig.Data.Key}: the eye on its sight {i} (mode {now} selected): that sight's mode taken.");
                     return w.GetSightModeIndex() == i;
                 }
@@ -1643,7 +1668,33 @@ namespace RavenfieldVR.Weapons
         }
 
         private float _sightTakenAt = -10f;
+        private int _sightModeSeen = int.MinValue;
+        private bool _sightSetByUs;
         private float _nearAimSince = -1f;
+        private float _gameAimMissSince = -1f;
+
+        /// <summary>
+        /// Once a gun: the mod aims but the game has not taken the aim for half a second (its own aim pose and scope follow the game's): logged
+        /// with why the game may refuse it (a reload flag left set, CanBeAimed false). For the MGs whose aim pose never played (2026-12-01).
+        /// </summary>
+        private void WatchGameAim(bool aim)
+        {
+            Weapon w = Weapon != null ? Weapon.GetActiveSubWeapon() ?? Weapon : null;
+            if (!aim || w == null || w.aiming || Log.Logged("gameaim:" + Rig.Data.Key))
+            {
+                _gameAimMissSince = -1f;
+                return;
+            }
+            if (_gameAimMissSince < 0f)
+            {
+                _gameAimMissSince = Time.unscaledTime;
+            }
+            else if (Time.unscaledTime - _gameAimMissSince > 0.5f)
+            {
+                Log.InfoOnce("gameaim:" + Rig.Data.Key, $"{Rig.Data.Key}: aimed through its sight but the game has not taken the aim: reloading {w.reloading}, can be aimed {w.CanBeAimed()}, "
+                    + $"its actor aiming {(w.user != null ? w.user.IsAiming().ToString() : "no actor")}.");
+            }
+        }
 
         /// <summary>
         /// Once a gun: the head held behind the gun looking along it (within 18 cm of the bore, 20 degrees of it) for half a second with no
@@ -1734,6 +1785,7 @@ namespace RavenfieldVR.Weapons
             }
             Aiming = aim;
             WatchMissedAim(head, aim);
+            WatchGameAim(aim);
         }
 
         private readonly Vector3[] _eyes = new Vector3[2];

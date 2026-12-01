@@ -201,11 +201,13 @@ namespace RavenfieldVR.Weapons
                 // Aiming, the support hand stays where it sits on the gun at rest: some guns' aim animations lift it off the handguard (the
                 // double barrels and M1878s, within the 14 cm the steadying allows), and the arm hung in the air beside the gun (the user,
                 // 2026-12-01). Taken from the rest pose while not aiming and not reloading; eased in and out over a tenth of a second.
-                if (!_held.Aiming && !GameReloading && onSupport)
+                // (Taken only from a settled hold, the hand fully on the handguard, not on its way there; and held only while it is on the
+                // gun: let go while aiming, the hand goes with the controller as ever; review, 2026-12-01.)
+                if (!_held.Aiming && !GameReloading && onSupport && onGun && _onGunBlend >= 0.999f)
                 {
                     _restSupportInGun = _held.Rig.GunBodyPose.Inverse().Multiply(grip);
                 }
-                float aimHoldWant = _held.Aiming && !GameReloading && _restSupportInGun.HasValue ? 1f : 0f;
+                float aimHoldWant = _held.Aiming && !GameReloading && onGun && onSupport && _restSupportInGun.HasValue ? 1f : 0f;
                 _aimHold = Mathf.MoveTowards(_aimHold, aimHoldWant, Mathf.Min(Time.unscaledDeltaTime, 0.05f) * 10f);
                 if (_aimHold > 0f && _restSupportInGun.HasValue)
                 {

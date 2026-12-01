@@ -407,9 +407,13 @@ namespace RavenfieldVR.Rig
             }
             // (Markers gone with their scene, the vehicle left in a match that ended: dropped and made again. Kept, each frame threw at
             // the first, 145 times in the log of 2026-12-01, on the RAZORBACK's mounted gun.)
-            if (_markers.Count > 0 && _markers[0] == null || _markers.Count > 1 && _markers[_markers.Count - 1] == null)
+            for (int i = 0; i < _markers.Count; i++)
             {
-                _markers.RemoveAll(GoneMarker);
+                if (_markers[i] == null)
+                {
+                    _markers.RemoveAll(GoneMarker);
+                    break;
+                }
             }
             while (_markers.Count < spots.Count)
             {
