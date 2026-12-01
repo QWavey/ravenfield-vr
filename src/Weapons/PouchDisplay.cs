@@ -77,12 +77,14 @@ namespace RavenfieldVR.Weapons
             // With the gun away and not loading by hand it is only shown: nothing can be taken from it, so a hand near it changes nothing,
             // no lift, no tick (user, 2026-11-04: "make sure nothing else is applying like hand gestures, dont do that").
             bool answers = Answers(feeds, held == null, HandLoading.Applies(ammo));
-            bool reaching = answers && off.Tracked && off.Role == HandRole.Free && zones.InPouch(off.Palm.position);
+            // (Not where a holster is nearer: a squeeze there draws the holster (HandLoading), and the lift and tick promised a magazine; holster
+            // scout, 2026-12-01.)
+            bool reaching = answers && off.Tracked && off.Role == HandRole.Free && zones.InPouch(off.Palm.position) && !zones.HolsterNearerThanPouch(off.Palm.position, -1);
             if (held == null && answers && !reaching)
             {
                 // (With the gun away the other hand reaches it as well.)
                 off = _sys.Rig.Dominant;
-                reaching = off.Tracked && off.Role == HandRole.Free && zones.InPouch(off.Palm.position);
+                reaching = off.Tracked && off.Role == HandRole.Free && zones.InPouch(off.Palm.position) && !zones.HolsterNearerThanPouch(off.Palm.position, -1);
             }
             if (reaching && !_reachingLast)
             {

@@ -373,7 +373,7 @@ namespace RavenfieldVR.Weapons
         /// </summary>
         private bool StowAtPouch(VRHand h, MagazineProp prop)
         {
-            if (!Zones.InPouch(h.Palm.position) || h.BodyThrowVelocity().magnitude >= 1.2f)
+            if (!Zones.InPouch(h.Palm.position) || Zones.HolsterNearerThanPouch(h.Palm.position, -1) || h.BodyThrowVelocity().magnitude >= 1.2f)
             {
                 return false;
             }
