@@ -3193,6 +3193,8 @@ namespace RavenfieldVR.Weapons
             _boltPiece = null;
             _counter.Destroy();
             // The hands next: whatever fails below, no glove may stay closed on a weapon that is gone.
+            // (The gloves shown again first: below, after steps that can throw, a throw left both hidden until the next gun; release scout.)
+            Log.Guard("Release.Gloves", () => SetHandModelsSuppressed(false));
             if (_system.Rig.Dominant.Model != null)
             {
                 _system.Rig.Dominant.Model.Solid = null;

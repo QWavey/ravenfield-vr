@@ -1614,9 +1614,13 @@ namespace RavenfieldVR.Net
                         for (int i = 0; i < count; i++)
                         {
                             Remote remote = Get(sender, r.UShort());
-                            remote.Flags = r.Byte();
-                            remote.Flags |= r.Byte() << 8;
+                            int toldFlags = r.Byte();
+                            toldFlags |= r.Byte() << 8;
                             Vector3 told = r.Vector();
+                            if (Finite(told) && told.sqrMagnitude <= 1e10f)
+                            {
+                                remote.Flags = toldFlags; // (only with a place: a left-out entry's flags knocked him over where he last stood; scout)
+                            }
                             if (!Finite(told) || told.sqrMagnitude > 1e10f)
                             {
                                 // A place no map has (a broken or forged word): its entry read to its end and left out, his last place kept;
@@ -2758,7 +2762,8 @@ namespace RavenfieldVR.Net
                         {
                             near = (Eyes[e] - p).sqrMagnitude < FarMetres * FarMetres;
                         }
-                        if (!near && !FiredJustNow(a))
+                        // (Not one falling or flying fast: told every third tick he moved 6 m between and his stand-in jumped; scout.)
+                        if (!near && !FiredJustNow(a) && Mathf.Abs(a.Velocity().y) < 3f)
                         {
                             continue;
                         }
