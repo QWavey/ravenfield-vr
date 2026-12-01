@@ -36,7 +36,7 @@ The launcher remembers your choice when you tick "Start this way from now on"; h
 ## First minutes
 
 - **Height** is calibrated a moment after you first spawn: stand up straight. Redo it from the settings panel ("Calibrate now"). Playing seated? Turn on "Seated play" and calibrate while sitting.
-- **Settings panel:** double-click the left stick. Three tabs hold what matters most: Comfort, Weapons and Display; Close, SteamVR bindings, Mod keys and Recenter are at the bottom. Set `ShowAdvanced = true` in the config file and start the game again for four more tabs (Controls, Gear, View, Speed). What is better simply on, such as two-handed aiming, the magazine detent and the counters, is only in the config file.
+- **Settings panel:** double-click the left stick. Three tabs hold what matters most: Comfort, Weapons and Display; Close, SteamVR bindings, Mod keys, Recenter, Multiplayer and Sandbox are at the bottom. Set `ShowAdvanced = true` in the config file and start the game again for four more tabs (Controls, Gear, View, Speed). What is better simply on, such as two-handed aiming, the magazine detent and the counters, is only in the config file.
 - **Gun angle:** if guns feel tilted in your hand, use "Gun pitch" on the panel.
 
 ## Controls (Quest Touch, right-handed)
