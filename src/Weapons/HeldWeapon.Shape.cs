@@ -760,9 +760,9 @@ namespace RavenfieldVR.Weapons
                           : $"the reload hand's stroke started {off * 100f:0.0} cm off the model") + ", no handle there: the estimate above the grip instead";
             }
             float moved = Vector3.Distance(snapped, d.RackPoint);
-            if (moved < 0.003f)
+            if (!(moved >= 0.003f) || float.IsNaN(snapped.x) || float.IsNaN(snapped.y) || float.IsNaN(snapped.z) || float.IsInfinity(snapped.sqrMagnitude))
             {
-                return;
+                return; // (and never a point that is not one: a NaN went into the rack point and its cache file; shape scout)
             }
             RackPointGun = snapped;
             SnappedRackPoints.Put(d, snapped); // (the warm-up cuts the handle here next time: BoltPiece.Prewarm)
@@ -1181,8 +1181,11 @@ namespace RavenfieldVR.Weapons
         /// The MW22 Bryson 800 (workshop 3456490800): slide '护木.001' (the handguard), handle '弹仓.001'; the fingers closed on
         /// the inner piece and the pump's place at rest, 1 of 4 on the part (2026-11-14).
         /// </summary>
-        private bool PumpIsTheSlide => Rig.Slide != null && Rig.Handle != null && Rig.Data.Action == ActionType.ShellFed
-                                       && PumpName.IsMatch(Rig.Slide.name) && !PumpName.IsMatch(Rig.Handle.name);
+        private bool PumpIsTheSlide => _pumpIsTheSlide ?? (bool)(_pumpIsTheSlide = Rig.Slide != null && Rig.Handle != null && Rig.Data.Action == ActionType.ShellFed
+                                       && PumpName.IsMatch(Rig.Slide.name) && !PumpName.IsMatch(Rig.Handle.name));
+
+        /// <summary>Worked out once a hold: read every frame, the two names (new strings each read) and a regex went with it; scout.</summary>
+        private bool? _pumpIsTheSlide;
 
         /// <summary>
         /// The hand working the action (racking a slide, pulling a bolt or charging handle, pumping) closes on the part it

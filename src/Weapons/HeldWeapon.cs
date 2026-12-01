@@ -3185,6 +3185,9 @@ namespace RavenfieldVR.Weapons
                     s?.Destroy();
                 }
             }
+            // (The cut-out handle first, in its own guard: after the steps below that can throw, a throw left the receiver cut for good; scout.)
+            Log.Guard("Release.BoltPiece", () => _boltPiece?.Destroy());
+            _boltPiece = null;
             _counter.Destroy();
             // The hands next: whatever fails below, no glove may stay closed on a weapon that is gone.
             if (_system.Rig.Dominant.Model != null)
@@ -3282,7 +3285,6 @@ namespace RavenfieldVR.Weapons
             }
             _shadowOnly.Clear();
             Casings.ShowFlat(_hiddenCasings);
-            _boltPiece?.Destroy();
             SetHandModelsSuppressed(false);
             if (_system.Rig.Dominant.Model != null)
             {
