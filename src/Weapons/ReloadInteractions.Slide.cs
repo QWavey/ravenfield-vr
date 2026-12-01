@@ -410,6 +410,12 @@ namespace RavenfieldVR.Weapons
                     _turningDown = true;
                     _liftFromGun = Vector3.ProjectOnPlane(handGun - Data.MuzzlePoint, Data.AimAxis);
                 }
+                else
+                {
+                    // A pump, lever or straight pull home again is shut: it fires with the hand still on it. Left open until the let-go,
+                    // the trigger only clicked (bolt-action scout, 2026-12-01). A turning bolt shuts when its handle is turned down.
+                    Ammo.BoltOpen = false;
+                }
             }
 
             float drift = Vector3.ProjectOnPlane(handGun - _rackStartGun, StrokeDir).magnitude;

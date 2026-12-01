@@ -3599,7 +3599,7 @@ namespace RavenfieldVR.Weapons
             bool live = Ammo.RackBack();
             if (spent || live)
             {
-                Casings.Eject(_held, live);
+                Casings.Eject(_held, live, byHand: true); // (as the hand's stroke: a gun with no casing particles throws its case too)
             }
             Ammo.RackForward();
         }
