@@ -167,6 +167,16 @@ namespace RavenfieldVR.Weapons
             }
             float radius = d.CarveRadius > 0f ? d.CarveRadius : d.Handgun ? 0.022f : 0.03f;
             Vector3 rackWorld = rig.ToWorld(rackGun);
+            // A pump with no part of its own (the ARS M500 (Bot Friendly): one third-person mesh, its rack at the support hand): its forend
+            // cut out as a box along the bore, below the barrel, not a ball round the hand: the ball moved a hole back and forth (the user,
+            // 2026-12-01: "it doesnt move back"). 22 cm long, 8 cm across, from 4 cm under the support point to 1.2 cm under the bore line;
+            // a triangle goes with it only with all three corners in the box (the tube's long triangles stay). Checked on the export:
+            // exactly its ribbed forend (tools/export_checks/pump_box.py).
+            bool pumpBox = IsVirtualPump(d);
+            if (pumpBox)
+            {
+                radius = 0.1f; // (the reach test: every mesh within 10 cm of the support point is looked at; corners to 16 cm pass it)
+            }
             // Only from the handle's own mesh when it is known (the receiver round a side handle's slot stays whole).
             Transform only = d.CarveFromPath != null ? WeaponRig.Resolve(rig.Weapon.transform, d.CarveFromPath) : null;
             var skip = new HashSet<Renderer>(rig.ArmRenderers);
@@ -203,10 +213,18 @@ namespace RavenfieldVR.Weapons
                     far++;
                     continue;
                 }
-                string key = mf.sharedMesh.GetInstanceID() + "@" + center.ToString("F4") + "/" + r.ToString("F4");
+                string key = mf.sharedMesh.GetInstanceID() + "@" + center.ToString("F4") + "/" + r.ToString("F4") + (pumpBox ? "/pump" : "");
                 if (!CarveCache.TryGetValue(key, out CarveResult result))
                 {
-                    result = Carve(mf.sharedMesh, center, r);
+                    if (pumpBox)
+                    {
+                        Matrix4x4 gunFromMesh = Matrix4x4.TRS(rig.GunBody.position, rig.GunBody.rotation, Vector3.one).inverse * mf.transform.localToWorldMatrix;
+                        result = Carve(mf.sharedMesh, center, r, PumpBox(d, gunFromMesh));
+                    }
+                    else
+                    {
+                        result = Carve(mf.sharedMesh, center, r);
+                    }
                     CarveCache[key] = result;
                 }
                 if (result.Cut == null)
@@ -259,6 +277,16 @@ namespace RavenfieldVR.Weapons
                                                   + "there); its own T is part of the receiver's mesh: no knob added, the hand racks it there.");
                 return;
             }
+            if (!piece.Carved && pumpBox)
+            {
+                // (A pump whose forend could not be cut (its mesh not readable): no latch added on the forend, a handle the gun has not.)
+                Log.InfoOnce("boltknob:" + d.Key, $"{d.Key}: its forend could not be cut out to move as the pump ({unreadable} mesh(es) unreadable, {far} too far, {nothing} with no triangles there); nothing added.");
+                return;
+            }
+            if (pumpBox && piece.Carved)
+            {
+                Log.InfoOnce("pumpbox:" + d.Key, $"{d.Key}: its forend cut out of its mesh to move as the pump (no part of its own).");
+            }
             if (!piece.Carved)
             {
                 // Said once per weapon: the added knob is what moves, the model's own handle (if it has one) stays put.
@@ -283,8 +311,28 @@ namespace RavenfieldVR.Weapons
             return false;
         }
 
-        /// <summary>Splits off the triangles around <paramref name="center"/> (mesh space).</summary>
-        private static CarveResult Carve(Mesh mesh, Vector3 center, float r)
+        /// <summary>A gun worked by hand with no slide or handle part, its rack at its support point: a pump whose forend is in its one mesh.</summary>
+        internal static bool IsVirtualPump(WeaponRigData d) =>
+            d.Action == ActionType.ShellFed && d.SlidePath == null && d.HandlePath == null && d.CyclesByHand && d.HasSupportPoint && !d.Handgun
+            && (d.RackPoint - d.SupportPoint).sqrMagnitude < 1e-6f;
+
+        /// <summary>The forend's box as a test in mesh space: a point inside when its gun-space place is within the box (see Build).</summary>
+        private static System.Func<Vector3, bool> PumpBox(WeaponRigData d, Matrix4x4 gunFromMesh)
+        {
+            Vector3 aim = d.AimAxis.normalized, up = Vector3.ProjectOnPlane(d.Up, aim).normalized, right = Vector3.Cross(up, aim);
+            Vector3 c = d.SupportPoint;
+            float bore = Vector3.Dot(d.MuzzlePoint - c, up);
+            float top = bore > 0.02f ? bore - 0.012f : 0.006f; // (under the barrel)
+            return p =>
+            {
+                Vector3 g = gunFromMesh.MultiplyPoint3x4(p) - c;
+                float along = Vector3.Dot(g, aim), side = Vector3.Dot(g, right), high = Vector3.Dot(g, up);
+                return Mathf.Abs(along) < 0.11f && Mathf.Abs(side) < 0.04f && high > -0.04f && high < top;
+            };
+        }
+
+        /// <summary>Splits off the triangles around <paramref name="center"/> (mesh space), or those inside <paramref name="box"/> when given.</summary>
+        private static CarveResult Carve(Mesh mesh, Vector3 center, float r, System.Func<Vector3, bool> box = null)
         {
             CarveVerts.Clear();
             mesh.GetVertices(CarveVerts);
@@ -326,7 +374,7 @@ namespace RavenfieldVR.Weapons
                     {
                         Vector3 a = verts[ia], b = verts[ib], c = verts[ic];
                         Vector3 centroid = (a + b + c) / 3f;
-                        inside = (centroid - center).sqrMagnitude < r2;
+                        inside = box != null ? box(a) && box(b) && box(c) : (centroid - center).sqrMagnitude < r2;
                     }
                     if (inside)
                     {
