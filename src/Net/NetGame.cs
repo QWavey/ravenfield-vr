@@ -1851,7 +1851,8 @@ namespace RavenfieldVR.Net
             }
             // (Not in the first half second of a new life: a shot at his last one, come late, hurt the soldier respawned into the same
             // body; damage scout, 2026-11-12.)
-            if (victimId != 0 && Owned.TryGetValue(victim, out Own life) && Time.unscaledTime - life.AliveSince < 0.5f)
+            // (The player too: his own record has its AliveSince, and a late shot at his last life hurt his new one; hits scout, 2026-12-01.)
+            if (Owned.TryGetValue(victim, out Own life) && Time.unscaledTime - life.AliveSince < 0.5f)
             {
                 return;
             }
@@ -1860,6 +1861,7 @@ namespace RavenfieldVR.Net
             {
                 balance = 0f;
             }
+            balance = Mathf.Clamp(balance, -100000f, 100000f); // (bounded as the health and the push are)
             if (!Finite(point))
             {
                 point = victim.CenterPosition();
