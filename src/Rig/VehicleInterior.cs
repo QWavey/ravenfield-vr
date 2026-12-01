@@ -1960,8 +1960,12 @@ namespace RavenfieldVR.Rig
                 Color c = state == "ready" ? new Color(0.2f, 1.6f, 0.3f)
                         : state == "empty" ? new Color(1.6f, 0.08f, 0.05f)
                         : Color.Lerp(new Color(0.25f, 0.12f, 0f), new Color(1.8f, 0.9f, 0.1f), Mathf.PingPong(Time.unscaledTime * 3f, 1f));
-                Emit(_ready, c);
-                _ready.color = c * 0.4f;
+                if (c != _readyLast)
+                {
+                    _readyLast = c; // (written only when it changes: a keyword and a colour set every frame of a gun seat; vehicle scout, 2026-12-01)
+                    Emit(_ready, c);
+                    _ready.color = c * 0.4f;
+                }
             }
             ReadyState = state;
             if (_ammoText == null || Time.unscaledTime < _nextReadout)
@@ -2194,9 +2198,12 @@ namespace RavenfieldVR.Rig
             _guard = new Material(standard) { color = new Color(0.85f, 0.62f, 0.1f) }; // (safety yellow: the guard round the button, the breech's)
             _guard.SetFloat("_Glossiness", 0.4f);
             Emit(_guard, new Color(0.12f, 0.08f, 0.01f));
-            _ready = new Material(standard) { color = new Color(0.1f, 0.4f, 0.1f) };
+            _ready = new Material(standard) { color = new Color(0.1f, 0.4f, 0.1f) }; _readyLast = Color.clear; // (a new light: its colour written afresh)
             Emit(_ready, new Color(0.2f, 1.6f, 0.3f));
         }
+
+        /// <summary>The ready light's colour last written.</summary>
+        private Color _readyLast = Color.clear;
 
         private static void Emit(Material m, Color c)
         {
