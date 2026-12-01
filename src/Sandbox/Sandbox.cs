@@ -1006,7 +1006,17 @@ namespace RavenfieldVR.Sandbox
             }
             try
             {
-                File.WriteAllLines(SetFile(), Placed.ToArray());
+                // (Whole or not at all: written in place, a crash mid-save left the old set gone and the new one cut; sandbox scout.)
+                string file = SetFile(), tmp = file + ".tmp";
+                File.WriteAllLines(tmp, Placed.ToArray());
+                if (File.Exists(file))
+                {
+                    File.Replace(tmp, file, null);
+                }
+                else
+                {
+                    File.Move(tmp, file);
+                }
                 return $"Saved: {Placed.Count} placement(s) for this map.";
             }
             catch (Exception e)
@@ -1019,6 +1029,10 @@ namespace RavenfieldVR.Sandbox
         /// stood twice, and saving then kept both; sandbox scout, 2026-11-24).</summary>
         internal static string LoadSet()
         {
+            if (!HostsField)
+            {
+                return "In a shared match the field is the host's to change."; // (a joined player's own set went to the host as requests; scout)
+            }
             string[] lines;
             try
             {
@@ -1057,6 +1071,10 @@ namespace RavenfieldVR.Sandbox
                             Vehicle v = SpawnVehicle((VehicleSpawner.VehicleSpawnType)C(p[1], Enum.GetValues(typeof(VehicleSpawner.VehicleSpawnType)).Length), p[2] == "1", new Vector3(P(p[3]), P(p[4]), P(p[5])), new Vector3(P(p[6]), 0f, P(p[7])), out _);
                             made += v != null ? 1 : 0;
                             failed += v != null ? 0 : 1;
+                        }
+                        else if (line.Trim().Length > 0)
+                        {
+                            failed++; // (a line cut short or of another kind: counted, not passed over as if read; sandbox scout)
                         }
                     }
                     catch (Exception)

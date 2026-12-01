@@ -63,7 +63,7 @@ namespace RavenfieldVR.Weapons
                 // line across the knuckles turned with it; scout, 2026-12-01.)
                 if (_index == null)
                 {
-                    _index = near;
+                    _index = near != _pinky ? near : null; // (not the named little finger, nearest the thumb on some rigs; poses scout)
                 }
                 if (_pinky == null)
                 {
