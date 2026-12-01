@@ -13,6 +13,7 @@ namespace RavenfieldVR.Weapons
     {
         private static readonly Dictionary<string, WeaponRigData> Donors = new Dictionary<string, WeaponRigData>();
         private static readonly HashSet<string> Missing = new HashSet<string>();
+        private static int _missingScene;
 
         private static readonly string[] Pistol = { "S-IND7", "AUTOMATICO", "INGRESS 700" };
         private static readonly string[] Rifle = { "RK-44", "AUTOMATICO", "PATRIOT", "SUPERNOVA", "SIGNAL DMR" };
@@ -48,6 +49,13 @@ namespace RavenfieldVR.Weapons
             if (Donors.TryGetValue(name, out WeaponRigData data))
             {
                 return data;
+            }
+            // (Missing is a level's: a donor whose analysis threw before its clips loaded stayed silent for the session; sound scout.)
+            int scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;
+            if (scene != _missingScene)
+            {
+                _missingScene = scene;
+                Missing.Clear();
             }
             if (Missing.Contains(name) || WeaponManager.instance == null || WeaponManager.instance.allWeapons == null)
             {

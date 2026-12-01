@@ -202,7 +202,9 @@ namespace RavenfieldVR.Weapons
             AudioClip reloadClip = w.reloadAudio != null ? w.reloadAudio.clip : null;
             if ((reloadClip != null || wholeClips.Count > 0) && keyframes.Count > 0)
             {
-                keyframes.Sort((a, b) => a.Value.CompareTo(b.Value));
+                // (Ties in a fixed order, and the next and last moments taken strictly later and earlier: two actions keyed on one frame
+                // gave the first a 40 ms slice, dropped, and which one lost its sound changed from run to run; sound scout, 2026-12-01.)
+                keyframes.Sort((a, b) => a.Value != b.Value ? a.Value.CompareTo(b.Value) : ((int)a.Key).CompareTo((int)b.Key));
                 for (int i = 0; i < keyframes.Count; i++)
                 {
                     MechSound kind = keyframes[i].Key;
@@ -229,11 +231,21 @@ namespace RavenfieldVR.Weapons
                         continue;
                     }
                     float t = Mathf.Max(0f, at - clipStart);
-                    float next = i + 1 < keyframes.Count ? keyframes[i + 1].Value - clipStart : clip.length;
+                    int after = i + 1;
+                    while (after < keyframes.Count && keyframes[after].Value <= at)
+                    {
+                        after++;
+                    }
+                    float next = after < keyframes.Count ? keyframes[after].Value - clipStart : clip.length;
                     float start = Mathf.Max(0f, t - 0.06f);
                     float end = Mathf.Min(clip.length, Mathf.Min(next - 0.02f, t + 0.5f));
                     // (Not back into the action before this one: 40 ms after its moment at the earliest.)
-                    float notBefore = i > 0 ? keyframes[i - 1].Value - clipStart + 0.04f : 0f;
+                    int before = i - 1;
+                    while (before >= 0 && keyframes[before].Value >= at)
+                    {
+                        before--;
+                    }
+                    float notBefore = before >= 0 ? keyframes[before].Value - clipStart + 0.04f : 0f;
                     AudioSlicing.Refine(clip, t, ref start, ref end, notBefore);
                     if (end - start >= 0.08f && start < clip.length)
                     {

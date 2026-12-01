@@ -195,6 +195,10 @@ namespace RavenfieldVR.Weapons
 
         private void Update()
         {
+            if (GameManager.IsPaused())
+            {
+                return; // (held over the pause menu, played on the way back; sound scout, 2026-12-01)
+            }
             float now = Time.unscaledTime;
             for (int i = _waiting.Count - 1; i >= 0; i--)
             {

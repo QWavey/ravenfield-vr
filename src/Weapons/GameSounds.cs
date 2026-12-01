@@ -205,10 +205,6 @@ namespace RavenfieldVR.Weapons
             {
                 return clip;
             }
-            if (Time.unscaledTime < _nextScan)
-            {
-                return null;
-            }
             // Three looks a level at most, then again at the next: a clip this level never loads was looked for every 30 s, a walk over
             // every loaded sound in the middle of a shot (sounds scout, 2026-11-25).
             int scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;
@@ -216,6 +212,11 @@ namespace RavenfieldVR.Weapons
             {
                 _scanScene = scene;
                 _scansThisScene = 0;
+                _nextScan = 0f; // (a new level looks at once: the last level's 30 s wait held its clips silent; sound scout, 2026-12-01)
+            }
+            if (Time.unscaledTime < _nextScan)
+            {
+                return null;
             }
             if (_scansThisScene >= 3)
             {
