@@ -502,6 +502,16 @@ namespace RavenfieldVR.Weapons
                 float from = clip.length * 0.55f;
                 return PlaySlice(new SoundCue { Kind = CueKind.ClipSlice, Clip = clip, Start = from, Length = clip.length - from }, volume);
             }
+            if (split <= 0f && RackSplit.Readable(clip) && clip.length > 0.35f && !_rig.Data.Cues.ContainsKey(MechSound.SlideForward)
+                && (_kind == MechSound.SlideBack ? IsPullClip(clip) : clip == _rackClip))
+            {
+                // The gun's one rack sound is its pull's, whole, with no gap heard in it (the mwii M4's '上膛', 0.46 s): the pull played all
+                // of it, the slide going home the lent one after it (the user, 2026-12-01: "some guns play their full sound when pulling
+                // back"). Cut where its loudness turns, the pull before, home the rest.
+                split = RackSplit.OfBoth(clip);
+                Log.InfoOnce("rackpull:" + _rig.Data.Key + ":" + clip.name, $"{_rig.Data.Key}: its pull's sound '{clip.name}' ({clip.length:0.00} s) is the whole rack with no gap: " +
+                                                                            (split > 0f ? $"the pull plays it to {split:0.00} s, home the rest." : "no turn found, played whole."));
+            }
             if (split <= 0f)
             {
                 return false;
@@ -512,6 +522,47 @@ namespace RavenfieldVR.Weapons
                 return PlaySlice(new SoundCue { Kind = CueKind.ClipSlice, Clip = clip, Start = 0f, Length = split }, volume);
             }
             return clip == _rackClip && PlaySlice(new SoundCue { Kind = CueKind.ClipSlice, Clip = clip, Start = split, Length = clip.length - split }, volume);
+        }
+
+        /// <summary>
+        /// A gun with no pull sound of its own whose sound for the slide going home is one clip holding the whole rack (its bolt-release or
+        /// rack animation's): the pull plays its first stroke, home the rest. Before, the pull had nothing of its own and home played the whole
+        /// rack at the release (the user, 2026-12-01: "some guns ... dont play something at all when pulling back and then when releasing the
+        /// full sound plays").
+        /// </summary>
+        private bool HomeRack(MechSound kind, float volume)
+        {
+            if (kind != MechSound.SlideBack && kind != MechSound.SlideForward || _rig.Data.Cues.ContainsKey(MechSound.SlideBack))
+            {
+                return false;
+            }
+            AudioClip clip = OneHomeClip();
+            float cut = clip != null ? RackSplit.Of(clip) : -1f;
+            if (clip != null && !(cut > 0.03f && cut < clip.length - 0.03f))
+            {
+                // (Not read: only a clip as long as two strokes is taken for both; one home stroke runs 0.2-0.4 s.)
+                cut = clip.length > (RackSplit.Readable(clip) ? 0.45f : 0.6f) ? RackSplit.OfBoth(clip) : -1f;
+            }
+            if (clip == null || !(cut > 0.03f && cut < clip.length - 0.03f))
+            {
+                return false; // (one stroke: the pull keeps the lent sound, home its own)
+            }
+            Log.InfoOnce("homerack:" + _rig.Data.Key, $"{_rig.Data.Key}: no pull sound of its own, and its home sound '{clip.name}' ({clip.length:0.00} s) holds the whole rack: the pull plays it to {cut:0.00} s, home the rest (also a slide dropped by its release).");
+            return kind == MechSound.SlideBack
+                ? PlaySlice(new SoundCue { Kind = CueKind.ClipSlice, Clip = clip, Start = 0f, Length = cut }, volume)
+                : PlaySlice(new SoundCue { Kind = CueKind.ClipSlice, Clip = clip, Start = cut, Length = clip.length - cut }, volume);
+        }
+
+        /// <summary>The gun's own sound for the slide going home when it is one whole clip (not a slice, not a bank of several); else null.</summary>
+        private AudioClip OneHomeClip()
+        {
+            if (!_rig.Data.Cues.TryGetValue(MechSound.SlideForward, out List<SoundCue> home) || home.Count != 1 || home[0] == null)
+            {
+                return null;
+            }
+            SoundCue c = home[0];
+            AudioClip clip = c.Kind != CueKind.ClipSlice && c.Clip != null ? c.Clip : c.Clips != null && c.Clips.Length == 1 ? c.Clips[0] : null;
+            return clip != null && clip.length > 0.2f && clip.length < WeaponAnalyzer.WholeReloadSeconds ? clip : null;
         }
 
         /// <summary>Whether the gun's own pull is bound to this clip (as a whole clip, not a slice of it).</summary>
@@ -571,6 +622,10 @@ namespace RavenfieldVR.Weapons
         {
             if (VRConfig.ModWeaponSounds.Value)
             {
+                if (HomeRack(kind, volume))
+                {
+                    return;
+                }
                 if (_rig.Data.Cues.TryGetValue(kind, out List<SoundCue> cues) && cues.Count > 0)
                 {
                     bool played = false;

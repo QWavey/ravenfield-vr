@@ -289,8 +289,17 @@ namespace RavenfieldVR.Rig
             {
                 _toldEmpty = false;
             }
-            Markers(held > 0);
-            Counter(held > 0);
+            // (The glow and the counter in their own catch: a throw in them came before the aim below, and the gun did not move
+            // with the hands at all; the user, 2026-12-01: "turrets are kinda broken, i cant move them".)
+            try
+            {
+                Markers(held > 0);
+                Counter(held > 0);
+            }
+            catch (System.Exception e)
+            {
+                Core.Log.ExceptionOnce("TurretGrip.Markers", e);
+            }
             if (held == 0)
             {
                 _aim = null; // let go: the gun stays where it points
