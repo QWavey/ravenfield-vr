@@ -45,6 +45,10 @@ namespace RavenfieldVR.Net
             public Actor Actor;
             public string Name = "", Weapon = "";
             public string TagShown, NameTalking;
+            /// <summary>His own word: his name not shown to the other team (VRConfig.HideNameFromEnemies on his PC); and the soldier's
+            /// name the game gave his stand-in, shown in its place to an enemy.</summary>
+            public bool HideName;
+            public string GameName;
 
             /// <summary>Everything he carries, by slot (null: only the weapon in his hands was told), and the slot in his hands.</summary>
             public string[] Loadout;
@@ -1574,6 +1578,8 @@ namespace RavenfieldVR.Net
                             remote.Loadout = carried;
                             remote.Slot = slot < 5 ? slot : -1;
                         }
+                        // (A byte more from 1.19.70: his name hidden from the other team; an older sender's word ends before it: shown.)
+                        remote.HideName = r.Remaining > 0 && r.Byte() != 0;
                         remote.HasInfo = true;
                         break;
                     }
@@ -2636,6 +2642,7 @@ namespace RavenfieldVR.Net
                         Weapon w = !a.dead && a.weapons != null && i < a.weapons.Length ? a.weapons[i] : null;
                         Out.String(w != null ? WeaponKey(w.weaponEntry) : "", 128);
                     }
+                    Out.Byte((byte)(a == player && VRConfig.HideNameFromEnemies.Value ? 1 : 0));
                     session.Send(ActorInfo, Out, true);
                 }
             }
@@ -2943,10 +2950,8 @@ namespace RavenfieldVR.Net
                             NetAvatar.Register(a, r);
                         }
                         _anyRemote = true;
-                        if (!string.IsNullOrEmpty(r.Name))
-                        {
-                            a.name = r.Name;
-                        }
+                        r.GameName = a.name; // (the soldier's name the game gave it: what an enemy is shown instead of a hidden name)
+                        ApplyName(r, a);
                     }
                     catch (Exception e)
                     {
@@ -3183,12 +3188,37 @@ namespace RavenfieldVR.Net
         }
 
         /// <summary>
+        /// Whether this player's name is kept from this PC: he asked for it (HideName) and plays on the other side from the player here
+        /// (the user, 2026-12-01: "when a player is on the enemy team he shouldnt be able to see my name, the same applys for me").
+        /// </summary>
+        private static bool NameHidden(Remote r, Actor a)
+        {
+            Actor own = LocalPlayer.actor;
+            return r.HideName && own != null && a != null && a.team != own.team;
+        }
+
+        /// <summary>The stand-in's name as this PC may know it: his own, or, hidden, the soldier's name the game gave it (kill feed, scoreboard).</summary>
+        private static void ApplyName(Remote r, Actor a)
+        {
+            if (a == null || string.IsNullOrEmpty(r.Name))
+            {
+                return;
+            }
+            string wanted = NameHidden(r, a) && !string.IsNullOrEmpty(r.GameName) ? r.GameName : r.Name;
+            if (!ReferenceEquals(a.name, wanted) && a.name != wanted)
+            {
+                a.name = wanted;
+            }
+        }
+
+        /// <summary>
         /// The other player's name over his soldier's head, turned to the eyes, the size held as seen (so it reads at 5 m and at
         /// 80): among thirty soldiers of the same side he could not be told apart. Hidden while he is dead.
         /// </summary>
         private static void KeepTag(Remote r, Actor a, bool alive)
         {
-            bool show = alive && !a.dead && !string.IsNullOrEmpty(r.Name);
+            ApplyName(r, a);
+            bool show = alive && !a.dead && !string.IsNullOrEmpty(r.Name) && !NameHidden(r, a);
             if (r.Tag == null)
             {
                 if (!show)

@@ -150,8 +150,8 @@ Get in by holding your grip on a vehicle for half a second with an empty hand (o
 
 Each time the game starts, a choice stands over the main menu: **Single player** or **Multiplayer**. The multiplayer panel can also be opened later from the VR settings.
 
-- **Host:** Public (your game shows in everyone's list), Friends (only friends see it; "Invite" opens Steam's friends list), or LAN. Then start a match from the game's own menu: everyone in your game loads the same map and mode.
-- **Join:** press Join on a game in the list, accept a friend's invitation in Steam, or type a LAN address. Once you are in, the host chooses: your own game menu is hidden, your panel shows the map, mode and numbers he is picking, and the match starts for you when he starts it.
+- **Host:** Public (your game shows in everyone's list), Friends (only friends see it; the panel lists your friends online, those in Ravenfield first, with an Invite on each, no Steam overlay needed), or LAN. Then start a match from the game's own menu: everyone in your game loads the same map and mode.
+- **Join:** press Join on a game in the list, take a friend's invitation (it shows in the headset and at the top of the Multiplayer panel with Join), press "Join game" on a friend in your Steam list, or type a LAN address. Once you are in, the host chooses: your own game menu is hidden, your panel shows the map, mode and numbers he is picking, and the match starts for you when he starts it.
 - No slow motion and no pause in a shared match.
 - The host can kick a player (Kick, pressed twice). A joined player can play against the host ("Play against" in his panel, from the next match). Without a headset, press **F8** for a multiplayer window.
 - Everyone needs this mod in the same version, and for a workshop map the map itself. A game on another version is shown in the list with the reason and cannot be joined.
@@ -159,6 +159,7 @@ Each time the game starts, a choice stands over the main menu: **Single player**
 - Point with the squad button to show your friend a place: an order you give that way, or with no squad of your own a plain SPOT, puts your name, the distance and a marker over that place on his screen for 10 seconds (red for an enemy).
 - Hand your friend a magazine: let go of a loaded magazine at his hand while he holds the same gun, and its rounds go into his reserve. A gun one of you puts down can be picked up by the other, with the rounds it had.
 - In the sandbox the host places what the joined player asks for: his vehicle and soldier tool works too, and what it makes is shared (the field settings stay the host's).
+- Your name is hidden from the enemy team by default (no tag over your head, a soldier's name in their kill feed and scoreboard); your own team sees it. Settings, Display: "Your name to the enemy team", Hidden or Shown. Each player chooses for his own name.
 - Voice chat (off by default): turn it on in Settings, Display ("Voice chat (multiplayer)") and pick your microphone there; you then hear each other from your soldiers' heads, louder when near. It sends only while you speak. Both players need it on.
 - Played over Steam it needs no open port. It has been checked with a second player simulated on one PC; a real session between two PCs is its first full test.
 

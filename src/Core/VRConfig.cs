@@ -66,6 +66,7 @@ namespace RavenfieldVR.Core
         public static ConfigEntry<bool> VehicleVignette;
         public static ConfigEntry<bool> StickHoldsTrim;
         public static ConfigEntry<bool> VoiceChat;
+        public static ConfigEntry<bool> HideNameFromEnemies;
         public static ConfigEntry<string> VoiceDevice;
         public static ConfigEntry<float> VoiceVolume, VoiceMicGain, VoiceGate;
         public static ConfigEntry<bool> PhysicalCrouch;
@@ -243,6 +244,9 @@ namespace RavenfieldVR.Core
             VoiceChat = cfg.Bind("Multiplayer", "VoiceChat", false,
                 "Voice between the players of a shared match: you hear the others from their soldiers' heads (louder near, quieter far), " +
                 "they hear you while you speak. Off by default (for players on Discord or another voice app); off means neither sent nor heard.");
+            HideNameFromEnemies = cfg.Bind("Multiplayer", "HideNameFromEnemies", true,
+                "In a shared match the other team does not see your name (no tag over your head, a soldier's name in their kill feed and " +
+                "scoreboard); your own team still does. Off: everyone sees it. Each player chooses for his own name (the user, 2026-12-01).");
             VoiceDevice = cfg.Bind("Multiplayer", "VoiceDevice", "",
                 "The microphone for the voice chat, by its Windows name (empty: the default device). Chosen in the settings' Display tab.");
             VoiceVolume = cfg.Bind("Multiplayer", "VoiceVolume", 1f,
