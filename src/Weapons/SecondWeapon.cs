@@ -726,6 +726,7 @@ namespace RavenfieldVR.Weapons
             {
                 return;
             }
+            _volumeTries = 0; // (measured: a later failure has its own three tries; counted from the hold's start, it lost its shape; scout)
             // At its own pose: the volume is shared by every gun of the model (GunVolume.For caches by key), and with both hands on
             // the same model the main gun's pose, set after this one, was the one the free hand's fingers closed on.
             _solidAt = Rig.ToWorld(Rig.Data.GripPoint);
@@ -760,30 +761,38 @@ namespace RavenfieldVR.Weapons
                 FreeHand();
                 return;
             }
-            if (_firing)
+            // (The hand freed whatever throws on the way: the callers have let go of this already, and a throw left the hand's role, the
+            // hidden casings and renderers as they were for good; second-weapon scout, 2026-12-01.)
+            try
             {
-                Weapon.StopFire();
-                _firing = false;
-            }
-            if (_reloadDoneAt >= 0f)
-            {
-                FinishReload(); // a reload under way is finished, not lost
-            }
-            Rig.ShowSpareParts(); // its parked ammunition back as the rig was made, before it is put away (Task 268)
-            KeepPulledPin();
-            Weapon.Holster();
-            if (!Weapon.isHidden)
-            {
-                // Undone as HeldWeapon.Release undoes it: its own arms come back with it, for whichever hand takes it next.
-                foreach (Renderer r in Rig.ArmRenderers)
+                if (_firing)
                 {
-                    if (r != null)
+                    Weapon.StopFire();
+                    _firing = false;
+                }
+                if (_reloadDoneAt >= 0f)
+                {
+                    FinishReload(); // a reload under way is finished, not lost
+                }
+                Rig.ShowSpareParts(); // its parked ammunition back as the rig was made, before it is put away (Task 268)
+                KeepPulledPin();
+                Weapon.Holster();
+                if (!Weapon.isHidden)
+                {
+                    // Undone as HeldWeapon.Release undoes it: its own arms come back with it, for whichever hand takes it next.
+                    foreach (Renderer r in Rig.ArmRenderers)
                     {
-                        r.enabled = true;
+                        if (r != null)
+                        {
+                            r.enabled = true;
+                        }
                     }
                 }
             }
-            FreeHand();
+            finally
+            {
+                FreeHand();
+            }
             _sys.Sounds.Play(MechSound.Holster, Hand.Palm.position, 0.6f);
             Hand.Haptic(0.04f, 100f, 0.5f);
             Log.Info($"Second weapon: {Weapon.name} back in its holster.");
