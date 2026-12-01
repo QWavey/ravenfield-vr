@@ -598,7 +598,7 @@ namespace RavenfieldVR.Weapons
                 {
                     if (prop.Go == null)
                     {
-                        prop.Destroy(); // gone with its scene: free the hand
+                        prop.Despawn(); // gone with its scene: free the hand, its rounds back to the reserve
                         continue;
                     }
                     prop.FollowHand();

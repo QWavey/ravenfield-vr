@@ -57,7 +57,8 @@ namespace RavenfieldVR.Weapons
             }
             PropKind kind = ammo.UsesDetachableMag ? PropKind.Magazine : rig.Data.Action == ActionType.SingleShot ? PropKind.Rocket : PropKind.Shell;
             // Loaded by hand with the reserve out, the pouch hands out empty magazines: it shows an empty one (it showed a full one).
-            bool empty = kind == PropKind.Magazine && HandLoading.Applies(ammo) && !ammo.InfiniteSpare && ammo.SpareAmmo <= 0;
+            // (Not only loaded by hand: with the reserve out the reach gives nothing, and a full-looking magazine sat there; pouch scout.)
+            bool empty = kind == PropKind.Magazine && !ammo.InfiniteSpare && ammo.SpareAmmo <= 0;
             // Built again once the gun's magazine is copied as it looks (loaded, or empty for that): built at the draw, before the gun
             // has settled (HeldWeapon.SettledLoaded), it was a copy of the magazine as it showed then, rounds off on a mod that animates
             // them on.

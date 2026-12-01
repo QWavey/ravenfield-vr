@@ -135,7 +135,7 @@ namespace RavenfieldVR.Weapons
             }
             if (palmed.Go == null)
             {
-                palmed.Destroy();
+                palmed.Despawn(); // (its rounds back to the reserve: Destroy took them with it; pouch scout, 2026-12-01)
             }
             else
             {
@@ -569,7 +569,7 @@ namespace RavenfieldVR.Weapons
             }
             if (prop.Go == null)
             {
-                prop.Destroy(); // gone with a scene change: frees the hand (Drop threw on the destroyed object; prop physics hunt, 2026-10-21)
+                prop.Despawn(); // gone with a scene change: frees the hand, its rounds back (Drop threw on the destroyed object; prop physics hunt, 2026-10-21)
                 return;
             }
             if (!off.GrabHeld)
@@ -1573,7 +1573,7 @@ namespace RavenfieldVR.Weapons
                 _palmed = null;
                 if (palmed.Go == null)
                 {
-                    palmed.Destroy(); // gone with a scene change: Drop throws on the destroyed object (as the held prop is guarded above)
+                    palmed.Despawn(); // gone with a scene change, its rounds back: Drop throws on the destroyed object (as the held prop is guarded above)
                 }
                 else if (Stows(off))
                 {
