@@ -103,6 +103,7 @@ namespace RavenfieldVR.Rig
                 if (v == null)
                 {
                     _saidSeat = null; // (out of it: getting back into the same vehicle is not a seat change)
+                    _hoverWas = null; // (and the next helicopter's hover is not said as changed on boarding; static-state scout)
                 }
                 return;
             }

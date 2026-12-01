@@ -2037,6 +2037,7 @@ namespace RavenfieldVR.Rig
             Log.Guard("Rig.HandClimb.Reset", () => HandClimb.Reset(this));
             Log.Guard("Rig.CockpitPin.Reset", CockpitPin.Reset);
             Log.Guard("Rig.VehicleFeel.Release", VehicleFeel.Release);
+            Log.Guard("SquadHandSigns.Reset", UI.SquadHandSigns.Reset); // (a sign held over F6 was taken as given and its order ignored after)
             UnshrinkHead(); // (the rig going while he lay: his head drawn again)
             // Null-safe: also the teardown of a rig whose construction threw part-way. Each step on its own, as VRManager's: one
             // that threw left the rest, the rig's root with its eye cameras too, alive in flat play.
