@@ -734,7 +734,10 @@ namespace RavenfieldVR.Weapons
                 }
                 bool lined = (magazine ? drawnLateral : lateral) < lateralMax && along > (rocket || enBloc ? -0.03f : -0.005f) && (rocket ? along < RocketTakenIn : (magazine ? drawnAlong : along) < prop.RailLength)
                              && angle < angleMax;
-                if (rocket && !lined && LooselyLined(prop, hold, seat, insert, out float looseDepth))
+                // (The hand as the gun hand carries the gun, its weight's lag and kick in, as the rail measures it: taken on the bare hand and
+                // drawn by the carried one, a rocket at a swung launcher jumped up to 8 cm as it was taken; launcher scout, 2026-12-01.)
+                var carried = new RigidPose(hold.position + _held.InertiaLag + _held.RecoilShift, hold.rotation);
+                if (rocket && !lined && LooselyLined(prop, carried, seat, insert, out float looseDepth))
                 {
                     // A rocket held like a stick (along the fist, either end first) at the launcher's mouth: onto the line
                     // as it is, and from there it follows the hand along the tube. It had to be held with its tail out of
@@ -745,7 +748,7 @@ namespace RavenfieldVR.Weapons
                     prop.RailHandOffset = 0f;
                     prop.RailLateral0 = lateral;
                 }
-                else if (rocket && !lined && Time.unscaledTime > _refusedAt + 1f && NoseFirst(prop, hold, seat, insert))
+                else if (rocket && !lined && Time.unscaledTime > _refusedAt + 1f && NoseFirst(prop, carried, seat, insert))
                 {
                     // Its warhead at the mouth: a rocket goes in tail first, and held the other way it stopped there with nothing said.
                     _refusedAt = Time.unscaledTime;
