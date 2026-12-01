@@ -437,7 +437,6 @@ namespace RavenfieldVR.Weapons
             }
         }
 
-        /// <summary>The chamber shells back as the gun had them: let go, or reloaded by the flat animation.</summary>
         /// <summary>A single round's name (a chamber round modelled on the bolt), as the analyzer's RoundName.</summary>
         private static readonly System.Text.RegularExpressions.Regex BoltRoundName = new System.Text.RegularExpressions.Regex(
             @"(^|[^a-z])(bullets?|rounds?|cartridges?|shells?|ammo)($|[^a-z])|子弹|弹头", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
@@ -535,6 +534,7 @@ namespace RavenfieldVR.Weapons
             _boltRoundsHidden = false;
         }
 
+        /// <summary>The chamber shells back as the gun had them: let go, or reloaded by the flat animation.</summary>
         private void RestoreChamberShells()
         {
             if (!_chambersApplied)
