@@ -54,9 +54,12 @@ namespace RavenfieldVR.UI
                 }
                 return;
             }
+            // (The same one again while it shows: kept to the later end, a shorter repeat cut it short; settings scout, 2026-12-01.)
+            float end = Time.unscaledTime + seconds;
+            _until = message == _shown && _until >= 0f ? Mathf.Max(_until, end) : end;
             _shown = message;
             _text.text = "Ravenfield VR\n" + Wrap(message, 48);
-            _until = Time.unscaledTime + seconds;
+            SetFade(1f);
             _refitFrames = 2; // (laid out only once drawn: fitted this frame and the next)
             _go.SetActive(true);
         }
@@ -94,6 +97,23 @@ namespace RavenfieldVR.UI
                 _refitFrames--;
                 _plate.Fit();
             }
+            // Faded out over its last 0.3 s, not cut off in a frame (settings scout, 2026-12-01).
+            SetFade(Mathf.Clamp01((_until - Time.unscaledTime) / 0.3f));
+        }
+
+        private float _fade = -1f;
+
+        private void SetFade(float a)
+        {
+            if (Mathf.Abs(a - _fade) < 0.01f)
+            {
+                return;
+            }
+            _fade = a;
+            _plate.SetAlpha(a);
+            Color c = _text.color;
+            c.a = a;
+            _text.color = c;
         }
 
         private readonly System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, float>> _queue =

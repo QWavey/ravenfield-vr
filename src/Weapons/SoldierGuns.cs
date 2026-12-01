@@ -446,8 +446,12 @@ namespace RavenfieldVR.Weapons
         {
             KnockAside(soldier, gun, hand.BodyRelativeVelocity.sqrMagnitude > 0.01f ? hand.BodyRelativeVelocity : -soldier.transform.right, hand);
             _holdingGunOf[i] = soldier;
+            _heldGun[i] = gun;
             return true;
         }
+
+        /// <summary>The gun the hand took hold of (not whatever he holds later: he drew his pistol and the hold followed it; drops scout, 2026-12-01).</summary>
+        private readonly Weapon[] _heldGun = new Weapon[2];
 
         /// <summary>
         /// A hand holding a soldier's gun pushed off: while its grip stays closed and it stays on the gun (20 cm), his aim is kept
@@ -457,7 +461,7 @@ namespace RavenfieldVR.Weapons
         private void HoldGunOff(int i, VRHand hand, Vector3 palm)
         {
             Actor soldier = _holdingGunOf[i];
-            Weapon gun = soldier != null ? soldier.activeWeapon : null;
+            Weapon gun = soldier != null && soldier.activeWeapon == _heldGun[i] ? _heldGun[i] : null; // (another gun drawn: the hold is over)
             Bounds local = default;
             bool still = hand.GrabHeld && soldier != null && !soldier.dead && gun != null && gun.thirdPersonTransform != null
                          && !(soldier.ragdoll != null && soldier.ragdoll.IsRagdoll());

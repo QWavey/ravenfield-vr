@@ -424,6 +424,12 @@ namespace RavenfieldVR.Weapons
             int slot = drop.OwnerSlot >= 0 && drop.OwnerSlot < actor.weapons.Length ? drop.OwnerSlot : SlotFor(drop.Entry, actor);
             Weapon current = actor.weapons[slot];
             DroppedWeapon swappedAway = null;
+            if (current != null && (current.weaponEntry == null || current.weaponEntry.prefab == null))
+            {
+                // What the slot holds has no model to put down: nothing is picked up (equipped over, it was gone, rounds and all; drops scout).
+                hand.Haptic(0.08f, 40f, 0.4f);
+                return;
+            }
             if (current != null && current.weaponEntry != null && current.weaponEntry.prefab != null)
             {
                 // Swap: what you had in that slot goes where the picked-up weapon was. Made first: a weapon without a
