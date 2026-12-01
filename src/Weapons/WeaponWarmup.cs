@@ -164,7 +164,8 @@ namespace RavenfieldVR.Weapons
                     result.Error = error;
                     yield break;
                 }
-                int rest = Mathf.Clamp(Mathf.CeilToInt((float)watch.Elapsed.TotalMilliseconds / 6f), 1, 45);
+                // (No upper cap: a 600 ms step got 45 frames, 13 ms a frame on average, not the 6 the warm-up keeps to; warmup scout.)
+                int rest = Mathf.Max(1, Mathf.CeilToInt((float)watch.Elapsed.TotalMilliseconds / 6f));
                 for (int i = 0; i < rest; i++)
                 {
                     yield return null;

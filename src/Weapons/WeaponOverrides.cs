@@ -175,7 +175,7 @@ namespace RavenfieldVR.Weapons
             CheckMatches();
             foreach (WeaponOverride o in _file.weapons)
             {
-                if (o == null || string.IsNullOrEmpty(o.match) || o.match.StartsWith("example") || !Names(w, o))
+                if (o == null || string.IsNullOrEmpty(o.match) || o.match.StartsWith("example") || !Names(w, o, d))
                 {
                     continue;
                 }
@@ -312,7 +312,7 @@ namespace RavenfieldVR.Weapons
         /// Whether an override names this weapon: exactly, against its prefab, entry or display name (the "(Clone)" tag dropped, as
         /// WeaponAnalyzer.KeyOf does), or as a substring of any of them behind "contains" (2026-10-19: a short word hit unrelated guns).
         /// </summary>
-        private static bool Names(Weapon w, WeaponOverride o)
+        private static bool Names(Weapon w, WeaponOverride o, WeaponRigData d = null)
         {
             string match = o.match.Trim().ToLowerInvariant();
             if (match.Length == 0)
@@ -320,6 +320,12 @@ namespace RavenfieldVR.Weapons
                 return false; // a blank match names no weapon (it would match every blank name, and with "contains" every weapon)
             }
             string entry = w.weaponEntry != null ? w.weaponEntry.name : null;
+            if (entry == null && d != null && d.Key != null && d.Key.IndexOf('#') > 0)
+            {
+                // (A prefab analysed in the menu's warm-up has no entry of its own: its name is the key's first part. A match by entry
+                // name never applied there, and the drawn gun took the warmed rig uncorrected; overrides scout, 2026-12-01.)
+                entry = d.Key.Substring(0, d.Key.IndexOf('#'));
+            }
             if (o.contains)
             {
                 // (The "(Clone)" tag dropped here too: "clone" or "(c" named every spawned gun and none of their prefabs; round-7 scout.)
