@@ -806,7 +806,7 @@ All in `BepInEx/config/com.qwavey.ravenfieldvr.cfg` (most also on the in-headset
 | Weapons | `MagazinePalming`, `ThrowVelocityMultiplier`, `GrenadePins`, `BeltByHand`, `MeleeSwingSpeed` | on, 1.4, on, on, 2.6 | interactions |
 | Weapons | `HideGameWeaponHud`, `WeaponsWhileDriving`, `FireSelector`, `ModWeaponSounds`, `GrabRadius` | on, on, on, on, 0.09 m | misc |
 | Weapons | `EnemyWeaponDrops`, `DroppedWeaponLifetime`, `MaxDroppedWeapons`, `DroppedWeaponAmmo` | on, 90 s, 16, 0.5 | drops |
-| UI | `MagazineReadout`, `HudDistance`, `HudHorizontalFov`, `MenuDistance`, `MenuWidth`, `WristHud`, `GunAmmoCounter`, `LaserColor` | on, 4 m, 72°, 1.5 m, 1.7 m, on, on, #E8B44A | UI |
+| UI | `MagazineReadout`, `HudDistance`, `HudHorizontalFov`, `MenuDistance`, `MenuWidth`, `WristHud`, `GunAmmoCounter`, `LaserColor` | on, 4 m, 72°, 1.5 m, 1.7 m, on, on, #4E96E6 | UI |
 | Debug | `VerboseLogging`, `ShowGrabZones`, `DumpWeaponRigs`, `WeaponSelfTest`, `ConfigRevision` | off, off, off, off, 0 | diagnostics |
 
 Command-line flags: `-vr`, `-novr`, `-nointro`, `-map <name>`, `-rfvr-selftest`, `-rfvr-autotest`, `-rfvr-quick`,

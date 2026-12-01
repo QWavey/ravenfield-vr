@@ -180,6 +180,7 @@ namespace RavenfieldVR.UI
                 new[] { "Low", "Medium", "High", "Ultra", "Game" });
             Stepper("Render scale", () => $"{VRConfig.RenderScale.Value * 100f:0}%", d => VRConfig.RenderScale.Value = Mathf.Clamp(Mathf.Round((VRConfig.RenderScale.Value + d * 0.1f) * 100f) / 100f, 0.5f, 2f)); // (rounded: added up, 1.2000001 went into the config)
             Choice("Hold the frame rate (not with Game)", VRConfig.HoldFrameRate, new[] { false, true }, new[] { "Off", "Lower if slow" });
+            Greyed(_lastRow, () => VRConfig.Graphics.Value == GraphicsPreset.Game); // (Game has no profile to lower: the row did nothing and looked live; scout)
             Choice("Sharper tank cabin", VRConfig.SharperCabin, new[] { true, false }, new[] { "When there is room", "Off" });
             // (A safety setting: on this page whatever else is hidden.)
             Choice("Reduce flashing", VRConfig.ReduceFlashing, new[] { false, true }, new[] { "Off", "On" });
@@ -253,7 +254,7 @@ namespace RavenfieldVR.UI
             Stepper("HUD distance", () => $"{VRConfig.HudDistance.Value:0.0} m", d => VRConfig.HudDistance.Value = Mathf.Clamp(VRConfig.HudDistance.Value + d * 0.5f, 1f, 20f));
             Stepper("Menu distance (next open)", () => $"{VRConfig.MenuDistance.Value:0.0} m",
                 d => VRConfig.MenuDistance.Value = Mathf.Clamp(Mathf.Round((VRConfig.MenuDistance.Value + d * 0.1f) * 10f) / 10f, 0.6f, 4f));
-            Stepper("Menu width", () => $"{VRConfig.MenuWidth.Value:0.0} m",
+            Stepper("Game menu width", () => $"{VRConfig.MenuWidth.Value:0.0} m",
                 d => VRConfig.MenuWidth.Value = Mathf.Clamp(Mathf.Round((VRConfig.MenuWidth.Value + d * 0.1f) * 10f) / 10f, 0.6f, 5f));
             // The body's shadow: a switch to see whether it was the shadow over the hands (task 336).
             TogglePair("Own body shadow", VRConfig.BodyShadow, "Water drops", VRConfig.WaterDrops);

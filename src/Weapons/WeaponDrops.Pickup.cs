@@ -16,6 +16,10 @@ namespace RavenfieldVR.Weapons
     {
         // ---- picking up -------------------------------------------------------------------------------
 
+        /// <summary>A swap put down the free hand's gun mid-reload: its reload's rounds are taken once the pickup is equipped.</summary>
+        private bool _takeReloadAfterEquip;
+
+
         private System.Action _buildWhileIdle;
 
         public void Update()
@@ -424,6 +428,7 @@ namespace RavenfieldVR.Weapons
             int slot = drop.OwnerSlot >= 0 && drop.OwnerSlot < actor.weapons.Length ? drop.OwnerSlot : SlotFor(drop.Entry, actor);
             Weapon current = actor.weapons[slot];
             DroppedWeapon swappedAway = null;
+            _takeReloadAfterEquip = false;
             if (current != null && (current.weaponEntry == null || current.weaponEntry.prefab == null))
             {
                 // What the slot holds has no model to put down: nothing is picked up (equipped over, it was gone, rounds and all; drops scout).
@@ -450,11 +455,8 @@ namespace RavenfieldVR.Weapons
                     hand.Haptic(0.08f, 40f, 0.4f);
                     return;
                 }
-                if (reloading)
-                {
-                    _sys.Second.TakeReloadRounds(); // now the drop's
-                }
                 swappedAway = swapped;
+                _takeReloadAfterEquip = reloading; // (taken from the reload once the pickup is equipped: see below)
                 swapped.SubAmmo = SubAmmoOf(current);
                 swapped.Keep = true; // your rifle, swapped for a fallen enemy's shotgun, was deleted 90 s later (85-agent review)
                 swapped.PlayerOwned = true;
@@ -515,6 +517,13 @@ namespace RavenfieldVR.Weapons
                 }
                 return;
             }
+            if (_takeReloadAfterEquip && _sys.Second != null)
+            {
+                // The reload's rounds are now the put-down gun's: taken from the reload only here, once the pickup is in. Taken before
+                // a spawn the game refused, the copy holding them was removed and they were lost from both (drops scout, 2026-12-01).
+                _sys.Second.TakeReloadRounds();
+            }
+            _takeReloadAfterEquip = false;
             RestoreAmmo(equipped, drop);
             if (drop.Shown)
             {
