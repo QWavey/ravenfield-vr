@@ -128,7 +128,7 @@ namespace RavenfieldVR.Core
             catch (Exception e)
             {
                 Log.Exception("Creating VR systems failed; shutting VR down", e);
-                Shutdown();
+                Log.Guard("VR shutdown after a failed setup", Shutdown); // (a throw in it lost the flat notice and F6 with it; lifecycle scout)
                 // Re-arm the on-screen notice and the F6 retry: without this the game ran flat with the failure only in the
                 // log (and VRInput.Initialize, which had been outside the try, left SteamVR up and unpumped if it threw).
                 FlatNotice("VR could not be set up: " + e.Message + "\nPress Try again (F6).");
@@ -679,11 +679,9 @@ namespace RavenfieldVR.Core
             }
             _pausedForDashboard = false; // and not undone in a later match by a dashboard or headset edge
             _pausedForHeadset = false;
-            ScriptKeys.Enabled = false;
-            ScriptKeys.Clear();
-            VRGameInput.Enabled = false;
-            VRGameInput.RestoreGameSwitches();
-            VRGameInput.ResetSession();
+            // (These guarded too: a throw here skipped the disposal below and left SteamVR running; lifecycle scout, 2026-12-02.)
+            Log.Guard("ScriptKeys off", () => { ScriptKeys.Enabled = false; ScriptKeys.Clear(); });
+            Log.Guard("VRGameInput off", () => { VRGameInput.Enabled = false; VRGameInput.RestoreGameSwitches(); VRGameInput.ResetSession(); });
             // Each guarded: one that threw left the rest undisposed and SteamVR running (bug hunt, 2026-10-22).
             UISystem ui = UI;
             WeaponSystem weapons = Weapons;
@@ -704,8 +702,8 @@ namespace RavenfieldVR.Core
             UI = null;
             Weapons = null;
             Rig = null;
-            VRInput.Shutdown();
-            OpenVRRuntime.Stop();
+            Log.Guard("VRInput.Shutdown", VRInput.Shutdown);
+            Log.Guard("OpenVRRuntime.Stop", OpenVRRuntime.Stop);
         }
 
         // The shared game ends with the game (or the plugin), not with VR: it is played flat too, and VR's teardown (a setup that
