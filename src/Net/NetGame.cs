@@ -108,6 +108,8 @@ namespace RavenfieldVR.Net
             public int Carried;
             public int Team = -1;
             public bool Told;
+            /// <summary>The player's own name as last told: hidden from the other side or not, and the sides of the others then.</summary>
+            public int NameTold;
             /// <summary>Tellings of his place since he died (the first second in full, then one in thirty).</summary>
             public int DeadTicks;
             /// <summary>When he last came back alive (unscaled): a hit sent at his last life is not his new one's.</summary>
@@ -2626,24 +2628,36 @@ namespace RavenfieldVR.Net
                     }
                 }
                 carriedHash = carriedHash * 31 + slot;
-                if (!own.Told || (!a.dead && (weapon != own.Weapon || carriedHash != own.Carried)))
+                bool hide = a == player && VRConfig.HideNameFromEnemies.Value;
+                // (Told again when the setting or another player's side changes: kept to weapon changes, a name hidden mid-match went on
+                // being shown until the next weapon; review, 2026-12-01.)
+                int nameTold = hide ? 1 + SidesHash(session, player.team) : 0;
+                if (!own.Told || own.NameTold != nameTold || (!a.dead && (weapon != own.Weapon || carriedHash != own.Carried)))
                 {
                     own.Told = true;
                     own.Weapon = weapon;
                     own.Carried = carriedHash;
-                    Out.Reset();
-                    Out.UShort(own.Id);
-                    Out.String(a == player ? session.LocalInfo.Name : a.name ?? "", 64);
-                    Out.String(weapon, 128);
-                    Out.Byte((byte)slot);
-                    Out.Byte(5);
-                    for (int i = 0; i < 5; i++)
+                    own.NameTold = nameTold;
+                    if (!hide)
                     {
-                        Weapon w = !a.dead && a.weapons != null && i < a.weapons.Length ? a.weapons[i] : null;
-                        Out.String(w != null ? WeaponKey(w.weaponEntry) : "", 128);
+                        WriteActorInfo(own, a == player ? session.LocalInfo.Name : a.name ?? "", weapon, slot, a, false);
+                        session.Send(ActorInfo, Out, true);
                     }
-                    Out.Byte((byte)(a == player && VRConfig.HideNameFromEnemies.Value ? 1 : 0));
-                    session.Send(ActorInfo, Out, true);
+                    else
+                    {
+                        // A hidden name goes only to the player's own side: the other side's PCs are sent none (it was sent to all and only not
+                        // shown there; review, 2026-12-01). A player whose side is not known yet counts as the other side until it is.
+                        foreach (NetPlayer p in session.Players)
+                        {
+                            if (p.Id == session.LocalId)
+                            {
+                                continue;
+                            }
+                            bool same = SideOf(p.Id) == player.team;
+                            WriteActorInfo(own, same ? session.LocalInfo.Name : "", weapon, slot, a, true);
+                            session.SendTo(p.Id, ActorInfo, Out, true);
+                        }
+                    }
                 }
             }
             // Whose place is told this time (see ToTell).
@@ -3187,6 +3201,49 @@ namespace RavenfieldVR.Net
             }
         }
 
+        private static void WriteActorInfo(Own own, string name, string weapon, int slot, Actor a, bool hide)
+        {
+            Out.Reset();
+            Out.UShort(own.Id);
+            Out.String(name, 64);
+            Out.String(weapon, 128);
+            Out.Byte((byte)slot);
+            Out.Byte(5);
+            for (int i = 0; i < 5; i++)
+            {
+                Weapon w = !a.dead && a.weapons != null && i < a.weapons.Length ? a.weapons[i] : null;
+                Out.String(w != null ? WeaponKey(w.weaponEntry) : "", 128);
+            }
+            Out.Byte((byte)(hide ? 1 : 0));
+        }
+
+        /// <summary>The side another player's own soldier is on, as his word says (-1: not heard yet).</summary>
+        private static int SideOf(byte owner)
+        {
+            foreach (Remote r in Remotes.Values)
+            {
+                if (r.Owner == owner && r.Id == 0 && r.HasState)
+                {
+                    return r.Team;
+                }
+            }
+            return -1;
+        }
+
+        /// <summary>The other players' sides against this player's, in one number: a change tells the hidden name again.</summary>
+        private static int SidesHash(NetSession session, int own)
+        {
+            int h = 17 + own;
+            foreach (NetPlayer p in session.Players)
+            {
+                if (p.Id != session.LocalId)
+                {
+                    h = h * 31 + p.Id * 4 + (SideOf(p.Id) + 1);
+                }
+            }
+            return h & 0x3FFFFFFF;
+        }
+
         /// <summary>
         /// Whether this player's name is kept from this PC: he asked for it (HideName) and plays on the other side from the player here
         /// (the user, 2026-12-01: "when a player is on the enemy team he shouldnt be able to see my name, the same applys for me").
@@ -3200,11 +3257,17 @@ namespace RavenfieldVR.Net
         /// <summary>The stand-in's name as this PC may know it: his own, or, hidden, the soldier's name the game gave it (kill feed, scoreboard).</summary>
         private static void ApplyName(Remote r, Actor a)
         {
-            if (a == null || string.IsNullOrEmpty(r.Name))
+            if (a == null)
             {
                 return;
             }
-            string wanted = NameHidden(r, a) && !string.IsNullOrEmpty(r.GameName) ? r.GameName : r.Name;
+            // (No name sent: he hides it from this side, the soldier's name again, also after his real one was shown here before.)
+            bool hidden = string.IsNullOrEmpty(r.Name) || NameHidden(r, a);
+            string wanted = hidden ? r.GameName : r.Name;
+            if (string.IsNullOrEmpty(wanted))
+            {
+                return;
+            }
             if (!ReferenceEquals(a.name, wanted) && a.name != wanted)
             {
                 a.name = wanted;

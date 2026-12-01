@@ -165,7 +165,7 @@ namespace RavenfieldVR.Net
             {
                 session.Connected += () =>
                 {
-                    _rejoinTries = 0; // (in again: a later dropout has its three tries anew)
+                    _connectedAt = Time.unscaledTime; // (the tries start anew only once he has stayed in 30 s: see RejoinWhenDue)
                     Say($"In {HostName()}'s game.");
                     Started?.Invoke(session);
                 };
@@ -313,6 +313,7 @@ namespace RavenfieldVR.Net
                 return;
             }
             End("Joining ...");
+            OwnJoin();
             _rejoinLobby = lobby;
             _rejoinAddress = null;
             _busy = true;
@@ -365,6 +366,7 @@ namespace RavenfieldVR.Net
                 }
                 var transport = new UdpTransport(0);
                 Begin(NetSession.Join(transport, host, OwnInfo()), transport);
+                OwnJoin();
                 _rejoinAddress = address;
                 _rejoinLobby = 0;
                 Say($"Joining {address} ...");
@@ -389,8 +391,27 @@ namespace RavenfieldVR.Net
             _rejoinAt = -1f;
         }
 
+        private static float _connectedAt = -1f;
+        private static bool _rejoining;
+
+        /// <summary>A join the player made himself (not a rejoin): no tries left over from an earlier dropout.</summary>
+        private static void OwnJoin()
+        {
+            if (!_rejoining)
+            {
+                _rejoinTries = 0;
+                _rejoinAt = -1f;
+            }
+        }
+
         private static void RejoinWhenDue()
         {
+            // (Reset only after 30 s in the game: reset at each connect, a line that dropped seconds after every join rejoined forever;
+            // review, 2026-12-01.)
+            if (_rejoinTries > 0 && _connectedAt >= 0f && Active && Session.State == NetState.Connected && Time.unscaledTime - _connectedAt > 30f)
+            {
+                _rejoinTries = 0;
+            }
             if (_rejoinAt < 0f || Time.unscaledTime < _rejoinAt)
             {
                 return;
@@ -402,16 +423,22 @@ namespace RavenfieldVR.Net
             }
             ulong lobby = _rejoinLobby;
             string address = _rejoinAddress;
-            int tries = _rejoinTries;
-            if (lobby != 0)
+            _rejoining = true;
+            try
             {
-                JoinLobby(lobby);
+                if (lobby != 0)
+                {
+                    JoinLobby(lobby);
+                }
+                else if (address != null)
+                {
+                    JoinAddress(address);
+                }
             }
-            else if (address != null)
+            finally
             {
-                JoinAddress(address);
+                _rejoining = false;
             }
-            _rejoinTries = tries; // (the join just made set its target again, not the count)
         }
 
         public static void Leave()
