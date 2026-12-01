@@ -2,6 +2,8 @@
 
 Where the work stands, for whoever picks it up next, a compacted session included. Kept current during a run; the detail is in `docs/Tasks.md` (the newest numbered entry) and the mechanisms in `docs/PROJECT_DOCUMENTATION.md`.
 
+## State 2026-12-02 (paused by the user): **1.19.73 INSTALLED and released (v1.19.73)**; the 85 run stopped at 74 on the user's word; Tasks 422/423 hold everything; nothing of it tested in the game yet.
+
 ## State 2026-12-01 night: **1.19.71 INSTALLED and released (v1.19.71)**; work-until-limit 85 run (Tasks 422) going on, offline only (the game counts as running: no game, vrshots or install unasked); run files .claude/wul-raven-*
 
 - Tasks 423 (the user mid-run): each rifle's/pistol's thrown rounds and cases are its own round (Casings.OwnRoundOf, 88 of 227 export guns), the seated magazine's modelled rounds hidden when it is empty. Tasks 422 also: voice not sent to the other team (VoiceToEnemies, off), the ARS M500 (Bot Friendly) forend cut as a box and moved as the pump (BoltPiece.PumpBox), the vehicle periscope drawn only in view, vehicle state ordering, many scout fixes. Nothing of 422/423 is tested in the game; 1.19.72 is to be packaged at the run's end (not installed).
