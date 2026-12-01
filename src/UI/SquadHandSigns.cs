@@ -133,7 +133,17 @@ namespace RavenfieldVR.UI
         {
             if (!hand.Tracked || !VRInput.HasSkeleton(hand.Side) || hand.Role != HandRole.Free || hand.Held != null)
             {
+                if (hand.Held != null || hand.Role != HandRole.Free)
+                {
+                    _busyUntil = Time.unscaledTime + 0.5f;
+                }
                 return HandSign.None; // no finger tracking, or the hand holds something
+            }
+            if (Time.unscaledTime < _busyUntil)
+            {
+                // Half a second after it let go of something (a magazine seated, a slide let go): the open hand still at the gun is no
+                // sign (signs scout, 2026-12-01).
+                return HandSign.None;
             }
             Transform head = rig.Head;
             Vector3 up = rig.Root.up;
@@ -184,8 +194,20 @@ namespace RavenfieldVR.UI
                     GameManager.gameResultsTracker.PlayerCommandedGrunt();
                 }
             }
-            hand.Haptic(0.09f, 150f, 0.6f);
+            // The buzz of a sign taken only when an order went out; with none (no squad, nothing to point at) two soft ticks, as a
+            // refused squeeze gives, not the same buzz (signs scout, 2026-12-01).
+            if (ordered)
+            {
+                hand.Haptic(0.09f, 150f, 0.6f);
+            }
+            else
+            {
+                hand.Haptic(0.05f, 40f, 0.3f);
+            }
         }
+
+        /// <summary>Until when (unscaled time) the hand counts as busy: it held or worked something a moment ago.</summary>
+        private static float _busyUntil;
 
         /// <summary>Soldiers of the player's squad to take an order (a player alone got the order's sound and grunt for nothing).</summary>
         internal static bool HasSquadmates()
