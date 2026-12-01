@@ -2722,7 +2722,7 @@ namespace RavenfieldVR.Weapons
             {
                 SightLine line = Rig.Data.Sights[i];
                 bool wanted = i == mode && line.Magnified && _modeOptic == 1;
-                if (wanted && _modeScopes[i] == null)
+                if (wanted && _modeScopes[i] == null && !LensFailed.Contains(Rig.Data.Key)) // (failed once: not asked again each frame, a closure each time; scout)
                 {
                     _modeScopes[i] = MakeModeLens(line);
                     if (_modeScopes[i] == null)
