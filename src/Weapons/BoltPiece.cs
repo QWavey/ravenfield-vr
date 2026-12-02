@@ -699,7 +699,7 @@ namespace RavenfieldVR.Weapons
                 return false;
             }
             v = new Vector3(x, y, z);
-            return true;
+            return !float.IsNaN(x + y + z) && !float.IsInfinity(x + y + z); // (a NaN or Infinity line is no point; scout)
         }
 
         private static string Format(Vector3 v) =>

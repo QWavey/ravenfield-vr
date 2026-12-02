@@ -772,11 +772,13 @@ namespace RavenfieldVR.Weapons
                 _boltPiece.Destroy();
                 try
                 {
-                    _boltPiece = BoltPiece.Create(Rig, RackPointGun);
+                    // (A knob stays a knob: made again by the carve, a hidden slide's handle became a cut in the receiver; knob scout.)
+                    _boltPiece = _knobOnHidden ? BoltPiece.CreateKnob(Rig, RackPointGun) : BoltPiece.Create(Rig, RackPointGun);
                 }
                 catch (System.Exception e)
                 {
                     _boltPiece = null;
+                    _knobOnHidden = false;
                     Log.WarnOnce("boltpiece2:" + d.Key, $"Could not build a moving handle for {d.Key}: {e.Message}");
                 }
             }
