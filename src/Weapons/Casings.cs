@@ -71,6 +71,11 @@ namespace RavenfieldVR.Weapons
             public Vector3 Scale;
             public Quaternion Turn;
             public int Axis;
+            /// <summary>What is drawn, in the mesh's frame, where it is less than the mesh (a case whose bullet is a hidden submesh).</summary>
+            public Bounds Box;
+            public bool HasBox;
+
+            public Bounds Drawn => HasBox ? Box : Mesh.bounds;
         }
 
         /// <summary>Per weapon (null where it has no shell of its own to show).</summary>
@@ -193,7 +198,14 @@ namespace RavenfieldVR.Weapons
             {
                 places.Add(rig.Slide);
             }
-            MeshFilter best = null;
+            // Last: a round named so anywhere on the gun (a chambered round, a reload's spare round, a loose one on the receiver). The
+            // M4/G17/MP9 of the user's play had none in the magazine or on the bolt and threw the made ones (the user, 2026-12-02).
+            if (rig.GunBody != null)
+            {
+                places.Add(rig.GunBody);
+            }
+            Renderer best = null;
+            Mesh bestMesh = null;
             Vector3 bestScale = Vector3.one;
             float bestLength = 0f;
             bool bestNamed = false;
@@ -202,16 +214,18 @@ namespace RavenfieldVR.Weapons
             {
                 for (int i = 0; i < places.Count; i++)
                 {
-                    foreach (MeshFilter f in places[i].GetComponentsInChildren<MeshFilter>(true))
+                    foreach (Renderer f in places[i].GetComponentsInChildren<Renderer>(true))
                     {
-                        if (f.sharedMesh == null || f.GetComponent<MeshRenderer>() == null)
+                        // A plain mesh or a skinned one (the MW guns' rounds are skinned: drawn in their bind pose, as a round is).
+                        Mesh m = f is MeshRenderer ? f.GetComponent<MeshFilter>()?.sharedMesh : f is SkinnedMeshRenderer smr ? smr.sharedMesh : null;
+                        if (m == null || rig.ArmRenderers != null && System.Array.IndexOf(rig.ArmRenderers, f) >= 0)
                         {
                             continue;
                         }
                         Vector3 lossy = f.transform.lossyScale;
                         lossy = new Vector3(Mathf.Abs(lossy.x), Mathf.Abs(lossy.y), Mathf.Abs(lossy.z));
-                        Vector3 size = Vector3.Scale(f.sharedMesh.bounds.size, lossy);
-                        bool named = RoundPieceName.IsMatch(f.name);
+                        Vector3 size = Vector3.Scale(m.bounds.size, lossy);
+                        bool named = RoundPieceName.IsMatch(f.name) || RoundPieceName.IsMatch(m.name);
                         // (On the bolt only one named as a round: its carrier's small pieces are round-shaped too.)
                         if (!MagazineProp.RoundShaped(size) || i >= fromMagazine && !named)
                         {
@@ -226,6 +240,7 @@ namespace RavenfieldVR.Weapons
                         if (best == null || named && !bestNamed || named == bestNamed && length > bestLength)
                         {
                             best = f;
+                            bestMesh = m;
                             bestScale = lossy;
                             bestLength = length;
                             bestNamed = named;
@@ -242,15 +257,16 @@ namespace RavenfieldVR.Weapons
                 Log.InfoOnce("ownround:" + key, $"Rounds thrown by {key}: the made ones of its class (no round of its own found in its magazine or on its bolt).");
                 return null;
             }
-            Mesh mesh = best.sharedMesh;
+            Mesh mesh = bestMesh;
             Vector3 sized = Vector3.Scale(mesh.bounds.size, bestScale);
             int axis = sized.x >= sized.y && sized.x >= sized.z ? 0 : sized.y >= sized.z ? 1 : 2;
             Vector3 along = Vector3.zero;
-            along[axis] = TipSign(mesh, axis);
-            Log.InfoOnce("ownround:" + key, $"Rounds thrown by {key}: its own '{best.name}' ({bestLength * 100f:0.0} cm), its cases the same with the bullet off.");
+            along[axis] = mesh.isReadable ? TipSign(mesh, axis) : BulletSubMesh(mesh, axis, out float sign) >= 0 ? sign : 1f;
+            Log.InfoOnce("ownround:" + key, $"Rounds thrown by {key}: its own '{best.name}' ({bestLength * 100f:0.0} cm, "
+                + (mesh.isReadable ? "readable" : "not readable, " + mesh.subMeshCount + " submesh(es)") + "), its cases the same with the bullet off.");
             return new OwnShell
             {
-                Mesh = mesh, Materials = best.GetComponent<MeshRenderer>().sharedMaterials, Scale = bestScale,
+                Mesh = mesh, Materials = best.sharedMaterials, Scale = bestScale,
                 Turn = Quaternion.FromToRotation(along, Vector3.forward), Axis = axis,
             };
         }
@@ -295,9 +311,16 @@ namespace RavenfieldVR.Weapons
         private static OwnShell CaseOf(OwnShell round)
         {
             Mesh mesh = round.Mesh;
-            if (mesh == null || !mesh.isReadable)
+            if (mesh == null)
             {
                 return null;
+            }
+            if (!mesh.isReadable)
+            {
+                // Mods' meshes mostly cannot be read (their bundles drop the CPU copy), and every fired case was the made one (the user,
+                // 2026-12-02: "not the real bullet comes out but a predefined ones ... bullet cases"). Its bullet as a submesh of its own:
+                // that submesh drawn with nothing. One piece: the round itself (the gun's own look, the bullet on).
+                return UnreadableCase(round);
             }
             Vector3[] v = mesh.vertices;
             Bounds b = mesh.bounds;
@@ -346,6 +369,103 @@ namespace RavenfieldVR.Weapons
             }
             cut.RecalculateBounds();
             return new OwnShell { Mesh = cut, Materials = round.Materials, Scale = round.Scale, Turn = round.Turn, Axis = round.Axis };
+        }
+
+        private static Material _nothing;
+
+        /// <summary>A material that draws nothing (alpha 0, blended, no depth): a submesh given it is hidden.</summary>
+        private static Material Nothing()
+        {
+            if (_nothing == null)
+            {
+                Shader sh = Shader.Find("Sprites/Default") ?? Shader.Find("UI/Default");
+                if (sh == null)
+                {
+                    return null;
+                }
+                _nothing = new Material(sh) { name = "RavenfieldVR Nothing", color = new Color(0f, 0f, 0f, 0f) };
+                Object.DontDestroyOnLoad(_nothing);
+            }
+            return _nothing;
+        }
+
+        /// <summary>
+        /// The submesh that is a round's bullet, read from the submeshes' boxes alone (no vertices needed): the one at an end of its long axis,
+        /// shorter than 60% of the round, the others behind it. -1: none (one piece). <paramref name="tipSign"/>: which end the bullet is at.
+        /// </summary>
+        private static int BulletSubMesh(Mesh mesh, int axis, out float tipSign)
+        {
+            tipSign = 1f;
+            if (mesh == null || mesh.subMeshCount < 2)
+            {
+                return -1;
+            }
+            try
+            {
+                Bounds all = mesh.bounds;
+                float len = Mathf.Max(1e-6f, all.size[axis]);
+                int best = -1;
+                float bestOut = 0f;
+                for (int i = 0; i < mesh.subMeshCount; i++)
+                {
+                    Bounds b = mesh.GetSubMesh(i).bounds;
+                    if (b.size[axis] <= 0f || b.size[axis] > 0.6f * len)
+                    {
+                        continue;
+                    }
+                    float off = (b.center[axis] - all.center[axis]) / len; // -0.5..0.5
+                    // At an end: its far side within 5% of the round's end.
+                    float far = off > 0f ? all.max[axis] - b.max[axis] : b.min[axis] - all.min[axis];
+                    if (Mathf.Abs(off) > 0.15f && far < 0.05f * len && Mathf.Abs(off) > bestOut)
+                    {
+                        best = i;
+                        bestOut = Mathf.Abs(off);
+                        tipSign = off > 0f ? 1f : -1f;
+                    }
+                }
+                return best;
+            }
+            catch (System.Exception)
+            {
+                return -1;
+            }
+        }
+
+        private static OwnShell UnreadableCase(OwnShell round)
+        {
+            Mesh mesh = round.Mesh;
+            int bullet = BulletSubMesh(mesh, round.Axis, out float _);
+            Material nothing = bullet >= 0 ? Nothing() : null;
+            if (bullet < 0 || nothing == null)
+            {
+                return round; // (the gun's own round, whole: closer to its case than the made brass)
+            }
+            var mats = new Material[mesh.subMeshCount];
+            Bounds box = default;
+            bool any = false;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                Material own = round.Materials != null && round.Materials.Length > 0 ? round.Materials[Mathf.Min(i, round.Materials.Length - 1)] : null;
+                mats[i] = i == bullet ? nothing : own;
+                if (i != bullet)
+                {
+                    Bounds b = mesh.GetSubMesh(i).bounds;
+                    if (any)
+                    {
+                        box.Encapsulate(b);
+                    }
+                    else
+                    {
+                        box = b;
+                        any = true;
+                    }
+                }
+            }
+            return new OwnShell
+            {
+                Mesh = mesh, Materials = mats, Scale = round.Scale, Turn = round.Turn, Axis = round.Axis,
+                Box = any ? box : mesh.bounds, HasBox = any,
+            };
         }
 
         private static OwnShell OwnShellOf(WeaponRig rig, Kind kind)
@@ -655,7 +775,7 @@ namespace RavenfieldVR.Weapons
             Mesh mesh = own != null ? own.Mesh : live ? _liveMeshes[(int)kind] : _meshes[(int)kind];
             c.Filter.sharedMesh = mesh;
             c.Renderer.sharedMaterials = own != null ? own.Materials : MaterialsFor(kind, live);
-            Bounds b = mesh.bounds;
+            Bounds b = own != null ? own.Drawn : mesh.bounds;
             int axis = own != null ? own.Axis : 2;
             c.Collider.center = b.center;
             c.Collider.direction = axis;
@@ -999,7 +1119,7 @@ namespace RavenfieldVR.Weapons
             Vector3 aim = rig.AimWorld;
             // In the port, head toward the shooter, the length of a case back from its mouth.
             Vector3 right = rig.DirToWorld(Vector3.Cross(rig.Data.Up, rig.Data.AimAxis).normalized);
-            float length = own != null ? mesh.bounds.size[own.Axis] * own.Scale[own.Axis] : mesh.bounds.size.z;
+            float length = own != null ? own.Drawn.size[own.Axis] * own.Scale[own.Axis] : mesh.bounds.size.z;
             Quaternion look = Quaternion.LookRotation(aim, rig.UpWorld);
             // In the chamber: on the bore's line where the port is along the gun, at most a centimetre toward the port. At the
             // casing emitter itself (the game's particle point, which many mods put outside the gun) it showed beside the gun and
@@ -1009,7 +1129,7 @@ namespace RavenfieldVR.Weapons
             Vector3 at = bore + Vector3.ClampMagnitude(port.position - bore, 0.01f);
             // (On its own centre: a round whose pivot is at its middle stood half its length out of the chamber; review.)
             Quaternion chamberRot = own != null ? look * own.Turn : look;
-            Vector3 centreOff = own != null ? chamberRot * Vector3.Scale(mesh.bounds.center, own.Scale) : Vector3.zero;
+            Vector3 centreOff = own != null ? chamberRot * Vector3.Scale(own.Drawn.center, own.Scale) : Vector3.zero;
             _chamber.transform.SetPositionAndRotation(at - aim * length * 0.5f - centreOff, chamberRot);
             if (!_chamber.activeSelf)
             {
