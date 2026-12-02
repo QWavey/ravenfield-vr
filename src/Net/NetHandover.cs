@@ -37,9 +37,9 @@ namespace RavenfieldVR.Net
             {
                 Actor a = r.Actor;
                 NetAvatar.Pose p = r.Pose;
-                if (r.Id != 0 || a == null || a.dead || p == null || !p.Fresh || EntryOf(r.Weapon, '\u001F') != entry)
+                if (r.Id != 0 || a == null || a.dead || p == null || !p.Fresh || session.Player(r.Owner) == null || EntryOf(r.Weapon, '\u001F') != entry)
                 {
-                    continue; // (a player, alive, with his hands told and the same gun in them)
+                    continue; // (a player still in the game, alive, with his hands told and the same gun in them: to one who had left, the send went nowhere and the magazine was gone; handover scout)
                 }
                 Vector3 origin = a.Position();
                 if ((origin + p.LeftNow - at).sqrMagnitude > Reach * Reach && (origin + p.RightNow - at).sqrMagnitude > Reach * Reach)
