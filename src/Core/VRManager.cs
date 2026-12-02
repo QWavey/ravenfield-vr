@@ -145,8 +145,8 @@ namespace RavenfieldVR.Core
                 _activeNotice = why;
                 _flatNoticeUntil = Time.unscaledTime + 40f;
             }
-            FramePhases.Install(); // (where each frame's time goes, in the once-a-minute frame rate line)
-            ScriptKeys.Enabled = true;
+            Log.Guard("Frame phases", FramePhases.Install); // (where each frame's time goes, in the once-a-minute frame rate line)
+            Log.Guard("Script keys", () => ScriptKeys.Enabled = true); // (guarded: thrown here, VR ran on with no head pose applied; lifecycle scout)
             Application.onBeforeRender += OnBeforeRender;
             SceneManager.activeSceneChanged += OnSceneChanged;
             OpenVRRuntime.DashboardChanged += OnDashboard;
@@ -382,7 +382,7 @@ namespace RavenfieldVR.Core
             }
             ModTime.Start();
             _modFrames++;
-            PerfProbe.Frame();
+            Log.Guard("Perf probe", PerfProbeTick); // (guarded as the rest: thrown here, the whole frame's update stopped; lifecycle scout)
             Log.Guard("Frame budget", FrameBudgetTick);
             Log.Guard("Small shadows", SmallShadowsTick);
             Log.Guard("Tiny objects", TinyObjectsTick);
@@ -430,7 +430,7 @@ namespace RavenfieldVR.Core
         private Action[] _handApply;
         private static readonly Action PumpVREvents = OpenVRRuntime.PumpEvents, PaceFrames = OpenVRRuntime.EnforceFramePacing, FrameBudgetTick = FrameBudget.Frame,
             SmallShadowsTick = SmallShadows.Frame, TinyObjectsTick = TinyObjects.Frame, InstancedObjectsTick = InstancedObjects.Frame,
-            RestingBodiesTick = RavenfieldVR.Weapons.RestingBodies.Frame;
+            RestingBodiesTick = RavenfieldVR.Weapons.RestingBodies.Frame, PerfProbeTick = PerfProbe.Frame;
 
         // Input's parts timed apart (the frame rate line's mod sections): the whole was the mod's costliest section in the user's play
         // of 2026-10-28 (0.16-0.24 ms a frame) with nothing to say which part. Each guarded on its own, so one that throws leaves the
