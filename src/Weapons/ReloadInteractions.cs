@@ -276,7 +276,10 @@ namespace RavenfieldVR.Weapons
             bool squeeze = VRInput.GetPressed(DigitalAction.Use, off.Side)
                            || VRInput.GetHeld(DigitalAction.Use, off.Side) && (Ammo.SpentInChamber || !Ammo.Chambered);
             return IsPump && Manual && Ammo.UsesChamber && off.GrabHeld && squeeze
-                   && !VRGameInput.GunInputBlocked && Vector3.Distance(off.Palm.position, RackPointWorld) < (Data.Action == ActionType.ShellFed ? 0.25f : 0.2f);
+                   && !VRGameInput.GunInputBlocked
+                   // (The palm as it lies on the live gun, two-handed: the steered gun moved the pump's point toward the palm and the
+                   // trigger's reach was decided against a chased point, as the handle's transfer is not; dispatch scout, 2026-12-02.)
+                   && Vector3.Distance(_held.TwoHanded ? PalmOnLiveGun(off.Palm.position) : off.Palm.position, RackPointWorld) < (Data.Action == ActionType.ShellFed ? 0.25f : 0.2f);
         }
         /// <summary>This stroke took the handle home while only its bolt was locked back (an M4 on an empty magazine).</summary>
         private bool _rackFromBoltLock;
