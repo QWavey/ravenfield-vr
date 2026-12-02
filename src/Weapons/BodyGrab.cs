@@ -464,7 +464,7 @@ namespace RavenfieldVR.Weapons
             int n = Physics.OverlapSphereNonAlloc(palm, SqueezeNear, Near, Hitbox.ALL_HITBOX_LAYER_MASK, QueryTriggerInteraction.Collide);
             for (int k = 0; k < n; k++)
             {
-                if (Near[k] != null && HurtableOf(Near[k]) is Actor a && a != player && a.ragdoll != null)
+                if (Near[k] != null && HurtableOf(Near[k]) is Actor a && a != player && a.ragdoll != null && !Net.NetGame.IsRemote(a)) // (another PC's soldier is never taken: near one, the fist's punch was held back for a grab that could not come; body scout)
                 {
                     return true;
                 }
