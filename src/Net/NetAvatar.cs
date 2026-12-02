@@ -127,6 +127,7 @@ namespace RavenfieldVR.Net
         internal static void Forget(NetGame.Remote remote)
         {
             ForgetCarried(remote);
+            AliveSince.Remove(remote);
             Heads.Remove(remote);
             if (remote.Pose != null)
             {
@@ -166,6 +167,19 @@ namespace RavenfieldVR.Net
 
         internal static void Clear()
         {
+            // Every player's gun given back, his hands' targets let go and his copies (a second weapon, a magazine) destroyed, as Forget
+            // does: a match restart or a return to the menu with the soldiers kept left his gun where it was last put and a second
+            // weapon hanging in the air (the user, 2026-12-02: weapons on other players floating; avatar scout).
+            var known = new HashSet<NetGame.Remote>(ByIk.Values);
+            known.UnionWith(Inventories.Keys);
+            known.UnionWith(Heads.Keys);
+            foreach (NetGame.Remote remote in known)
+            {
+                if (remote != null)
+                {
+                    Log.Guard("NetAvatar.Clear", () => Forget(remote));
+                }
+            }
             ByIk.Clear();
             Heads.Clear(); // (keyed by remote, each holding a bone of the old scene; scout)
             // (Destroyed here too: a clear before the scene goes (a match start) left copies on soldiers that outlived it; net scout.)
@@ -184,6 +198,7 @@ namespace RavenfieldVR.Net
                 }
             }
             Inventories.Clear();
+            AliveSince.Clear();
         }
 
         /// <summary>
@@ -1019,6 +1034,10 @@ namespace RavenfieldVR.Net
                 {
                     p.Model.SetPositionAndRotation(p.ModelPosition, p.ModelRotation);
                 }
+                else if (p.Model != null)
+                {
+                    GiveBack(p); // (found but not placed this frame (no hand bone): left where it was moved, it hung off the hand; avatar scout)
+                }
             }
         }
 
@@ -1142,6 +1161,8 @@ namespace RavenfieldVR.Net
         }
 
         private static readonly Dictionary<NetGame.Remote, Carried[]> Inventories = new Dictionary<NetGame.Remote, Carried[]>();
+        /// <summary>Since when each player's soldier has been alive, as the carried copies saw it (KeepCarried).</summary>
+        private static readonly Dictionary<NetGame.Remote, float> AliveSince = new Dictionary<NetGame.Remote, float>();
 
         /// <summary>The check's: weapons shown on players' soldiers now.</summary>
         internal static int CarriedShown
@@ -1168,6 +1189,21 @@ namespace RavenfieldVR.Net
         /// </summary>
         internal static void KeepCarried(NetGame.Remote r, Actor a, bool alive)
         {
+            // (Not in a life's first half second: made on its spawn frame, the copy was hung from the chest bone's pose before the animator
+            // had posed him, and kept that offset, tilted or shifted, for the whole life; avatar scout, 2026-12-02.)
+            if (!alive)
+            {
+                AliveSince.Remove(r);
+            }
+            else if (!AliveSince.TryGetValue(r, out float since))
+            {
+                AliveSince[r] = Time.unscaledTime;
+                return;
+            }
+            else if (Time.unscaledTime - since < 0.5f)
+            {
+                return;
+            }
             if (!Inventories.TryGetValue(r, out Carried[] slots))
             {
                 if (!alive)
