@@ -16,7 +16,7 @@ namespace RavenfieldVR.Rig
         {
             if (__exception is NullReferenceException)
             {
-                Log.WarnOnce("vehicle-damaged-nre", "The game's vehicle-was-damaged reaction threw (caught, the hit counts): " + __exception.Message);
+                Log.WarnOnce("vehicle-damaged-nre", "The game's vehicle-was-damaged reaction threw (caught, the hit counts): " + __exception); // (with its stack: the message alone did not say whose; rig scout)
                 return null;
             }
             return __exception;

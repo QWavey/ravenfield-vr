@@ -20,6 +20,7 @@ namespace RavenfieldVR.Sandbox
         private const float Reach = 120f, PullAt = 0.7f, ReleaseAt = 0.35f;
         private const int RingPoints = 28;
         private static readonly RaycastHit[] Hits = new RaycastHit[96];
+        private static bool _beamFullSaid;
         private static readonly Vector3[] Circle = MakeCircle();
 
         private static Vector3[] MakeCircle()
@@ -370,7 +371,11 @@ namespace RavenfieldVR.Sandbox
                     gone += first.distance + 0.01f;
                     at = _from + direction * gone;
                 }
-                Log.InfoOnce("sandbox-beam-full", $"Sandbox tool: more than {Hits.Length} things along the beam on this map; the nearest is asked for by itself.");
+                if (!_beamFullSaid) // (the message was built every frame for InfoOnce to drop; sandbox scout)
+                {
+                    _beamFullSaid = true;
+                    Log.InfoOnce("sandbox-beam-full", $"Sandbox tool: more than {Hits.Length} things along the beam on this map; the nearest is asked for by itself.");
+                }
             }
             float nearest = float.MaxValue;
             bool any = false;

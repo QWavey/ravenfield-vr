@@ -361,12 +361,19 @@ namespace RavenfieldVR.Sandbox
                 {
                     problem = "the game could not make a soldier: " + e.Message;
                     Log.WarnOnce("sandbox-soldier", "Sandbox: a soldier could not be made: " + e);
-                    if (a != null && !Made.Contains(a))
+                    if (a != null)
                     {
                         // (Taken from the pool or newly made, then the spawn threw: still the sandbox's, so its sweep and
-                        // "remove all" find him; he was left on the field belonging to nothing. Review, 2026-11-10.)
-                        Made.Add(a);
-                        Spawned.Add(a);
+                        // "remove all" find him; he was left on the field belonging to nothing. Review, 2026-11-10. Each list on
+                        // its own: one from the pool is in Made already and was kept out of Spawned; sandbox scout.)
+                        if (!Made.Contains(a))
+                        {
+                            Made.Add(a);
+                        }
+                        if (!Spawned.Contains(a))
+                        {
+                            Spawned.Add(a);
+                        }
                     }
                     break;
                 }

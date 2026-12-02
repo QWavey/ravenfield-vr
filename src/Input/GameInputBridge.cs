@@ -256,6 +256,7 @@ namespace RavenfieldVR.Input
                 // too) toggled prone with no press (rig hunt, 2026-10-20 night). That hold toggles nothing now.
                 _proneTriggeredThisHold |= _downLatch;
                 CancelModePress(); // a fire-mode press made before the menu does not switch the mode once it has closed
+                ForgetPush();
                 SprintActive = false; // (a toggled sprint held Shift for mod scripts through the menu; input hunt, 2026-10-21)
                 return;
             }
@@ -266,6 +267,7 @@ namespace RavenfieldVR.Input
                 _leaveHeldSince = -1f;
                 _leaveArmed = false;
                 CancelModePress();
+                ForgetPush();
                 SprintActive = false; // the next life does not start sprinting
                 return;
             }
@@ -320,6 +322,16 @@ namespace RavenfieldVR.Input
         /// <summary>When the gun hand's A switched the fire mode on its press (-1: no push waiting for its single or long press).</summary>
         private static float _pushSwitchedAt = -1f;
         private static Weapon _pushWeapon;
+
+        /// <summary>
+        /// Drops a slide-release push's switch (a menu, a death, no gun): kept, the next press in its 3 s was eaten as its follow-up,
+        /// and a long one undid the switch made before the menu (input scout). Not in CancelModePress: slow motion calls that too.
+        /// </summary>
+        private static void ForgetPush()
+        {
+            _pushSwitchedAt = -1f;
+            _pushWeapon = null;
+        }
         private static float _quickSwitchAt = -10f;
         private static bool _undoCyclePending;
 
@@ -844,6 +856,7 @@ namespace RavenfieldVR.Input
             }
             // No weapon in hand from the seat: a fire-mode press made on foot does not switch anything here.
             CancelModePress();
+            ForgetPush();
             // Vehicle axes are produced by the CarInput/HelicopterInput/AirplaneInput patches; here only buttons. The laser on one
             // of the mod's panels takes them, as it does the gun's (2026-10-19: A fired countermeasures through an open panel).
             if (GunInputBlocked)

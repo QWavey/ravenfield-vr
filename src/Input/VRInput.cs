@@ -234,7 +234,18 @@ namespace RavenfieldVR.Input
                     // Only rewrite when changed so SteamVR does not see a "new" manifest every launch.
                     if (!File.Exists(target) || File.ReadAllText(target, Encoding.UTF8) != content)
                     {
-                        File.WriteAllText(target, content, new UTF8Encoding(false));
+                        // Written beside it and moved in: WriteAllText empties the file first, and a write cut short left a
+                        // part file for SteamVR to load (input scout).
+                        string tmp = target + ".tmp";
+                        File.WriteAllText(tmp, content, new UTF8Encoding(false));
+                        if (File.Exists(target))
+                        {
+                            File.Replace(tmp, target, null);
+                        }
+                        else
+                        {
+                            File.Move(tmp, target);
+                        }
                     }
                 }
             }

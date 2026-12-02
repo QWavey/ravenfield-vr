@@ -84,7 +84,8 @@ namespace RavenfieldVR.Rig
             var parts = new List<Renderer>();
             foreach (Renderer r in v.GetComponentsInChildren<Renderer>())
             {
-                if (r != null && Hull(r) && !lower.Contains(r))
+                // (Not the mod's own inward twins: they share their part's box, and two of a part took the turret's place; rig scout.)
+                if (r != null && Hull(r) && !lower.Contains(r) && !r.name.EndsWith(" (inside)", System.StringComparison.Ordinal))
                 {
                     parts.Add(r);
                 }

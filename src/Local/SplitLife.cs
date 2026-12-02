@@ -36,12 +36,13 @@ namespace RavenfieldVR.Local
             }
             if (Time.time - p.DiedAt >= RespawnDelay && p.RespawnQueued)
             {
-                p.RespawnQueued = false;
-                Respawn(p);
+                // (Kept while there is nowhere to go: cleared first, the press was spent on a return and the player pressed on
+                // with nothing happening; it now brings him back as soon as a flag or player 1 is there; split scout.)
+                p.RespawnQueued = !Respawn(p);
             }
         }
 
-        private static void Respawn(SplitPlayer p)
+        private static bool Respawn(SplitPlayer p)
         {
             Actor a = p.Actor;
             Actor me = GameContext.Player != null ? GameContext.Player.actor : null;
@@ -61,7 +62,7 @@ namespace RavenfieldVR.Local
             }
             else
             {
-                return; // (no flag of its team and the game's own player down too: the game's wave brings it back)
+                return false; // (no flag of its team and the game's own player down too: the game's wave brings it back)
             }
             try
             {
@@ -73,6 +74,7 @@ namespace RavenfieldVR.Local
             {
                 Log.WarnOnce("split-respawn", $"Splitscreen: player {p.Index + 1} could not be brought back ({e.GetType().Name}: {e.Message}).");
             }
+            return true; // (a throw too: not tried again every frame)
         }
 
         /// <summary>The team's flag nearest to a place (null: it holds none).</summary>
