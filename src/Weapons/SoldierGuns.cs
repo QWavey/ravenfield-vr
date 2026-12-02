@@ -66,6 +66,8 @@ namespace RavenfieldVR.Weapons
         private static readonly List<Renderer> RendererScratch = new List<Renderer>();
         private static readonly List<Weapon> GoneWeapons = new List<Weapon>();
         private static readonly List<Actor> GoneActors = new List<Actor>();
+        private Actor _wrestedFrom;
+        private int _wrestFrame = -1;
         private float _nextPrune;
 
         internal SoldierGuns(WeaponSystem sys, VRRig rig)
@@ -91,6 +93,7 @@ namespace RavenfieldVR.Weapons
             Actor player = GameContext.PlayerActor;
             if (player == null || player.dead || !GameContext.PlayerOnFoot || GameContext.GameMenuOpen || ActorManager.instance == null)
             {
+                _holdingGunOf[0] = _holdingGunOf[1] = null; // (a hold through the menu, a seat or a death took up again on its own; scout)
                 return;
             }
             GatherClose(player);
@@ -108,7 +111,8 @@ namespace RavenfieldVR.Weapons
                     HoldGunOff(i, hand, palm);
                     continue;
                 }
-                if (!NearestGun(palm, out Actor soldier, out Weapon gun, out float distance) || distance > Reach)
+                if (!NearestGun(palm, out Actor soldier, out Weapon gun, out float distance) || distance > Reach
+                    || soldier == _wrestedFrom && Time.frameCount == _wrestFrame) // (the other hand on him this frame: the gun just taken is destroyed only at its end)
                 {
                     continue;
                 }
@@ -432,6 +436,8 @@ namespace RavenfieldVR.Weapons
             }
             soldier.DropWeapon(slot); // (the game destroys it)
             soldier.SwitchWeapon(other); // armed again at once (Unholster sets his active weapon in the call)
+            _wrestedFrom = soldier;
+            _wrestFrame = Time.frameCount;
             _sys.Drops.TakeInto(drop, hand);
             hand.Haptic(0.08f, 90f, 0.9f);
             Log.InfoOnce("soldierwrest", $"Wrested {gun.name} from {soldier.name}: he draws his {(soldier.activeWeapon != null ? soldier.activeWeapon.name : "nothing")}.");
