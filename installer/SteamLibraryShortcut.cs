@@ -1,0 +1,343 @@
+// Adds / removes "Ravenfield VR" as an item of its own in the Steam library (a non-Steam shortcut that starts the launcher with
+// -vr, listed in SteamVR's library too). The "Ravenfield VR" entry in Ravenfield's Play list (SteamPlayEntry) lives in Steam's
+// app cache, which Steam replaces whenever it refreshes Ravenfield's app info from Valve, so it kept vanishing after Steam
+// restarts (the user, 2026-12-02: "the button in steam is always disappearing"). Shortcuts are the account's own data in
+// userdata\<account>\config\shortcuts.vdf, which Steam keeps. Binary KeyValues: 0x00 block, 0x01 string, 0x02 int32, 0x08 end.
+// Written only while Steam is closed: Steam holds the file in memory and writes it back on exit.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+
+namespace RavenfieldVR.Setup
+{
+    internal static class SteamLibraryShortcut
+    {
+        public const string AppName = "Ravenfield VR";
+        private const string LauncherFile = "RavenfieldVR-Launcher.exe";
+
+        /// <summary>The shortcuts.vdf of every Steam account on this PC (made for an account that has a config folder but none yet).</summary>
+        private static IEnumerable<string> Files()
+        {
+            string userdata = Path.Combine(Installer.SteamDir(), "userdata");
+            if (!Directory.Exists(userdata))
+            {
+                yield break;
+            }
+            foreach (string account in Directory.GetDirectories(userdata))
+            {
+                string config = Path.Combine(account, "config");
+                if (Directory.Exists(config) && File.Exists(Path.Combine(config, "localconfig.vdf")))
+                {
+                    yield return Path.Combine(config, "shortcuts.vdf");
+                }
+            }
+        }
+
+        /// <summary>Adds (or refreshes) the library item starting <paramref name="launcher"/> with -vr in every account.</summary>
+        public static void Apply(string launcher, Action<string> log)
+        {
+            int changed = 0;
+            foreach (string file in Files())
+            {
+                changed += ApplyToFile(file, launcher) ? 1 : 0;
+            }
+            log(changed > 0 ? "Added \"Ravenfield VR\" to the Steam library (an item of its own, in SteamVR's library too: it stays when Steam restarts)."
+                            : "\"Ravenfield VR\" is in the Steam library.");
+        }
+
+        /// <summary>Takes the library item out of every account.</summary>
+        public static void Remove(Action<string> log)
+        {
+            int changed = 0;
+            foreach (string file in Files())
+            {
+                changed += RemoveFromFile(file) ? 1 : 0;
+            }
+            if (changed > 0)
+            {
+                log("Took \"Ravenfield VR\" out of the Steam library.");
+            }
+        }
+
+        /// <summary>One file: the item added or brought up to date. Returns whether the file changed.</summary>
+        internal static bool ApplyToFile(string file, string launcher)
+        {
+            Node root = File.Exists(file) ? Read(File.ReadAllBytes(file)) : NewRoot();
+            Node list = root.Child("shortcuts");
+            if (list == null)
+            {
+                list = new Node { Name = "shortcuts", Children = new List<Node>() };
+                root.Children.Add(list);
+            }
+            Node wanted = Entry(launcher, 0);
+            Node mine = list.Children.FirstOrDefault(IsOurs);
+            if (mine != null && SameAs(mine, wanted))
+            {
+                return false;
+            }
+            if (mine != null)
+            {
+                // Its play time and the user's own tags kept; the rest as the setup writes it.
+                foreach (string kept in new[] { "LastPlayTime", "tags" })
+                {
+                    Node old = mine.Child(kept), fresh = wanted.Child(kept);
+                    if (old != null && fresh != null)
+                    {
+                        wanted.Children[wanted.Children.IndexOf(fresh)] = old;
+                    }
+                }
+                wanted.Name = mine.Name;
+                list.Children[list.Children.IndexOf(mine)] = wanted;
+            }
+            else
+            {
+                wanted.Name = list.Children.Count.ToString();
+                list.Children.Add(wanted);
+            }
+            Write(file, root);
+            return true;
+        }
+
+        /// <summary>One file: the item taken out, the others numbered again from 0. Returns whether the file changed.</summary>
+        internal static bool RemoveFromFile(string file)
+        {
+            if (!File.Exists(file))
+            {
+                return false;
+            }
+            Node root = Read(File.ReadAllBytes(file));
+            Node list = root.Child("shortcuts");
+            if (list == null || list.Children.RemoveAll(IsOurs) == 0)
+            {
+                return false;
+            }
+            for (int i = 0; i < list.Children.Count; i++)
+            {
+                list.Children[i].Name = i.ToString();
+            }
+            Write(file, root);
+            return true;
+        }
+
+        /// <summary>Whether a shortcut is this one: named so and starting a Ravenfield VR launcher.</summary>
+        internal static bool IsPresent(string file)
+        {
+            return File.Exists(file) && (Read(File.ReadAllBytes(file)).Child("shortcuts")?.Children.Any(IsOurs) ?? false);
+        }
+
+        private static bool IsOurs(Node n)
+        {
+            return n.Children != null && n.Child("AppName")?.Text == AppName
+                   && (n.Child("Exe")?.Text ?? "").IndexOf(LauncherFile, StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        private static bool SameAs(Node a, Node b)
+        {
+            foreach (string key in new[] { "Exe", "StartDir", "icon", "LaunchOptions", "OpenVR", "IsHidden", "appid" })
+            {
+                Node x = a.Child(key), y = b.Child(key);
+                if (x == null || y == null || x.Text != y.Text || x.Number != y.Number)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private static Node Entry(string launcher, int index)
+        {
+            string exe = "\"" + launcher + "\"";
+            string dir = "\"" + Path.GetDirectoryName(launcher) + Path.DirectorySeparatorChar + "\"";
+            var e = new Node { Name = index.ToString(), Children = new List<Node>() };
+            e.Children.Add(Int("appid", ShortcutId(exe, AppName)));
+            e.Children.Add(Str("AppName", AppName));
+            e.Children.Add(Str("Exe", exe));
+            e.Children.Add(Str("StartDir", dir));
+            e.Children.Add(Str("icon", launcher));
+            e.Children.Add(Str("ShortcutPath", ""));
+            e.Children.Add(Str("LaunchOptions", "-vr"));
+            e.Children.Add(Int("IsHidden", 0));
+            e.Children.Add(Int("AllowDesktopConfig", 1));
+            e.Children.Add(Int("AllowOverlay", 1));
+            e.Children.Add(Int("OpenVR", 1)); // (listed in SteamVR's own library: started from the headset)
+            e.Children.Add(Int("Devkit", 0));
+            e.Children.Add(Str("DevkitGameID", ""));
+            e.Children.Add(Int("DevkitOverrideAppID", 0));
+            e.Children.Add(Int("LastPlayTime", 0));
+            e.Children.Add(Str("FlatpakAppID", ""));
+            e.Children.Add(Str("sortas", ""));
+            e.Children.Add(new Node { Name = "tags", Children = new List<Node>() });
+            return e;
+        }
+
+        /// <summary>The id Steam gives a non-Steam shortcut: CRC-32 of its quoted exe and its name, top bit set.</summary>
+        internal static int ShortcutId(string exe, string name)
+        {
+            uint crc = 0xFFFFFFFFu;
+            foreach (byte b in Encoding.UTF8.GetBytes(exe + name))
+            {
+                crc ^= b;
+                for (int k = 0; k < 8; k++)
+                {
+                    crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xEDB88320u : crc >> 1;
+                }
+            }
+            return unchecked((int)((~crc) | 0x80000000u));
+        }
+
+        // ---- binary KeyValues -------------------------------------------------------------------------------------
+
+        internal sealed class Node
+        {
+            public string Name;
+            public byte Type; // 0 block, 1 string, 2 int32, 7 uint64
+            public string Text;
+            public long Number;
+            public List<Node> Children; // a block's
+
+            public Node Child(string name) => Children?.FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static Node Str(string name, string value) => new Node { Name = name, Type = 1, Text = value };
+
+        private static Node Int(string name, int value) => new Node { Name = name, Type = 2, Number = value };
+
+        private static Node NewRoot() => new Node { Name = "", Children = new List<Node>() };
+
+        internal static Node Read(byte[] data)
+        {
+            int at = 0;
+            var root = NewRoot();
+            ReadBlock(data, ref at, root, 0);
+            return root;
+        }
+
+        private static void ReadBlock(byte[] data, ref int at, Node into, int depth)
+        {
+            if (depth > 64)
+            {
+                throw new InvalidDataException("shortcuts.vdf nests too deep.");
+            }
+            while (true)
+            {
+                if (at >= data.Length)
+                {
+                    if (depth == 0)
+                    {
+                        return; // (the top level may end with the file)
+                    }
+                    throw new InvalidDataException("shortcuts.vdf ends inside a block.");
+                }
+                byte type = data[at++];
+                if (type == 8)
+                {
+                    return;
+                }
+                var n = new Node { Type = type, Name = CString(data, ref at) };
+                switch (type)
+                {
+                    case 0:
+                        n.Children = new List<Node>();
+                        ReadBlock(data, ref at, n, depth + 1);
+                        break;
+                    case 1:
+                        n.Text = CString(data, ref at);
+                        break;
+                    case 2:
+                        Need(data, at, 4);
+                        n.Number = BitConverter.ToInt32(data, at);
+                        at += 4;
+                        break;
+                    case 7:
+                        Need(data, at, 8);
+                        n.Number = BitConverter.ToInt64(data, at);
+                        at += 8;
+                        break;
+                    default:
+                        throw new InvalidDataException("shortcuts.vdf has a value of type " + type + ", not known here; left as it is.");
+                }
+                into.Children.Add(n);
+            }
+        }
+
+        private static void Need(byte[] data, int at, int count)
+        {
+            if (at + count > data.Length)
+            {
+                throw new InvalidDataException("shortcuts.vdf ends inside a value.");
+            }
+        }
+
+        private static string CString(byte[] data, ref int at)
+        {
+            int end = Array.IndexOf(data, (byte)0, at);
+            if (end < 0)
+            {
+                throw new InvalidDataException("shortcuts.vdf ends inside a name.");
+            }
+            string s = Encoding.UTF8.GetString(data, at, end - at);
+            at = end + 1;
+            return s;
+        }
+
+        private static void Write(string file, Node root)
+        {
+            var ms = new MemoryStream();
+            foreach (Node n in root.Children)
+            {
+                WriteNode(ms, n);
+            }
+            ms.WriteByte(8);
+            // Beside it and moved in, the old one kept as .bak once (Steam's own data: a cut write must not lose the user's shortcuts).
+            string tmp = file + ".rfvr-tmp";
+            File.WriteAllBytes(tmp, ms.ToArray());
+            if (File.Exists(file))
+            {
+                string bak = file + ".rfvr-bak";
+                if (!File.Exists(bak))
+                {
+                    File.Copy(file, bak);
+                }
+                File.Replace(tmp, file, null);
+            }
+            else
+            {
+                File.Move(tmp, file);
+            }
+        }
+
+        private static void WriteNode(Stream s, Node n)
+        {
+            s.WriteByte(n.Type);
+            WriteCString(s, n.Name);
+            switch (n.Type)
+            {
+                case 0:
+                    foreach (Node c in n.Children)
+                    {
+                        WriteNode(s, c);
+                    }
+                    s.WriteByte(8);
+                    break;
+                case 1:
+                    WriteCString(s, n.Text ?? "");
+                    break;
+                case 2:
+                    s.Write(BitConverter.GetBytes((int)n.Number), 0, 4);
+                    break;
+                case 7:
+                    s.Write(BitConverter.GetBytes(n.Number), 0, 8);
+                    break;
+            }
+        }
+
+        private static void WriteCString(Stream s, string text)
+        {
+            byte[] b = Encoding.UTF8.GetBytes(text);
+            s.Write(b, 0, b.Length);
+            s.WriteByte(0);
+        }
+    }
+}

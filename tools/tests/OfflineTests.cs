@@ -35,6 +35,7 @@ namespace RavenfieldVR.Tests
             VdfTests();
             BindingsTests();
             PlayEntryTests();
+            LibraryShortcutTests();
             LauncherTests();
             SetupUninstallTests();
             SetupKeepAndRestoreTests();
@@ -3760,6 +3761,57 @@ namespace RavenfieldVR.Tests
             string indexText = BindingsWriter.MirrorToLeftHanded(hands, "knuckles");
             Check(indexText.Contains("Left B: drop magazine, left A: slide. Right stick hold: scoreboard. RIGHT menu."), "Bindings: every controller's description names the mirrored hands, in their case");
             Check(indexText.Contains("\"path\": \"/user/hand/right/input/trackpad\""), "Bindings: the hand words' swap leaves the mirrored paths as they are");
+        }
+
+        /// <summary>
+        /// The "Ravenfield VR" library item in a shortcuts.vdf (made here, laid out as Steam writes one, with another game's shortcut
+        /// in it): added once, the same again changes nothing, and taken out it leaves the file byte for byte as it was.
+        /// </summary>
+        private static void LibraryShortcutTests()
+        {
+            string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "rfvr-shortcuts-" + Guid.NewGuid().ToString("N"));
+            System.IO.Directory.CreateDirectory(dir);
+            try
+            {
+                var b = new List<byte>();
+                void Txt(string t) { b.AddRange(System.Text.Encoding.UTF8.GetBytes(t)); b.Add(0); }
+                b.Add(0); Txt("shortcuts");
+                b.Add(0); Txt("0");
+                b.Add(2); Txt("appid"); b.AddRange(BitConverter.GetBytes(unchecked((int)0x81efca5f)));
+                b.Add(1); Txt("AppName"); Txt("Other Game");
+                b.Add(1); Txt("Exe"); Txt("\"C:\\Games\\Other.exe\"");
+                b.Add(2); Txt("LastPlayTime"); b.AddRange(BitConverter.GetBytes(1790511303));
+                b.Add(0); Txt("tags"); b.Add(8);
+                b.Add(8);
+                b.Add(8); b.Add(8);
+                byte[] original = b.ToArray();
+                string file = System.IO.Path.Combine(dir, "shortcuts.vdf");
+                System.IO.File.WriteAllBytes(file, original);
+                const string launcher = @"C:\Games\Ravenfield\RavenfieldVR-Launcher.exe";
+
+                Check(SteamLibraryShortcut.ApplyToFile(file, launcher), "Library item: added to a shortcuts.vdf with another game in it");
+                Check(SteamLibraryShortcut.IsPresent(file), "Library item: read back as there");
+                var root = SteamLibraryShortcut.Read(System.IO.File.ReadAllBytes(file));
+                var list = root.Child("shortcuts");
+                Check(list != null && list.Children.Count == 2 && list.Children[1].Name == "1", "Library item: the next number after the other game's");
+                Check(list.Children[0].Child("AppName").Text == "Other Game", "Library item: the other game's shortcut kept");
+                var mine = list.Children[1];
+                Check(mine.Child("LaunchOptions").Text == "-vr" && mine.Child("OpenVR").Number == 1, "Library item: starts VR (-vr) and is in SteamVR's library");
+                Check(mine.Child("Exe").Text == "\"" + launcher + "\"", "Library item: the launcher, quoted as Steam writes it");
+                Check(mine.Child("appid").Number < 0, "Library item: its id has the top bit set, as Steam's shortcut ids");
+                Check(!SteamLibraryShortcut.ApplyToFile(file, launcher), "Library item: added again, the file is not touched");
+                Check(SteamLibraryShortcut.RemoveFromFile(file), "Library item: taken out");
+                Check(System.IO.File.ReadAllBytes(file).SequenceEqual(original), "Library item: taken out, the file is byte for byte as it was");
+                Check(!SteamLibraryShortcut.RemoveFromFile(file), "Library item: taking it out again changes nothing");
+
+                string none = System.IO.Path.Combine(dir, "new", "shortcuts.vdf");
+                System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(none));
+                Check(SteamLibraryShortcut.ApplyToFile(none, launcher) && SteamLibraryShortcut.IsPresent(none), "Library item: an account with no shortcuts.vdf yet gets one");
+            }
+            finally
+            {
+                try { System.IO.Directory.Delete(dir, true); } catch (Exception) { }
+            }
         }
 
         /// <summary>

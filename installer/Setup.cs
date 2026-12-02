@@ -144,6 +144,16 @@ namespace RavenfieldVR.Setup
                             {
                                 write("Could not add the Play entry to Steam: " + e.Message);
                             }
+                            // (And the library item of its own, which Steam keeps: the Play entry is in Steam's app cache and went
+                            // with every refresh of Ravenfield's app info; the user, 2026-12-02.)
+                            try
+                            {
+                                SteamLibraryShortcut.Apply(Path.Combine(game, Installer.LauncherName), write);
+                            }
+                            catch (Exception e) when (e is InvalidDataException || e is IOException || e is UnauthorizedAccessException)
+                            {
+                                write("Could not add \"Ravenfield VR\" to the Steam library: " + e.Message);
+                            }
                         }
                     }
                 }
@@ -177,6 +187,14 @@ namespace RavenfieldVR.Setup
                         catch (Exception e) when (e is FormatException || e is InvalidDataException || e is IOException || e is UnauthorizedAccessException)
                         {
                             write("Could not change Steam's Play entry: " + e.Message);
+                        }
+                        try
+                        {
+                            SteamLibraryShortcut.Remove(write);
+                        }
+                        catch (Exception e) when (e is InvalidDataException || e is IOException || e is UnauthorizedAccessException)
+                        {
+                            write("Could not take \"Ravenfield VR\" out of the Steam library: " + e.Message);
                         }
                     }
                     installer.Uninstall(game, Flag("--keep-settings"));
@@ -1759,6 +1777,25 @@ namespace RavenfieldVR.Setup
                 {
                     Log("Could not change Steam's Play list: " + e.Message);
                     failed = true;
+                }
+                try
+                {
+                    // (The library item of its own, which Steam keeps: the Play entry goes with every refresh of Ravenfield's app info.)
+                    await Task.Run(() =>
+                    {
+                        if (add)
+                        {
+                            SteamLibraryShortcut.Apply(launcher, Log);
+                        }
+                        else
+                        {
+                            SteamLibraryShortcut.Remove(Log);
+                        }
+                    });
+                }
+                catch (Exception e)
+                {
+                    Log("Could not change the Steam library: " + e.Message);
                 }
             }
             _steamUnchanged = failed; // (the last line tells of no Play entry that is not there)
