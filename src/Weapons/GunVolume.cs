@@ -662,6 +662,7 @@ namespace RavenfieldVR.Weapons
                     return cached;
                 }
                 cached.ReleasePlace(); // given up: its place is free again
+                RetireHull(cached); // (as an evicted one: a stalled measure that finished later kept its hull pieces; volume scout)
                 Cache.Remove(key); // its read-back or measuring failed: measured again
             }
             GunVolume v = null;

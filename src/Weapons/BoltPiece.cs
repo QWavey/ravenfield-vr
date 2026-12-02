@@ -720,9 +720,12 @@ namespace RavenfieldVR.Weapons
                 File.WriteAllText(tmp, sb.ToString(), new UTF8Encoding(false));
                 if (File.Exists(path))
                 {
-                    File.Delete(path);
+                    File.Replace(tmp, path, null); // (in one step: a delete then a move left no file if the game died between; bolt scout)
                 }
-                File.Move(tmp, path); // (whole or not at all: a write cut short is never read as the file)
+                else
+                {
+                    File.Move(tmp, path); // (whole or not at all: a write cut short is never read as the file)
+                }
             }
             catch (System.Exception e)
             {
