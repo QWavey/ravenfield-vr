@@ -726,6 +726,14 @@ class Workbench(QWidget):
             self.settle_timeline()  # (a reload still playing: its hands half way were kept and could be saved, real2 B2#2)
         hands = self.scene.pose_document() if keep_open and current else None
         self.weapon_list.blockSignals(True)
+        try:
+            self._fill_weapon_list()
+        finally:
+            self.weapon_list.blockSignals(False)  # (a throw left the list deaf to clicks until a restart; sandbox scout)
+        self.filter_weapons(self.search.text())
+        self._after_weapon_list(current, keep_open, hands)
+
+    def _fill_weapon_list(self):
         self.weapon_list.clear()
         self.items = []
         if os.path.isdir(self.data):
@@ -735,7 +743,11 @@ class Workbench(QWidget):
                 rig = os.path.join(self.data, name, 'rig.json')
                 if os.path.exists(rig) and os.path.exists(os.path.join(self.data, name, 'model.glb')):
                     try:
-                        key = json.load(open(rig, encoding='utf-8')).get('key', name)
+                        with open(rig, encoding='utf-8') as f:
+                            doc = json.load(f)
+                        key = doc.get('key', name) if isinstance(doc, dict) else name
+                        if not isinstance(key, str):
+                            key = name  # (a rig.json of a list or a number key: it threw here)
                     except (OSError, ValueError):
                         key = name
                     pose = os.path.exists(os.path.join(self.poses_dir, name + '.json'))
@@ -743,8 +755,8 @@ class Workbench(QWidget):
                     it.setData(Qt.ItemDataRole.UserRole, name)
                     self.weapon_list.addItem(it)
                     self.items.append(it)
-        self.weapon_list.blockSignals(False)
-        self.filter_weapons(self.search.text())
+
+    def _after_weapon_list(self, current, keep_open, hands):
         if not self.items:
             self.weapon_info.setText('No weapons exported yet. Advanced → "Export weapons" runs the game once (no headset) '
                                      'and writes them; or run python tools/sandbox/export.py.')

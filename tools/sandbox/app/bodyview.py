@@ -376,7 +376,7 @@ class Soldier:
             return None
         try:
             return Soldier(folder)
-        except (OSError, ValueError, KeyError):
+        except Exception:  # (a cut-off npz is a BadZipFile, a null height a TypeError: the view opened with neither; sandbox scout)
             return None
 
     @property
