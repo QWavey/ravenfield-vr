@@ -172,7 +172,7 @@ namespace RavenfieldVR.Weapons
             foreach (Cut cut in cuts)
             {
                 AudioClip clip = Named(cut.Name);
-                if (clip == null || Random.Range(0, ++found) != 0)
+                if (clip == null || cut.From >= clip.length - 0.01f || Random.Range(0, ++found) != 0) // (a cut starting past a short clip's end played its last 10 ms as a click; sounds scout)
                 {
                     continue; // (each loaded one as likely as the others)
                 }
