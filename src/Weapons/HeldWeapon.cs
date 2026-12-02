@@ -1292,6 +1292,10 @@ namespace RavenfieldVR.Weapons
                 // magazine is let go. Taking the hand over left it hanging in the air for the rest of the map.
                 inHand.Drop(main.ThrowVelocity(), main.AngularVelocity);
             }
+            else if (main.Held is Casings.Case)
+            {
+                HandLoading.LetGoOfRound(main); // (a round in that hand, the same: it went on following the fist inside the drawn gun; scout)
+            }
             main.Role = HandRole.Weapon;
             if (main.Model != null)
             {
