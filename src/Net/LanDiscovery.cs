@@ -182,6 +182,14 @@ namespace RavenfieldVR.Net
                 string address = (IPAddress.IsLoopback(from.Address) ? "127.0.0.1" : from.Address.ToString()) + ":" + port;
                 if (!Heard.TryGetValue(address, out LanGame g))
                 {
+                    if (Heard.Count >= 64)
+                    {
+                        Prune();
+                        if (Heard.Count >= 64)
+                        {
+                            continue; // (a flood of beacons on new ports: the list grew without end, read whole every quarter second; LAN scout)
+                        }
+                    }
                     g = new LanGame { Address = address };
                     Heard[address] = g;
                 }
@@ -193,6 +201,25 @@ namespace RavenfieldVR.Net
                 g.Port = port;
                 g.Version = f[8];
                 g.SeenAt = Time.unscaledTime;
+            }
+        }
+
+        private static readonly List<string> Stale = new List<string>();
+
+        /// <summary>Forgets games not heard for 4 s (the list hides them already).</summary>
+        private static void Prune()
+        {
+            Stale.Clear();
+            foreach (KeyValuePair<string, LanGame> kv in Heard)
+            {
+                if (Time.unscaledTime - kv.Value.SeenAt >= 4f)
+                {
+                    Stale.Add(kv.Key);
+                }
+            }
+            foreach (string k in Stale)
+            {
+                Heard.Remove(k);
             }
         }
 

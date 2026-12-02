@@ -75,11 +75,14 @@ namespace RavenfieldVR.Rig
             {
                 _renderer.enabled = visible;
             }
-            if (visible)
+            if (visible && _current != _written)
             {
+                _written = _current; // (only a changed value: set every frame in steady motion; effects scout)
                 _material.color = new Color(0f, 0f, 0f, _current);
             }
         }
+
+        private float _written = -1f;
 
         public void Destroy()
         {

@@ -209,7 +209,28 @@ namespace RavenfieldVR.UI
         private void Sync(SpawnPoint[] spawns)
         {
             _source = spawns;
-            _flags.RemoveAll(f => f.Root == null); // (destroyed by something else: kept, it stood for its spawn and no new one was made; markers scout)
+            // (A flag destroyed by something else is dropped for a new one; its plate and two materials with it, left behind
+            // before; markers scouts.)
+            _flags.RemoveAll(f =>
+            {
+                if (f.Root != null)
+                {
+                    return false;
+                }
+                if (f.Plate != null)
+                {
+                    f.Plate.Destroy();
+                }
+                if (f.PoleMaterial != null)
+                {
+                    Object.Destroy(f.PoleMaterial);
+                }
+                if (f.ClothMaterial != null)
+                {
+                    Object.Destroy(f.ClothMaterial);
+                }
+                return true;
+            });
             foreach (SpawnPoint spawn in spawns)
             {
                 if (spawn != null && FlagOf(spawn) == null)

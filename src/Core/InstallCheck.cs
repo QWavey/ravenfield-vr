@@ -15,6 +15,24 @@ namespace RavenfieldVR.Core
         // (The XR package's ucrtbased.dll, a debug C runtime, is not shipped: neither DLL imports it.)
         private static readonly string[] NativeFiles = { "XRSDKOpenVR.dll", "openvr_api.dll" };
 
+        /// <summary>
+        /// Copies to a .tmp beside it, then moves it in: a copy cut short (a crash, a full disk) left a part file under the final
+        /// name, which the existence check took for installed on every later start (core scout).
+        /// </summary>
+        private static void CopyWhole(string src, string dst)
+        {
+            string tmp = dst + ".tmp";
+            File.Copy(src, tmp, true);
+            if (File.Exists(dst))
+            {
+                File.Replace(tmp, dst, null);
+            }
+            else
+            {
+                File.Move(tmp, dst);
+            }
+        }
+
         /// <returns>null when everything is in place, otherwise a message explaining why VR is off this session.</returns>
         public static string Run(string gameRoot)
         {
@@ -67,13 +85,13 @@ namespace RavenfieldVR.Core
                     string src = Path.Combine(bundled, f + ".bin");
                     if (File.Exists(src))
                     {
-                        File.Copy(src, Path.Combine(x64, f), true);
+                        CopyWhole(src, Path.Combine(x64, f));
                     }
                 }
                 string bundledManifest = Path.Combine(bundled, "UnitySubsystemsManifest.json");
                 if (File.Exists(bundledManifest))
                 {
-                    File.Copy(bundledManifest, manifest, true);
+                    CopyWhole(bundledManifest, manifest);
                 }
                 // A file the plugin folder lacks is not copied: said so, not "restart" (which asked for a restart on every start
                 // while the runtime stayed incomplete; bug hunt, 2026-10-22).

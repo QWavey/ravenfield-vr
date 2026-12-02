@@ -138,7 +138,7 @@ namespace RavenfieldVR.Net
                 _expected = total;
                 _said = false;
             }
-            if (offset != Hosts.Count)
+            if (offset != Hosts.Count || offset + n > _expected)
             {
                 return; // (out of order: the reliable line keeps its order, so this is not his list)
             }
@@ -293,6 +293,8 @@ namespace RavenfieldVR.Net
             _expected = -1;
             _said = false;
             Asked = false;
+            _missingAt = -10f; // (the last session's count was given again for a second; net scout)
+            _missingFor = -1;
         }
     }
 }

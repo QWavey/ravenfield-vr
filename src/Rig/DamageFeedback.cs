@@ -131,6 +131,10 @@ namespace RavenfieldVR.Rig
             _beatPhase = (_beatPhase + dt * Mathf.Lerp(70f, 110f, _lowHealth) / 60f) % 1f;
             float beat = Mathf.Exp(-Mathf.Pow((_beatPhase - 0.08f) / 0.05f, 2f)) + 0.6f * Mathf.Exp(-Mathf.Pow((_beatPhase - 0.3f) / 0.05f, 2f));
             bool alive = actor != null && !actor.dead;
+            if (!alive)
+            {
+                _lowHealth = 0f; // (dead counts as full health, so it eased out over a second: the red edge came back on the new body; effects scout)
+            }
             // screen_effects.py G at the beat's peak, a little under it between beats.
             LensEffects.Instance?.SetLowHealth(alive ? _lowHealth * (0.6f + 0.4f * Mathf.Clamp01(beat)) : 0f);
             bool veil = _lowHealth > 0.01f && alive;

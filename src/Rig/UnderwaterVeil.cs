@@ -55,11 +55,14 @@ namespace RavenfieldVR.Rig
             {
                 _renderer.enabled = visible;
             }
-            if (visible)
+            if (visible && _alpha != _written)
             {
+                _written = _alpha; // (only a changed value: set every frame once settled under water; effects scout)
                 _material.color = new Color(0.2f, 0.2f, 0.5f, _alpha);
             }
         }
+
+        private float _written = -1f;
 
         public void Destroy()
         {

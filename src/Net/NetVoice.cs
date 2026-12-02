@@ -279,6 +279,11 @@ namespace RavenfieldVR.Net
             {
                 return;
             }
+            NetSession session = NetGame.SessionNow;
+            if (session == null || session.Player(sender) == null)
+            {
+                return; // (a late frame from one who left: it made his voice again, never forgotten, for the next to take his number; voice scout)
+            }
             HeardAt[sender] = Time.unscaledTime; // (only for voice played: with voice chat off or a broken frame the tag said "talking"; scout)
             if (!Voices.TryGetValue(sender, out Voice v))
             {
