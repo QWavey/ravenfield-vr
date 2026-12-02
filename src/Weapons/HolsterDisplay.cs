@@ -250,7 +250,10 @@ namespace RavenfieldVR.Weapons
                 Actor me = GameContext.PlayerActor;
                 float floor = me != null ? me.transform.position.y : at.y - 1.6f;
                 Vector3 across = right * (side != 0f ? side : dom);
-                Vector3 fitted = ModelBox.FitUpright(barrel, s.Full, at.y + 0.1f - (floor + 0.2f), across);
+                float span = at.y + 0.1f - (floor + 0.2f);
+                // (Tipped across the back only: its lean back, kept, grew with the tip, and a launcher stood a metre out behind; body view.)
+                Vector3 flatBarrel = s.Full * Mathf.Abs(barrel.y) > span ? barrel - fwd * Vector3.Dot(barrel, fwd) : barrel;
+                Vector3 fitted = ModelBox.FitUpright(flatBarrel, s.Full, span, across);
                 if (fitted != barrel)
                 {
                     if (BodyZones.StandardLayout)

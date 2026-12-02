@@ -255,7 +255,9 @@ def holster_pose(box, kind, at, side, dom):
         centre = at + FWD * 0.06 - UP * 0.07
     if kind in ('Back', 'BackClassic'):
         # Too long to stand between the ground and the head (a launcher with its rocket, 1.8 m and more): it lies more across the back.
-        fitted = fit_upright(barrel, full, float(at[1]) + 0.10 - 0.2, RIGHT * (side if side != 0 else dom))
+        span = float(at[1]) + 0.10 - 0.2
+        flat_barrel = barrel - FWD * float(np.dot(barrel, FWD)) if full * abs(float(barrel[1])) > span else barrel
+        fitted = fit_upright(flat_barrel, full, span, RIGHT * (side if side != 0 else dom))
         if kind == 'Back':
             centre = centre + (fitted - barrel) * min(0.2, length * 0.22)  # (its centre hangs along the barrel from the shoulder)
         barrel = fitted
@@ -694,6 +696,8 @@ def check_all(repo):
     thigh = sol.bones[Soldier.RIGHT_UPPER_LEG] if sol is not None else UP * 0.95 + RIGHT * 0.1
     problems = []
 
+    body_axis = np.zeros(3)  # (the figure stands at the origin: its middle line is the vertical through it)
+
     def judge(name, where, box, m, anchor):
         lo, hi = box
         corners = np.array([[x, y, z, 1.0] for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])]) @ m.T
@@ -707,6 +711,10 @@ def check_all(repo):
             bad.append(f'{(0.02 - bottom) * 100:.0f} cm into the ground')
         if off > 0.25:
             bad.append(f'{off * 100:.0f} cm off its spot')
+        mid = (wlo + whi) * 0.5
+        out = float(np.hypot(mid[0] - body_axis[0], mid[2] - body_axis[2]))
+        if out > 0.4:
+            bad.append(f'its middle {out * 100:.0f} cm out from the body')
         if bad:
             problems.append(f'{name} {where}: ' + ', '.join(bad))
 
