@@ -74,7 +74,8 @@ namespace RavenfieldVR.UI
             {
                 // The open games asked for again every 15 s while the panel shows them (a game closed since kept its Join until
                 // Refresh), and the list's own state in what is shown, so it is built again when it changes (panel scout, 2026-11-11).
-                if (SteamLobbies.Available && !Multiplayer.Listing && Time.unscaledTime >= _nextListLook)
+                // (Only on the Online page, which shows them: asked every 15 s on the choice and Local pages too; panel scout.)
+                if (_choice == 2 && SteamLobbies.Available && !Multiplayer.Listing && Time.unscaledTime >= _nextListLook)
                 {
                     _nextListLook = Time.unscaledTime + 15f;
                     Multiplayer.RefreshLobbies();
@@ -146,7 +147,7 @@ namespace RavenfieldVR.UI
             {
                 Section("How do you want to play?");
                 ActionRow("Local: on this network (LAN), or at this PC (splitscreen).", "Local", () => { _choice = 1; Rebuild(); });
-                ActionRow("Online: over Steam (friends, open games), or by an IP address.", "Online", () => { _choice = 2; Rebuild(); });
+                ActionRow("Online: over Steam (friends, open games), or by an IP address.", "Online", () => { _choice = 2; _nextListLook = 0f; Rebuild(); });
                 return;
             }
             ActionRow(_choice == 1 ? "Local play" : "Online play", "Back", () => { _choice = 0; Rebuild(); });

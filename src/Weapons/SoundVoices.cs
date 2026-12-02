@@ -142,6 +142,10 @@ namespace RavenfieldVR.Weapons
             {
                 return false;
             }
+            if (clip.loadState == AudioDataLoadState.Unloaded)
+            {
+                clip.LoadAudioData(); // (a clip no table preloaded: asked for now, not left to the voice; sound scout)
+            }
             int voice = TakeVoice();
             AudioSource src = _pool[voice];
             if (src.outputAudioMixerGroup == null)

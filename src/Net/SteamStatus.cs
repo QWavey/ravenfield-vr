@@ -111,7 +111,8 @@ namespace RavenfieldVR.Net
             {
                 text += " · " + me;
             }
-            return text.Length > 250 ? text.Substring(0, 250) : text;
+            // (Not between a character's two halves: an emoji in a custom map's name at the cut sent Steam half a character; net scout.)
+            return text.Length > 250 ? text.Substring(0, char.IsHighSurrogate(text[249]) ? 249 : 250) : text;
         }
 
         private static string MapAndMode()

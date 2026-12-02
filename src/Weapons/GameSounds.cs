@@ -341,6 +341,11 @@ namespace RavenfieldVR.Weapons
             if (cue.Clips != null && cue.Clips.Length > 0)
             {
                 clip = cue.Clips[cue.Clips.Length == 1 ? 0 : Random.Range(0, cue.Clips.Length)];
+                // (Another pick for a dead one: a donor's clip from an earlier level silenced one play in N; sound scout.)
+                for (int tries = 0; (clip == null || clip.length <= 0.01f) && tries < 4 && cue.Clips.Length > 1; tries++)
+                {
+                    clip = cue.Clips[Random.Range(0, cue.Clips.Length)];
+                }
                 if (clip != null && clip.length > 0.01f)
                 {
                     // (Not all of one as long as a whole reload: WeaponSoundPlayer's rule.)

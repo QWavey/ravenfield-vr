@@ -102,7 +102,8 @@ namespace RavenfieldVR.Weapons
                 }
             }
             float refinedEnd = endFrame > 0 ? windowStart + endFrame * FrameSeconds + 0.03f : end;
-            start = Mathf.Max(0f, refinedStart);
+            // (Its 15 ms lead not over the action before: with that the window's start, the last one's clack came in; sound scout.)
+            start = Mathf.Max(Mathf.Max(0f, refinedStart), Mathf.Min(notBefore, keyTime - 0.03f));
             // At least 80 ms, never past the window (a short window stays short, and the caller drops it).
             end = Mathf.Min(Mathf.Max(refinedEnd, start + 0.08f), end);
         }
