@@ -891,7 +891,8 @@ namespace RavenfieldVR.Weapons
             src.clip = cue.Clip;
             src.time = Mathf.Clamp(cue.Start, 0f, Mathf.Max(0f, cue.Clip.length - 0.01f));
             _sliceBaseVolume[i] = Audible(template != null ? template.volume : 1f) * volume;
-            src.volume = _sliceBaseVolume[i];
+            // (From silence when cut from inside the clip: its first sample at full level clicked. The voice pool already faded in.)
+            src.volume = cue.Start > 0.03f ? 0f : _sliceBaseVolume[i];
             src.Play();
             _sliceStartDsp[i] = now;
             _sliceStopDsp[i] = now + cue.Length;
@@ -979,11 +980,18 @@ namespace RavenfieldVR.Weapons
                 {
                     continue;
                 }
-                double remaining = _sliceStopDsp[i] - AudioSettings.dspTime;
+                double now = AudioSettings.dspTime;
+                double remaining = _sliceStopDsp[i] - now;
+                float level = Mathf.Clamp01((float)(now - _sliceStartDsp[i]) / 0.012f); // (in over 12 ms; a whole clip starts at full anyway)
+                if (s.volume >= _sliceBaseVolume[i] - 1e-4f && remaining >= FadeTime)
+                {
+                    continue;
+                }
                 if (remaining < FadeTime)
                 {
-                    s.volume = _sliceBaseVolume[i] * Mathf.Clamp01((float)(remaining + FadeTime) / (2f * FadeTime));
+                    level = Mathf.Min(level, Mathf.Clamp01((float)(remaining + FadeTime) / (2f * FadeTime)));
                 }
+                s.volume = _sliceBaseVolume[i] * level;
             }
         }
 

@@ -1370,6 +1370,10 @@ namespace RavenfieldVR.Weapons
             // middle of the carrier, 8 to 10 cm behind the tab (AK-24, AS Val, ACE 32, AK-105; sandbox, 2026-10-18).
             float gripAlong = Vector3.Dot(d.GripPoint - d.MuzzlePoint, d.AimAxis);
             Bounds whole = sampler.GunSpaceBoundsNear(slide, gunIdle, 0.5f);
+            if (whole.size.sqrMagnitude < 1e-8f)
+            {
+                return; // (no mesh read: an empty box at the gun's origin was tested as the pump's forend; analyzer scout)
+            }
             if (Vector3.Dot(whole.center - d.GripPoint, d.AimAxis) > 0.27f)
             {
                 return; // a pump's forend (31-35 cm ahead of the grip on the R870s): the hand closes round it, not on a tip
@@ -1942,7 +1946,7 @@ namespace RavenfieldVR.Weapons
                 // Under the gun's body only (a sight or bayonet on the rig's root is no round), and nothing named as a part.
                 if (!index.TryGetValue(t, out int i) || sampler.ReloadMax[i] < 0.15f || !t.IsChildOf(gunBody) || !HasRendererInSubtree(t) || !ShownAtIdle(t, sampler)
                     || !IsPartCandidate(t, root, gunBody, muzzle, armRelated, gunBones) || parts.Exists(p => t == p || t.IsChildOf(p) || p.IsChildOf(t))
-                    || OpticName.IsMatch(t.name) || SlideName.IsMatch(t.name) || ChargingName.IsMatch(t.name))
+                    || OpticName.IsMatch(t.name) || SlideName.IsMatch(t.name) || ChargingName.IsMatch(t.name) && !MagName.IsMatch(t.name)) // (a 'Chargeur' is a magazine)
                 {
                     continue;
                 }
@@ -2164,8 +2168,10 @@ namespace RavenfieldVR.Weapons
                 {
                     continue;
                 }
+                Renderer shown = mf.GetComponent<Renderer>(); // (drawn, as PrincipalAxis asks: a hidden spare leaned the top's line; analyzer scout)
                 if (shownNearOnly && (!ActiveUpTo(mf.transform, part) || (mf.transform.position - part.position).sqrMagnitude > 1.5f * 1.5f
-                                      || PoseSampler.UnderAny(mf.transform, _detachedPieces)))
+                                      || PoseSampler.UnderAny(mf.transform, _detachedPieces)
+                                      || shown == null || !shown.enabled || mf.transform.lossyScale.sqrMagnitude < 1e-8f))
                 {
                     continue; // (and a piece hanging apart from the magazine: the PKM box's links turned its axis 83 degrees)
                 }
