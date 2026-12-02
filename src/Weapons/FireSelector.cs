@@ -56,7 +56,16 @@ namespace RavenfieldVR.Weapons
             }
             if (w.configuration.auto)
             {
-                w.SetSingleFire();
+                try
+                {
+                    w.SetSingleFire();
+                }
+                catch (System.Exception e)
+                {
+                    // (As the way back: the mode alone. Thrown out of here, every press on this gun failed and it never went semi; selector scout.)
+                    w.configuration.auto = false;
+                    Core.Log.ExceptionOnce("FireSelector.ToggleSemi", e);
+                }
                 SemiByPlayer.Add(w);
                 MoveLever(w, SwitchSemi);
                 return "SEMI";
