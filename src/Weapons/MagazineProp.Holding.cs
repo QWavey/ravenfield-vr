@@ -54,7 +54,9 @@ namespace RavenfieldVR.Weapons
             _fresh = false;
             if (HeldBy != null && !ReferenceEquals(HeldBy, hand) && ReferenceEquals(HeldBy.Held, this))
             {
-                // Taken from the other hand's fingers: that hand lets go (it kept pointing at this magazine as held; magazine scout).
+                // Taken from the other hand's fingers: that hand lets go (it kept pointing at this magazine as held; magazine scout),
+                // its closed shape too, as every other let-go does (it kept the magazine as its solid; magazine scout).
+                ReleaseHand(HeldBy, this);
                 HeldBy.Held = null;
                 HeldBy.Role = HandRole.Free;
             }
@@ -143,6 +145,7 @@ namespace RavenfieldVR.Weapons
         /// </summary>
         public void AttachPalmed(VRHand hand)
         {
+            ForgetHeldShapes(); // (as Attach: the frame's held shapes were built without it; magazine scout)
             _fresh = false;
             HeldBy = hand;
             _touchingGun = false; // (as Attach)
@@ -354,6 +357,7 @@ namespace RavenfieldVR.Weapons
         /// </summary>
         internal void LetGoOnRail()
         {
+            ForgetHeldShapes(); // (as Drop: the frame's held shapes kept it; magazine scout)
             VRHand hand = HeldBy;
             if (hand != null && ReferenceEquals(hand.Held, this))
             {

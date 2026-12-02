@@ -164,7 +164,7 @@ namespace RavenfieldVR.Util
                 }
                 mesh.RecalculateBounds();
                 materials.TryGetValue(p.Material, out Material mat);
-                model.Parts.Add((mesh, mat ?? new Material(Shader.Find("Standard")) { name = p.Material }));
+                model.Parts.Add((mesh, mat ?? new Material(Shader.Find("Standard") ?? Shader.Find("Legacy Shaders/Diffuse")) { name = p.Material }));
                 if (first)
                 {
                     model.Bounds = mesh.bounds;
@@ -209,7 +209,7 @@ namespace RavenfieldVR.Util
             {
                 return result;
             }
-            Shader standard = Shader.Find("Standard");
+            Shader standard = Shader.Find("Standard") ?? Shader.Find("Legacy Shaders/Diffuse"); // (null threw in new Material and lost the model; util scout)
             Material m = null;
             string dir = Path.GetDirectoryName(path);
             foreach (string raw in File.ReadLines(path))

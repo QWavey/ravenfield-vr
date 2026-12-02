@@ -158,10 +158,21 @@ namespace RavenfieldVR.Rig
                 : (_slowPose.position - local.position).sqrMagnitude < 0.002f * 0.002f && Quaternion.Angle(_slowPose.rotation, local.rotation) < 0.5f;
             bool jumped = _slowActive && (local.position - _slowTarget).sqrMagnitude > 0.5f * 0.5f;
             _slowTarget = local.position;
-            if (s <= 0f || s >= 0.999f && (!_slowActive || caughtUp) || dt <= 1e-4f || jumped)
+            if (s <= 0f || s >= 0.999f && (!_slowActive || caughtUp) || jumped)
             {
                 _slowActive = _catching = false;
                 return false;
+            }
+            if (dt <= 1e-4f)
+            {
+                // (A frame of no time: held where it was, not dropped to the controller and its spring zeroed the next frame; hand scout.)
+                if (!_slowActive || _catching)
+                {
+                    _slowActive = _catching = false; // (catching up: its pose is the controller's plus an offset, left as before)
+                    return false;
+                }
+                local = _slowPose;
+                return true;
             }
             // (A long frame, a hitch or a load, is taken as a tenth of a second: it dropped the hand to the controller before. The speed
             // is over the real frame: the move covers all of it, and over the clamped tenth a hitch read five times the speed; hands scout.)
@@ -367,6 +378,9 @@ namespace RavenfieldVR.Rig
                 {
                     Vector3 local = rigRoot.InverseTransformPoint(palmPos);
                     rigVelocity = (steadyRoot.MultiplyPoint3x4(local) - _lastRigMatrix.MultiplyPoint3x4(local)) / Time.unscaledDeltaTime;
+                    // (Checked as the controller's own is: a short frame made millimetres tens of m/s in a throw; hand scout.)
+                    rigVelocity = float.IsNaN(rigVelocity.x) || float.IsInfinity(rigVelocity.x) || float.IsNaN(rigVelocity.y) || float.IsNaN(rigVelocity.z)
+                        ? Vector3.zero : Vector3.ClampMagnitude(rigVelocity, 25f);
                     // And its turn: what is let go while turning keeps turning with it (the controller's own spin left it out).
                     (steadyRotation * Runtime.RigidPose.Conjugate(_lastRigRotation)).ToAngleAxis(out float turned, out Vector3 turnAxis);
                     if (turned > 180f)

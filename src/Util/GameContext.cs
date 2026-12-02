@@ -26,7 +26,8 @@ namespace RavenfieldVR.Util
             }
         }
 
-        public static bool InGame => Player != null && !GameManager.IsSpectating();
+        // (No game manager or its parameters yet, at start or quitting: IsSpectating threw, read every frame from FramePhases; util scout.)
+        public static bool InGame => Player != null && GameManager.instance != null && GameManager.instance.gameModeParameters != null && !GameManager.IsSpectating();
 
         public static bool PlayerAlive
         {

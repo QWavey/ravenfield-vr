@@ -60,7 +60,7 @@ namespace RavenfieldVR.Core
             string key = "guard:" + context + ":" + e.GetType().Name + ":" + TopFrame(e);
             lock (Once)
             {
-                first = Once.Add(key);
+                first = Once.Count < 4096 && Once.Add(key); // (capped: keys with names off the wire grew it for good; log scout)
                 if (!first)
                 {
                     Repeats.TryGetValue(key, out int n);
@@ -104,7 +104,7 @@ namespace RavenfieldVR.Core
             bool first;
             lock (Once)
             {
-                first = Once.Add(key); // also called from worker threads (shape measuring)
+                first = Once.Count < 4096 && Once.Add(key); // also called from worker threads (shape measuring); capped (log scout)
             }
             if (first)
             {
@@ -126,7 +126,7 @@ namespace RavenfieldVR.Core
             bool first;
             lock (Once)
             {
-                first = Once.Add(key);
+                first = Once.Count < 4096 && Once.Add(key); // (capped: keys with names off the wire grew it for good; log scout)
             }
             if (first)
             {

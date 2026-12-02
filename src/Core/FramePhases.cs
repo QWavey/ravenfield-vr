@@ -14,6 +14,9 @@ namespace RavenfieldVR.Core
     /// </summary>
     internal static class FramePhases
     {
+        // (The numbers with a point: on a German Windows "13,30" broke tools/frame_report.py's comma-split line; util scout.)
+        private static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
+
         private struct Marker { }
 
         // One slot per marker: the start of each top-level phase, and of each step inside it (a slot's time runs to the next stamp).
@@ -206,7 +209,7 @@ namespace RavenfieldVR.Core
             }
             for (int i = 0; i < _phaseNames.Length; i++)
             {
-                s.Append(' ').Append(_phaseNames[i]).Append(' ').Append(_phaseMs[i].ToString("0.00"));
+                s.Append(' ').Append(_phaseNames[i]).Append(' ').Append(_phaseMs[i].ToString("0.00", Inv));
             }
             // The costliest steps whatever their phase (where a phase's time is spent).
             System.Array.Sort(_order, (a, b) => _ticks[b].CompareTo(_ticks[a]));
@@ -214,7 +217,7 @@ namespace RavenfieldVR.Core
             for (int k = 0; k < _order.Length && k < 10; k++)
             {
                 int slot = _order[k];
-                s.Append(' ').Append(_names[slot]).Append(' ').Append((_ticks[slot] * perMs).ToString("0.00")).Append(',');
+                s.Append(' ').Append(_names[slot]).Append(' ').Append((_ticks[slot] * perMs).ToString("0.00", Inv)).Append(',');
             }
             System.Array.Clear(_ticks, 0, _ticks.Length);
             Sorted.Clear();
@@ -230,8 +233,8 @@ namespace RavenfieldVR.Core
             for (int i = 0; i < Sorted.Count && i < 8; i++)
             {
                 CameraTime t = Sorted[i];
-                s.Append(' ').Append(t.Name).Append(' ').Append((t.Ticks * perMs).ToString("0.00")).Append(" ms (")
-                 .Append(((float)t.Renders / _frames).ToString("0.#")).Append("x),");
+                s.Append(' ').Append(t.Name).Append(' ').Append((t.Ticks * perMs).ToString("0.00", Inv)).Append(" ms (")
+                 .Append(((float)t.Renders / _frames).ToString("0.#", Inv)).Append("x),");
             }
             s.Append($" {Sorted.Count} camera(s) rendered");
             // The eyes' depth texture (copied from the game's camera): on, the forward renderer draws every opaque object once more per
@@ -254,7 +257,7 @@ namespace RavenfieldVR.Core
             s.Append("; the mod's costliest sections:");
             for (int i = 0; i < SortedSections.Count && i < 6; i++)
             {
-                s.Append(' ').Append(SortedSections[i].Name).Append(' ').Append((SortedSections[i].Ticks * perMs).ToString("0.00")).Append(',');
+                s.Append(' ').Append(SortedSections[i].Name).Append(' ').Append((SortedSections[i].Ticks * perMs).ToString("0.00", Inv)).Append(',');
             }
             foreach (KeyValuePair<string, SectionTime> kv in Sections)
             {
