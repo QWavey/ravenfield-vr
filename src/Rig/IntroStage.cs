@@ -150,7 +150,16 @@ namespace RavenfieldVR.Rig
                     {
                         return;
                     }
-                    Turn(now - _phaseStart);
+                    if (!Turn(now - _phaseStart))
+                    {
+                        // (No intro camera yet, or one looking straight down: waited for up to 3 s. Given up at once, the walkers kept the flat
+                        // stage's sideways walk; intro scout, 2026-12-02.)
+                        if (now - _phaseStart < 3f)
+                        {
+                            return;
+                        }
+                        Walkers.Clear();
+                    }
                     _phase = Walkers.Count > 0 ? Phase.Verifying : Phase.Done;
                     _phaseStart = now;
                     return;
@@ -182,23 +191,21 @@ namespace RavenfieldVR.Rig
 
         /// <summary>
         /// The walkers that moved get a new start in front of the view and face it, side by side as they were in
-        /// line, each passing a little beside the eye.
+        /// line, each passing a little beside the eye. False: no view to face yet (no intro camera, or one looking straight down).
         /// </summary>
-        private static void Turn(float elapsed)
+        private static bool Turn(float elapsed)
         {
             Camera cam = GameCamera();
             if (cam == null)
             {
-                Walkers.Clear();
-                return;
+                return false;
             }
             Vector3 eye = cam.transform.position;
             Vector3 forward = cam.transform.forward;
             forward.y = 0f;
             if (forward.sqrMagnitude < 1e-4f)
             {
-                Walkers.Clear();
-                return;
+                return false;
             }
             forward.Normalize();
             Vector3 right = Vector3.Cross(Vector3.up, forward);
@@ -216,7 +223,7 @@ namespace RavenfieldVR.Rig
             });
             if (Walkers.Count == 0)
             {
-                return;
+                return true;
             }
             // Keep their order across the old path: the leader stays the leader, a little ahead of the others.
             // Front first along their shared heading: a key per walker, so the comparison is consistent (measured along each
@@ -250,6 +257,7 @@ namespace RavenfieldVR.Rig
             {
                 VRManager.Instance.StartCoroutine(IntroShots());
             }
+            return true;
         }
 
         private static IEnumerator IntroShots()
