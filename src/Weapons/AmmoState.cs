@@ -389,6 +389,10 @@ namespace RavenfieldVR.Weapons
 
         public void Sync()
         {
+            if (Weapon == null)
+            {
+                return; // (a destroyed gun: its animator threw in OnAmmoChanged; ammo scout)
+            }
             if (!Participates)
             {
                 // Not the mod's to count (no ammo of its own, thrown, melee): an infinite magazine's -1 was written as 0,
@@ -410,6 +414,10 @@ namespace RavenfieldVR.Weapons
         /// <summary>Called after the game fired a round (Weapon.Shoot already decremented ammo).</summary>
         public void OnShot()
         {
+            if (Weapon == null)
+            {
+                return; // (a destroyed gun: its animator threw in OnAmmoChanged; ammo scout)
+            }
             if (!Participates)
             {
                 return;
