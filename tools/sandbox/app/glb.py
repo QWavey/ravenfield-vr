@@ -49,7 +49,7 @@ class Node:
 
     def triangles(self):
         """All triangles (n, 3, 3) in gun space, for picking."""
-        out = [p.positions[p.indices.reshape(-1, 3)] for p in self.primitives if len(p.indices)]
+        out = [p.positions[p.indices.reshape(-1, 3)] for p in self.primitives if len(p.indices) and len(p.indices) % 3 == 0]  # (not whole triangles: left out, not a numpy throw)
         return np.concatenate(out).astype(np.float64) if out else np.zeros((0, 3, 3))
 
 
@@ -96,6 +96,8 @@ def load(path):
             if stride == dtype.itemsize * n:
                 arr = np.frombuffer(binary, dtype=dtype, count=count * n, offset=base).reshape(count, n)
             else:
+                if count > 0 and base + (count - 1) * stride + dtype.itemsize * n > len(binary):
+                    raise ValueError(f'accessor {i} reaches past the binary chunk')  # (as_strided read past it: a cut-off file; sandbox scout)
                 arr = np.lib.stride_tricks.as_strided(np.frombuffer(binary, dtype=np.uint8, offset=base),
                                                       shape=(count, dtype.itemsize * n), strides=(stride, 1)).copy().view(dtype).reshape(count, n)
         if a.get('normalized') and dtype.kind in 'iu':
