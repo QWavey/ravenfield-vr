@@ -200,7 +200,9 @@ namespace RavenfieldVR.Rig
             vehicle = null;
             Seat best = null;
             float bestSqr = float.MaxValue;
-            int hits = Physics.OverlapSphereNonAlloc(palm, TouchRadius, _hits);
+            // (Solid colliders only: a vehicle's trigger volume (a mod's water or zone check, often far larger than its hull) let a squeeze
+            // in the air beside it get in; the climb's reach ignores them too.)
+            int hits = Physics.OverlapSphereNonAlloc(palm, TouchRadius, _hits, ~0, QueryTriggerInteraction.Ignore);
             Rigidbody lastBody = null;
             for (int k = 0; k < hits; k++)
             {
