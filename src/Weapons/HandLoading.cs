@@ -338,8 +338,8 @@ namespace RavenfieldVR.Weapons
                     continue;
                 }
                 VRHand other = sys.Rig.Hands[0] == h ? sys.Rig.Hands[1] : sys.Rig.Hands[0];
-                if (c.Live && c.Key != null && other.Held is MagazineProp mag && mag.Go != null && mag.Kind == PropKind.Magazine
-                    && mag.WeaponKey == c.Key && Applies(mag.Owner) && mag.Rounds < mag.Owner.Capacity) // (Applies: the setting on, not a machine gun's box or a clip; with ChamberByHand alone a round went into the magazine too)
+                if (c.Live && c.Key != null && other.Held is MagazineProp mag && mag.Go != null && !mag.OnRail && mag.Kind == PropKind.Magazine
+                    && mag.WeaponKey == c.Key && Applies(mag.Owner) && mag.Rounds < mag.Owner.Capacity) // (Applies: the setting on, not a machine gun's box or a clip; with ChamberByHand alone a round went into the magazine too; not on the rail, its top in the well, as a round is let out only off it)
                 {
                     Vector3 top = mag.Go.transform.TransformPoint(mag.TipLocal);
                     if (Vector3.Distance(Casings.CentreOf(c), top) < LoadReach)

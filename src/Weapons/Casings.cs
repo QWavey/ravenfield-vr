@@ -488,7 +488,14 @@ namespace RavenfieldVR.Weapons
         {
             if (held != null)
             {
-                Eject(held.ActiveWeapon, held.ActiveRig, Rig.VRRig.Instance != null ? Rig.VRRig.Instance.Dominant.Velocity : Vector3.zero, live, byHand);
+                Case c = Eject(held.ActiveWeapon, held.ActiveRig, Rig.VRRig.Instance != null ? Rig.VRRig.Instance.Dominant.Velocity : Vector3.zero, live, byHand);
+                if (c != null && c.Key != null)
+                {
+                    // Racked out and lost to the count: let go at the pouch, back to this gun's reserve, as a double barrel's dropped shell is
+                    // (Drop). It had no owner and went nowhere (hand-loading scout, 2026-12-02); cleared away it still gives nothing back.
+                    c.Owner = held.ActiveAmmo;
+                    c.PouchOnly = true;
+                }
             }
         }
 
@@ -509,13 +516,13 @@ namespace RavenfieldVR.Weapons
         /// <summary>The same out of a gun in the free hand (it threw none: a pistol beside a rifle fired with no brass, a pump's shell stayed in nowhere).</summary>
         internal static void Eject(Weapon weapon, WeaponRig rig, Rig.VRHand hand) => Eject(weapon, rig, hand != null ? hand.Velocity : Vector3.zero, false);
 
-        private static void Eject(Weapon weapon, WeaponRig rig, Vector3 hand, bool live, bool byHand = false)
+        private static Case Eject(Weapon weapon, WeaponRig rig, Vector3 hand, bool live, bool byHand = false)
         {
             // (Worked by hand, a gun with no casing particles throws its case too, from a guessed port; fired, it keeps the modder's choice.)
             bool particles = weapon != null && Ejects(weapon);
             if (rig == null || rig.GunBody == null || weapon == null || !particles && !byHand)
             {
-                return;
+                return null;
             }
             WeaponRigData d = rig.Data;
             Vector3 portAt = particles ? PortOf(weapon).position : rig.ToWorld(GuessedPort(d));
@@ -536,6 +543,7 @@ namespace RavenfieldVR.Weapons
             {
                 c.Key = d.Key; // (racked out and lost to the count: it is the gun's again when picked up and put into its chamber)
             }
+            return c;
         }
 
         /// <summary>Fired cases falling out of an opened cylinder or break-action, straight down out of the chambers.</summary>
