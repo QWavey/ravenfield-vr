@@ -4,6 +4,8 @@ Where the work stands, for whoever picks it up next, a compacted session include
 
 ## PAUSED 2026-12-02 ~14:45 (the user: "pause please we do the rest this evening"); run stopped at 82 of 85; 1.19.76 built, not installed, pushed
 
+Evening run (work-until-limit 85, from 14): DONE 10 (sampler: short looping clips, the retry's copy disposed), 9 (cache: sizes in the signature, root path, '' keys, no writes in play), 5 (intro turn waits 3 s for its camera). 4 left by design (PhysX pushes a partly sunk body out of terrain; fully under is handled). Still need the game or the user: 1, 2, 3 (a failed attach is left to the game's own handling; after a pass its local pose would need restoring, unknown without the game), 6, 7, 8.
+
 To fix this evening (all in Tasks 424; none tested in the game yet):
 1. Holster copy frame guess (HolsterDisplay.Build): a pistol taller than long stands on end; a pivot at the muzzle or the middle turns it backwards; a pivot over the bore rolls it upside down. Use the game's muzzle (CurrentMuzzle) once the play log's "Holster copy of" lines show it is the third-person one.
 2. A gun drawn before the gun hand was ever tracked shows at the game's first-person place before the eyes (HeldWeapon.BeforeRender !HasPose: hide its renderers or defer AttachHeld).
