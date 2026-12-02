@@ -19,6 +19,17 @@ changing the mod's analysis, or only some weapons: `python tools/sandbox/export.
 The Easy tab starts with a short "Start here" line. **Help** (the last item of the left bar) explains everything the
 program does; this file is the longer version.
 
+### Body view (Advanced -> Body)
+
+Where the weapons you carry hang, without the game: Ravenfield's own soldier (its mesh, its blue and red uniforms and the pose its
+bones are stored in, read from the game's files by `python tools/sandbox/extract_soldier.py`; the game is not started) with your
+loadout in its holsters, placed as the mod places them (BodyZones, HolsterDisplay), and a red soldier beside it as another player
+looks in multiplayer, the long gun he does not hold across his back and his sidearm at the thigh (NetAvatar). A copy rising over a
+head is drawn red and listed. **Measure as before the fix** shows the 1.19.73 measure, where a laser's beam or a far duplicate made a
+pistol a metre long and its copy floated over the head (the user's report of 2026-12-02); the button under the loadout sets that
+report's loadout. `python tools/sandbox/app/bodyview.py --check` prints the numbers and checks every exported weapon. The soldier's
+animation poses (idle, pistol, reload) are humanoid clips: the stored pose is shown until an in-game export bakes them.
+
 ## Use it
 
 ### Weapons and hands

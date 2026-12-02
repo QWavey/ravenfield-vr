@@ -316,6 +316,42 @@ def figure(eye, origin, color=(0.55, 0.58, 0.62, 1.0)):
     return glb.Node('figure', 'figure', parts), h
 
 
+# ---- the game's own soldier (tools/sandbox/extract_soldier.py) ----------------------------------------------------------------
+
+class Soldier:
+    """The game's soldier mesh in its stored pose, with the blue and red uniforms, and its bones (the humanoid map read off its tree:
+    Hips Bone, Spine Bone.001, Chest Bone.002 (the shoulders' parent), Neck Bone.003, Head Bone.004, RightUpperLeg Leg.R)."""
+    CHEST, RIGHT_UPPER_LEG = 'Bone.002', 'Leg.R'
+
+    def __init__(self, folder):
+        from PIL import Image
+        d = np.load(os.path.join(folder, 'soldier.npz'))
+        info = json.load(open(os.path.join(folder, 'soldier.json'), encoding='utf-8'))
+        self.height = float(info['height'])
+        self.bones = {k: np.array(v, np.float64) for k, v in info['bones'].items()}
+        idx = [d[k] for k in sorted(d.files) if k.startswith('indices')]
+        self.nodes = {}
+        for team in ('blue', 'red'):
+            img = Image.open(os.path.join(folder, team + '.png')).convert('RGBA')
+            mat = glb.Material('Actor ' + team, (1.0, 1.0, 1.0, 1.0), img, False, False)
+            prims = [glb.Primitive(d['positions'], d['normals'], d['uvs'], i, mat) for i in idx if len(i)]
+            self.nodes[team] = glb.Node('soldier ' + team, 'soldier', prims)
+
+    @staticmethod
+    def load(repo_data):
+        folder = os.path.join(os.path.dirname(repo_data), 'soldier')
+        if not os.path.isfile(os.path.join(folder, 'soldier.npz')):
+            return None
+        try:
+            return Soldier(folder)
+        except (OSError, ValueError, KeyError):
+            return None
+
+    @property
+    def eye(self):
+        return self.height - 0.13  # (the eyes about 13 cm under the top of the head)
+
+
 # ---- the scene -------------------------------------------------------------------------------------------------------------
 
 class BodyScene:
@@ -323,6 +359,7 @@ class BodyScene:
 
     def __init__(self, data_dir):
         self.data_dir = data_dir
+        self.soldier = Soldier.load(data_dir)  # (None: not extracted; plain figures then)
         self.weapon = None
         self.laser_hand = None
         self.right = None
@@ -333,7 +370,7 @@ class BodyScene:
         self.left_handed = False
         self.before_fix = False
         self.eye = 1.65
-        self.soldier_eye = 1.7
+        self.soldier_eye = self.soldier.eye if self.soldier is not None else 1.7
         self.held_slot = -1  # what the other player holds (not shown on him): -1 nothing
         self.draws = []
         self.lines = []
@@ -357,6 +394,8 @@ class BodyScene:
 
     def extra_nodes(self):
         out = [f for f, _ in self._figures]
+        if self.soldier is not None:
+            out += list(self.soldier.nodes.values())
         for w in self._weapons.values():
             out += list(w.nodes)
         return out
@@ -385,10 +424,26 @@ class BodyScene:
         self.draws, self.lines, self.report = [], [], []
         you = np.array([0.0, 0.0, 0.0])
         him = np.array([1.1, 0.0, 0.0])
-        fy, top_you = figure(self.eye, you)
-        fh, top_him = figure(self.soldier_eye, him, (0.42, 0.5, 0.4, 1.0))
-        self._figures = [(fy, top_you), (fh, top_him)]
-        self.draws += [(fy, np.eye(4)), (fh, np.eye(4))]
+        sol = self.soldier
+        if sol is not None:
+            # The game's soldiers: you in blue, scaled to your eye height; the other player in red, at the game's size.
+            k = (self.eye + 0.13) / sol.height
+            self._figures = []
+            mine = np.diag([k, k, k, 1.0])
+            mine[:3, 3] = you
+            his = np.eye(4)
+            his[:3, 3] = him
+            self.draws += [(sol.nodes['blue'], mine), (sol.nodes['red'], his)]
+            top_you, top_him = sol.height * k, sol.height
+            chest = him + sol.bones[Soldier.CHEST]
+            thigh = him + sol.bones[Soldier.RIGHT_UPPER_LEG]
+        else:
+            fy, top_you = figure(self.eye, you)
+            fh, top_him = figure(self.soldier_eye, him, (0.42, 0.5, 0.4, 1.0))
+            self._figures = [(fy, top_you), (fh, top_him)]
+            self.draws += [(fy, np.eye(4)), (fh, np.eye(4))]
+            chest = him + UP * (0.79 * (self.soldier_eye + 0.11))
+            thigh = him + UP * (0.53 * (self.soldier_eye + 0.11)) + RIGHT * 0.1
         for o, top in ((you, top_you), (him, top_him)):
             r = 0.25
             sq = [o + np.array(p) for p in ((-r, top, -r), (r, top, -r), (r, top, -r), (r, top, r), (r, top, r), (-r, top, r), (-r, top, r), (-r, top, -r))]
@@ -418,8 +473,6 @@ class BodyScene:
                 continue
             self._place(w, m, box, top_you, name)
         # Him: the carried copies.
-        chest = him + UP * (0.79 * (self.soldier_eye + 0.11))
-        thigh = him + UP * (0.53 * (self.soldier_eye + 0.11)) + RIGHT * 0.1
         self.report.append('Another player (multiplayer, what he carries):')
         for slot, on_back, bone in ((0, True, chest), (1, False, thigh)):
             w = weapons[slot] if slot < len(weapons) else None
