@@ -615,7 +615,7 @@ namespace RavenfieldVR.Weapons
             }
         }
 
-        public void BeforeRender(bool aiming)
+        public void BeforeRender(bool aiming, bool allowNear = true)
         {
             // (Destroyed this frame its root still reads alive until the frame's end: its camera, its texture given back, drew once more; scout.)
             if (_destroyed || !_shown || _root == null)
@@ -626,7 +626,8 @@ namespace RavenfieldVR.Weapons
             Vector3 eye = _rig.ToWorld(_eyePoint);
             float dist = Vector3.Distance(head.position, eye);
             // (Near the head and pointing along the look: a gun held close at a reload rendered the whole scene a second time for nobody.)
-            bool active = aiming || dist < 0.22f && Vector3.Dot(head.forward, _rig.AimWorld) > 0.6f;
+            // (Not the near test with the hand untracked: the gun stopped at the face still drew its lens; scope scout.)
+            bool active = aiming || allowNear && dist < 0.22f && Vector3.Dot(head.forward, _rig.AimWorld) > 0.6f;
             if (!active)
             {
                 _camera.enabled = false;
@@ -638,6 +639,10 @@ namespace RavenfieldVR.Weapons
             float magnification = Mathf.Max(1.5f, baseFov / Mathf.Max(1f, _fov > 0.5f ? _fov : _rig.Weapon.GetAimFov()));
             float lensAngle = 2f * Mathf.Atan(_radius / EyeRelief) * Mathf.Rad2Deg;
             float fov = Mathf.Clamp(lensAngle / magnification, 0.5f, 60f);
+            if (float.IsNaN(fov))
+            {
+                fov = 60f / 1.5f; // (a weapon's NaN aim FOV went through Max and Clamp to the camera every frame; scope scout)
+            }
             if (!Mathf.Approximately(fov, _lastFov))
             {
                 _lastFov = fov;

@@ -456,7 +456,7 @@ namespace RavenfieldVR.Weapons
             Vector3 source = muzzle.position + muzzle.forward * ahead;
             Vector3 m = head.InverseTransformPoint(source);
             Vector3 dir = head.InverseTransformDirection(muzzle.forward);
-            if (m.z < 0.02f)
+            if (!(m.z >= 0.02f)) // (a NaN too, as the glow's test turns it away: it went into the flash's place; lens scout)
             {
                 if (TellOnce(_toldBehind, w))
                 {
