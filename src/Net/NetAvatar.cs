@@ -28,6 +28,12 @@ namespace RavenfieldVR.Net
             public int Flags;
             public Vector3 HeadForward = Vector3.forward;
             public Vector3 Left, Right, Muzzle;
+            /// <summary>
+            /// His eyes' height over his feet as he told it (0: not told, an older build), and the scale up and down his places are drawn at
+            /// on this soldier: a tall player's hands and gun hung over the soldier's hands, a short one's under them (the user,
+            /// 2026-12-02: "make sure the weapons on the players all have the right position and not float in the air").
+            /// </summary>
+            public float HeadHeight, HeightScale = 1f;
             public Quaternion LeftRot = Quaternion.identity, RightRot = Quaternion.identity, MuzzleRot = Quaternion.identity;
             /// <summary>How far each hand's grip is squeezed (0 open, 1 a fist), eased here (see Fingers).</summary>
             public float GripL, GripR, GripNowL, GripNowR;
@@ -292,9 +298,12 @@ namespace RavenfieldVR.Net
                 p.SecondModelPos = w.transform.InverseTransformPoint(w.thirdPersonTransform.position);
                 p.SecondModelRot = Quaternion.Inverse(w.transform.rotation) * w.thirdPersonTransform.rotation;
             }
-            Vector3 root = a.Position() + p.SecondAt;
+            Vector3 root = a.Position() + Fit(p.SecondAt, p.HeightScale); // (at this soldier's height, as his hands)
             p.SecondCopy.transform.SetPositionAndRotation(root + p.SecondRot * Vector3.Scale(p.SecondModelPos, w.transform.lossyScale), p.SecondRot * p.SecondModelRot);
         }
+
+        /// <summary>A told place over his feet, scaled up and down to this soldier's height (sideways as told).</summary>
+        private static Vector3 Fit(Vector3 v, float heightScale) => new Vector3(v.x, v.y * heightScale, v.z);
 
         /// <summary>My own pose told (a VR player on his feet), thirty times a second with another player near.</summary>
         internal static void Tell(NetSession session)
@@ -361,6 +370,9 @@ namespace RavenfieldVR.Net
                 Out.SmallVector(Vector3.ClampMagnitude(second.Weapon.transform.position - origin, 4f));
                 Out.Rotation(second.Weapon.transform.rotation);
             }
+            // His eyes' height over his feet, in centimetres (last: an older build stops reading before it, and one that is not told it
+            // draws as before).
+            Out.UShort((ushort)Mathf.Clamp(Mathf.RoundToInt(Vector3.Dot(rig.Head.position - origin, Vector3.up) * 100f), 0, 300));
             session.Send(NetGame.VrPose, Out, false);
         }
 
@@ -410,6 +422,7 @@ namespace RavenfieldVR.Net
                 }
                 p.SecondShotsKnown = true;
             }
+            p.HeadHeight = r.Remaining >= 2 ? r.UShort() / 100f : 0f;
             // (Held to what an arm can do: a broken or made-up message does not throw a hand a kilometre off.)
             p.Left = Vector3.ClampMagnitude(p.Left, 3f);
             p.Right = Vector3.ClampMagnitude(p.Right, 3f);
@@ -472,20 +485,29 @@ namespace RavenfieldVR.Net
             {
                 p.Eased = true;
                 ease = 1f;
-                p.MuzzleNow = p.Muzzle;
+                p.MuzzleNow = Fit(p.Muzzle, p.HeightScale);
                 p.MuzzleRotNow = p.MuzzleRot;
                 p.LeftRotNow = p.LeftRot;
                 p.RightRotNow = p.RightRot;
             }
-            p.LeftNow = Vector3.Lerp(p.LeftNow, p.Left, ease);
+            // His places drawn at this soldier's height: scaled up and down by the soldier's eyes over his (held to 0.7-1.3), eased.
+            float scale = 1f;
+            Transform headBone = a.animator != null ? a.animator.GetBoneTransform(HumanBodyBones.Head) : null;
+            if (p.HeadHeight > 0.5f && headBone != null)
+            {
+                float soldierEyes = Vector3.Dot(headBone.position - origin, Vector3.up) + 0.13f; // (the eyes about 13 cm over the head bone)
+                scale = Mathf.Clamp(soldierEyes / p.HeadHeight, 0.7f, 1.3f);
+            }
+            p.HeightScale = Mathf.Lerp(p.HeightScale, scale, 1f - Mathf.Exp(-4f * Time.deltaTime));
+            p.LeftNow = Vector3.Lerp(p.LeftNow, Fit(p.Left, p.HeightScale), ease);
             // (OnAnimatorIK may run more than once a frame on a soldier with several IK layers: the frame let go stays let go.)
             if (p.IkOffFrame == Time.frameCount)
             {
                 __instance.SetHandIkEnabled(false, false);
                 return;
             }
-            p.RightNow = Vector3.Lerp(p.RightNow, p.Right, ease);
-            p.MuzzleNow = Vector3.Lerp(p.MuzzleNow, p.Muzzle, ease);
+            p.RightNow = Vector3.Lerp(p.RightNow, Fit(p.Right, p.HeightScale), ease);
+            p.MuzzleNow = Vector3.Lerp(p.MuzzleNow, Fit(p.Muzzle, p.HeightScale), ease);
             p.MuzzleRotNow = Quaternion.Slerp(p.MuzzleRotNow, p.MuzzleRot, ease);
             p.LeftRotNow = Quaternion.Slerp(p.LeftRotNow, p.LeftRot, ease);
             p.RightRotNow = Quaternion.Slerp(p.RightRotNow, p.RightRot, ease);
