@@ -131,6 +131,9 @@ if ($RemoveConfig) {
         $p = Join-Path $GameDir "BepInEx/config/$cfg"
         if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force }
     }
+    # (The mod's own config folder too, as the setup's uninstall removes it: the sandbox poses stayed when BepInEx was kept.)
+    $own = Join-Path $GameDir 'BepInEx/config/RavenfieldVR'
+    if (Test-Path -LiteralPath $own) { Remove-Item -LiteralPath $own -Recurse -Force }
 }
 
 if ($installedBepInEx) {
