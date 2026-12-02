@@ -210,6 +210,20 @@ if (Test-Path -LiteralPath (Join-Path $Source 'FLAT-EDITION.txt')) {
     }
     Write-Step 'Flat edition: VR is off (Multiplayer: F8 or the game menu)'
 }
+# The experimental settings start off with every install, as the setup does (ExperimentalOff): one switched on in the kept
+# settings is set off, the rest as it was (the script install kept LoadMagazinesByHand on; installer scout, 2026-12-02).
+$cfgFile = Join-Path $GameDir 'BepInEx/config/com.qwavey.ravenfieldvr.cfg'
+if (Test-Path -LiteralPath $cfgFile) {
+    $text = Get-Content -LiteralPath $cfgFile -Raw
+    foreach ($key in @('LoadMagazinesByHand')) {
+        if ($text -match "(?mi)^$key[ \t]*=[ \t]*true[ \t]*(?=\r?$)") {
+            $text = $text -replace "(?mi)^$key[ \t]*=[ \t]*true[ \t]*(?=\r?$)", "$key = false"
+            Set-Content -LiteralPath "$cfgFile.rfvr-new" -Value $text -Encoding UTF8 -NoNewline
+            Move-Item -LiteralPath "$cfgFile.rfvr-new" -Destination $cfgFile -Force
+            Write-Step "Set the experimental $key off (it starts off with every install; switch it on again in the settings)"
+        }
+    }
+}
 $script:completed = $true
 
 }
