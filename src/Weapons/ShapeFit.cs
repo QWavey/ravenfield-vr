@@ -225,6 +225,7 @@ namespace RavenfieldVR.Weapons
         private static Piece[] FitNow(string key, IEnumerable<Renderer> renderers, Matrix4x4 frameFromWorld, float slice, int maxPieces)
         {
             Piece[] pieces;
+            bool threw = false;
             try
             {
                 Points.Clear();
@@ -238,12 +239,14 @@ namespace RavenfieldVR.Weapons
             {
                 Log.WarnOnce("shapefit:" + key, $"Could not fit a physics shape for {key}: {e.Message}");
                 pieces = new Piece[0];
+                threw = true;
             }
             finally
             {
                 Points.Clear();
             }
-            if (key != null)
+            // (Nothing found is not kept: renderers still off at the first fit left the type on a box for the session; a throw is.)
+            if (key != null && (pieces.Length > 0 || threw))
             {
                 Cache[key] = pieces;
             }

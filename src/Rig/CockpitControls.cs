@@ -107,7 +107,10 @@ namespace RavenfieldVR.Rig
         private float _throttleClickAt;
         private Vector2 _stickTrimAtGrab;
 
-        private static float StickThrottle() => Mathf.Clamp(Input.VRGameInput.MoveStick.y, -1f, 1f);
+        private static float StickThrottle() => Clamp1(Input.VRGameInput.MoveStick.y);
+
+        /// <summary>-1 to 1, and NaN as 0 (Mathf.Clamp passes NaN through to the game's throttle).</summary>
+        private static float Clamp1(float v) => float.IsNaN(v) ? 0f : Mathf.Clamp(v, -1f, 1f);
         private Vector3 _stickStartLocal;
         private Vector3 _stickLocal; // the stick's last deflection (seat space), kept over a pause
         private bool _wasPaused;
@@ -356,7 +359,7 @@ namespace RavenfieldVR.Rig
                 }
                 else
                 {
-                    float value = Mathf.Clamp(_throttleAtGrab + (palm.z - _throttleZ0) / ThrottleThrow, -1f, 1f);
+                    float value = Clamp1(_throttleAtGrab + (palm.z - _throttleZ0) / ThrottleThrow);
                     // A notch at cruise, found by feel and held without effort: in under 6%, out only past 10% (a hand resting on its
                     // edge clicked in and out with its tremor; scout).
                     if (Mathf.Abs(value) < (_throttleShown == 0f ? 0.10f : 0.06f))

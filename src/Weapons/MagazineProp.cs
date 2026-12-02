@@ -647,13 +647,17 @@ namespace RavenfieldVR.Weapons
             {
                 shape = fitKey != null ? ShapeFit.Fit(fitKey, shown, go.transform.worldToLocalMatrix, 0.015f, 8) : new ShapeFit.Piece[0];
             }
+            bool ownBox = false;
             if (shape.Length == 0)
             {
                 shape = new[] { ShapeFit.BoxPiece(bounds.center, Vector3.Max(bounds.size, new Vector3(0.01f, 0.01f, 0.01f))) };
                 _boxShaped = true;
+                ownBox = true;
             }
             _colliders = ShapeFit.AddColliders(go, shape).ToArray();
-            if (_boxShaped && shape.Length == 1)
+            // (Only the box made here: a one-piece fit is the cache's, shared by every magazine of the type, and freeing one destroyed
+            // the others' shape; grip-fit scout, 2026-12-02.)
+            if (ownBox)
             {
                 _boxMesh = shape[0].MadeMesh; // (its own, in no cache: freed with it)
             }
