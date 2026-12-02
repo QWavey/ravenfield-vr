@@ -1532,11 +1532,15 @@ namespace RavenfieldVR.Weapons
                 {
                     continue;
                 }
-                Bounds wb = r.bounds;
+                // From the mesh's own box where it has one, through its own transform: the world box of a turned part, turned again into the
+                // root's frame, was larger than the part, and the drop lay on it a few centimetres over the ground (drops scout, 2026-12-02).
+                Mesh mesh = r is SkinnedMeshRenderer smr ? null : r.GetComponent<MeshFilter>()?.sharedMesh;
+                Matrix4x4 toRoot = mesh != null ? toLocal * r.transform.localToWorldMatrix : toLocal;
+                Bounds wb = mesh != null ? mesh.bounds : r.bounds;
                 Vector3 c = wb.center, e = wb.extents;
                 for (int i = 0; i < 8; i++)
                 {
-                    Vector3 p = toLocal.MultiplyPoint3x4(c + Vector3.Scale(e, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1)));
+                    Vector3 p = toRoot.MultiplyPoint3x4(c + Vector3.Scale(e, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1)));
                     if (!any)
                     {
                         b = new Bounds(p, Vector3.zero);
