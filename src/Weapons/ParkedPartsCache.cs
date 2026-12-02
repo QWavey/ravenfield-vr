@@ -55,7 +55,7 @@ namespace RavenfieldVR.Weapons
         internal static void Put(string key, Weapon analysed, List<int[]> paths)
         {
             if (analysed == null || analysed.gameObject.scene.IsValid() || analysed.transform.parent != null || key.IndexOf('\t') >= 0
-                || key.IndexOf('\n') >= 0)
+                || key.IndexOf('\n') >= 0 || key.IndexOf('\r') >= 0) // (a '\r' split the line when read back, and the entry was lost every session)
             {
                 return;
             }
@@ -83,6 +83,10 @@ namespace RavenfieldVR.Weapons
             if (!_dirty || Time.unscaledTime < _nextWrite)
             {
                 return;
+            }
+            if (Util.GameContext.InGame && !Util.GameContext.GameMenuOpen && !GameManager.IsPaused())
+            {
+                return; // (not in the middle of play: a write with the virus scanner on it took tens of ms; in a menu, a pause or at quit instead)
             }
             _nextWrite = Time.unscaledTime + 10f;
             Write();
@@ -210,6 +214,11 @@ namespace RavenfieldVR.Weapons
             }
             foreach (string part in s.Split(';'))
             {
+                if (part.Length == 0)
+                {
+                    paths.Add(new int[0]); // (the root itself is written as nothing: it failed the whole line; cache scout)
+                    continue;
+                }
                 string[] n = part.Split(',');
                 var p = new int[n.Length];
                 for (int i = 0; i < n.Length; i++)
@@ -261,6 +270,11 @@ namespace RavenfieldVR.Weapons
                     h = (h ^ name[i]) * 16777619;
                 }
                 h = (h ^ (uint)t.childCount) * 16777619;
+                // (Its size too, to the millimetre: a mod update that only resized a magazine kept its old parked parts; cache scout.)
+                Vector3 s = t.localScale;
+                h = (h ^ (uint)Mathf.RoundToInt(s.x * 1000f)) * 16777619;
+                h = (h ^ (uint)Mathf.RoundToInt(s.y * 1000f)) * 16777619;
+                h = (h ^ (uint)Mathf.RoundToInt(s.z * 1000f)) * 16777619;
             }
             return h;
         }
