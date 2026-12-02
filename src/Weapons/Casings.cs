@@ -737,12 +737,28 @@ namespace RavenfieldVR.Weapons
         /// <summary>A live round of the weapon <paramref name="d"/> (key <paramref name="key"/>, out of <paramref name="owner"/>'s reserve) made in a hand.</summary>
         internal static Case RoundInHand(WeaponRigData d, string key, AmmoState owner, Rig.VRHand hand)
         {
-            Case c = Spawn(KindOf(d), true, hand.Palm.position, hand.Palm.rotation, Vector3.zero, Vector3.zero);
+            Kind kind = KindOf(d);
+            Case c = Spawn(kind, true, hand.Palm.position, hand.Palm.rotation, Vector3.zero, Vector3.zero, KnownOwnRound(d, kind));
             c.Key = key;
             c.Owner = owner;
             Hold(c, hand);
             Follow(c, hand);
             return c;
+        }
+
+        /// <summary>
+        /// The gun's own live round or shell as found already (its ejects and press checks look for it while it is held), by its key: a round
+        /// taken from the pouch or thumbed out of its magazine was the mod's made one while the gun threw its own (Tasks 423 asked for the gun's
+        /// own everywhere; improve, 2026-12-02). Null: not found yet, or none of its own (the made one, as before).
+        /// </summary>
+        private static OwnShell KnownOwnRound(WeaponRigData d, Kind kind)
+        {
+            if (d == null || d.Key == null)
+            {
+                return null;
+            }
+            Dictionary<string, OwnShell> cache = kind == Kind.Shell ? OwnShells : OwnRounds;
+            return cache.TryGetValue(d.Key, out OwnShell own) && own != null && own.Mesh != null ? own : null;
         }
 
         /// <summary>What a live round of the weapon <paramref name="d"/> is drawn with (the pouch shows one, loaded by hand).</summary>
@@ -757,7 +773,8 @@ namespace RavenfieldVR.Weapons
         /// <summary>A live round of the weapon <paramref name="d"/> let out of a magazine's top, flying.</summary>
         internal static Case RoundOut(WeaponRigData d, string key, AmmoState owner, Vector3 position, Quaternion rotation, Vector3 velocity)
         {
-            Case c = Spawn(KindOf(d), true, position, rotation, velocity, Random.insideUnitSphere * 6f);
+            Kind kind = KindOf(d);
+            Case c = Spawn(kind, true, position, rotation, velocity, Random.insideUnitSphere * 6f, KnownOwnRound(d, kind));
             c.Key = key;
             c.Owner = owner;
             return c;
