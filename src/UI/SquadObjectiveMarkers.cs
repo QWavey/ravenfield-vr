@@ -209,6 +209,7 @@ namespace RavenfieldVR.UI
         private void Sync(SpawnPoint[] spawns)
         {
             _source = spawns;
+            _flags.RemoveAll(f => f.Root == null); // (destroyed by something else: kept, it stood for its spawn and no new one was made; markers scout)
             foreach (SpawnPoint spawn in spawns)
             {
                 if (spawn != null && FlagOf(spawn) == null)

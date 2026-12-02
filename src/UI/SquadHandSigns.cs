@@ -59,6 +59,10 @@ namespace RavenfieldVR.UI
                 _candidateSince = now;
                 return;
             }
+            if (!rig.Off.Tracked)
+            {
+                return; // (a moment out of tracking is no letting go: the held sign ordered again on its return; signs scout, 2026-12-02)
+            }
             HandSign sign = Detect(rig.Off, rig);
             if (sign != _candidate)
             {
