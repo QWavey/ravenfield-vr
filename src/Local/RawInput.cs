@@ -41,7 +41,8 @@ namespace RavenfieldVR.Local
     internal static class RawInput
     {
         private const int WM_INPUT = 0x00FF, GWLP_WNDPROC = -4, RID_INPUT = 0x10000003, RIM_TYPEMOUSE = 0, RIM_TYPEKEYBOARD = 1;
-        private const uint RIDEV_INPUTSINK = 0x00000100, RIDEV_NOLEGACY = 0x00000030, RIDEV_REMOVE = 0x00000001;
+        private const uint RIDEV_INPUTSINK = 0x00000100, RIDEV_NOLEGACY = 0x00000030, RIDEV_REMOVE = 0x00000001, RIDEV_DEVNOTIFY = 0x00002000;
+        private const int WM_INPUT_DEVICE_CHANGE = 0x00FE, GIDC_REMOVAL = 2;
 
         [StructLayout(LayoutKind.Sequential)]
         private struct RAWINPUTDEVICE
@@ -239,8 +240,8 @@ namespace RavenfieldVR.Local
         {
             var devices = new[]
             {
-                new RAWINPUTDEVICE { UsagePage = 1, Usage = 2, Flags = RIDEV_INPUTSINK | extra, Target = _window },
-                new RAWINPUTDEVICE { UsagePage = 1, Usage = 6, Flags = RIDEV_INPUTSINK | extra, Target = _window },
+                new RAWINPUTDEVICE { UsagePage = 1, Usage = 2, Flags = RIDEV_INPUTSINK | RIDEV_DEVNOTIFY | extra, Target = _window },
+                new RAWINPUTDEVICE { UsagePage = 1, Usage = 6, Flags = RIDEV_INPUTSINK | RIDEV_DEVNOTIFY | extra, Target = _window },
             };
             return RegisterRawInputDevices(devices, 2, (uint)Marshal.SizeOf(typeof(RAWINPUTDEVICE)));
         }
@@ -297,6 +298,7 @@ namespace RavenfieldVR.Local
             // (The devices forgotten: one unplugged between sessions kept its number, and the one plugged in after it got none a player read;
             // split scout, 2026-12-01.)
             Devices.Clear();
+            FreeOrders.Clear();
             _keyboards = _mice = 0;
         }
 
@@ -366,6 +368,21 @@ namespace RavenfieldVR.Local
 
         private static IntPtr Proc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam)
         {
+            if (msg == WM_INPUT_DEVICE_CHANGE && wParam.ToInt64() == GIDC_REMOVAL)
+            {
+                try
+                {
+                    lock (Gate)
+                    {
+                        Unplugged(lParam);
+                    }
+                }
+                catch (Exception e)
+                {
+                    Errors++;
+                    LastError = e.GetType().Name + ": " + e.Message;
+                }
+            }
             if (msg == WM_INPUT)
             {
                 Messages++;
@@ -391,6 +408,45 @@ namespace RavenfieldVR.Local
                 }
             }
             return CallWindowProc(_previous, hWnd, msg, wParam, lParam);
+        }
+
+        /// <summary>The numbers of keyboards and mice unplugged (a device plugged in after takes the lowest one: its player's again).</summary>
+        private static readonly List<(bool mouse, int order)> FreeOrders = new List<(bool, int)>();
+
+        private static int FreeOrder(bool mouse)
+        {
+            int best = -1;
+            for (int i = 0; i < FreeOrders.Count; i++)
+            {
+                if (FreeOrders[i].mouse == mouse && (best < 0 || FreeOrders[i].order < FreeOrders[best].order))
+                {
+                    best = i;
+                }
+            }
+            if (best < 0)
+            {
+                return mouse ? _mice++ : _keyboards++;
+            }
+            int order = FreeOrders[best].order;
+            FreeOrders.RemoveAt(best);
+            return order;
+        }
+
+        /// <summary>
+        /// A keyboard or mouse unplugged: forgotten with whatever it held, and its number kept for the next one plugged in. Kept, a key held as it
+        /// was pulled walked its player on for good, and the one plugged back in (a new handle) got a number no player reads (split scout,
+        /// 2026-12-02). Under <see cref="Gate"/>.
+        /// </summary>
+        private static void Unplugged(IntPtr device)
+        {
+            if (Devices.TryGetValue(device, out RawDevice d))
+            {
+                Devices.Remove(device);
+                FreeOrders.Add((d.IsMouse, d.Order));
+                Array.Clear(d.Keys, 0, d.Keys.Length); // (and let go, for a reader that still has it)
+                d.Left = d.Right = d.Middle = d.X1 = d.X2 = false;
+                d.Delta = Vector2.zero;
+            }
         }
 
         private static void Read(IntPtr handle)
@@ -467,7 +523,7 @@ namespace RavenfieldVR.Local
             }
             if (!Devices.TryGetValue(device, out RawDevice d))
             {
-                d = new RawDevice { Handle = device, IsMouse = mouse, Order = mouse ? _mice++ : _keyboards++ };
+                d = new RawDevice { Handle = device, IsMouse = mouse, Order = FreeOrder(mouse) };
                 Devices[device] = d;
             }
             d.LastActive = Environment.TickCount / 1000f; // (not Unity's clock: the window's messages may come on a thread of their own)

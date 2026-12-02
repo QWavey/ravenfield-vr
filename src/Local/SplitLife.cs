@@ -174,6 +174,16 @@ namespace RavenfieldVR.Local
             _smallRight = new GUIStyle(_small) { alignment = TextAnchor.MiddleRight };
         }
 
+        /// <summary>
+        /// A player with no pad and no keyboard to play with: in VR the keyboards are not read, in flat play none of its number has been
+        /// heard yet (one is, from its first key).
+        /// </summary>
+        private static bool NoInput(SplitPlayer p) => p.KeysPair >= 0 && (Runtime.OpenVRRuntime.Running || RawInput.Nth(false, p.KeysPair) == null);
+
+        private static string ConnectLine(SplitPlayer p, string name) => Runtime.OpenVRRuntime.Running
+            ? $"{name}: connect a controller (number {SplitPlayers.PadOf(p) + 1})."
+            : $"{name}: connect a controller (number {SplitPlayers.PadOf(p) + 1}), or press a key on keyboard {p.KeysPair + 1}.";
+
         private static void Box(Rect r, Color c)
         {
             Color was = GUI.color;
@@ -209,6 +219,12 @@ namespace RavenfieldVR.Local
                     : now - p.DiedAt < RespawnDelay ? $"{name}: down"
                     : $"{name}: down.   Fire / Space / A: back in   ({(p.SpawnAtFlag ? "at the nearest flag" : "beside player 1")}; Q / Y to change)";
                 GUI.Label(new Rect(r.x + 20f, r.center.y - 14f, r.width - 40f, 30f), line, _small);
+                if (NoInput(p))
+                {
+                    // (Its pad dropped and no keyboard of its number heard: nothing could bring it back in, and nothing said so in flat
+                    // play; split scout, 2026-12-02.)
+                    GUI.Label(new Rect(r.x + 20f, r.center.y + 24f, r.width - 40f, 40f), ConnectLine(p, name), _small);
+                }
                 Stats(p, r);
                 return;
             }
@@ -221,9 +237,9 @@ namespace RavenfieldVR.Local
                 GUI.Label(new Rect(r.center.x - s, r.center.y - s, s * 2f, s * 2f), "X", p.KillMark ? _killMark : _hitMark);
                 GUI.color = Color.white;
             }
-            if (p.KeysPair >= 0 && Runtime.OpenVRRuntime.Running)
+            if (NoInput(p))
             {
-                GUI.Label(new Rect(r.x + 20f, r.center.y + 24f, r.width - 40f, 40f), $"{name}: connect a controller (number {SplitPlayers.PadOf(p) + 1}).", _small);
+                GUI.Label(new Rect(r.x + 20f, r.center.y + 24f, r.width - 40f, 40f), ConnectLine(p, name), _small);
             }
             // Health: a bar, green to red.
             float hp = Mathf.Clamp01(a.health / Mathf.Max(1f, a.maxHealth));
