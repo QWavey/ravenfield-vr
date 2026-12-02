@@ -1296,7 +1296,7 @@ namespace RavenfieldVR.Rig
                 // The fire button right by the hands (the user, 2026-11-15: "bring the red button a little bit nearer to the hands"; it sat
                 // 20 cm over the right wheel): at the wheels' height beside the elevation wheel's inner rim, a palm's width from it; with
                 // the steering wheel between the handwheels, outside the elevation wheel instead.
-                FireControl(SteersByWheel(_seat) ? new Vector3(apart + 0.21f, -0.3f, 0.31f) : new Vector3(apart - 0.21f, -0.3f, 0.31f));
+                FireControl(SteersByWheel(_seat) ? new Vector3(Mathf.Min(apart + 0.21f, roomRight - 0.06f), -0.3f, 0.31f) : new Vector3(apart - 0.21f, -0.3f, 0.31f)); // (inside the wall: past it a hand outside the hull fired; cabin scout)
                 AmmoReadout();
                 RangeControl(new Vector3(0.15f, -0.205f, 0.405f));
                 if (_seat.IsDriverSeat())
@@ -2762,7 +2762,9 @@ namespace RavenfieldVR.Rig
             {
                 Vector3 across = Vector3.Cross(up, aim).normalized;
                 Vector3 next = TurretGrip.Rotate(aim, across, -degrees * (30f / 360f));
-                if (Vector3.Angle(Vector3.ProjectOnPlane(next, up), next) < 60f)
+                // (Or nearer level than now: a gun already over 60 degrees could not be cranked down at all; cabin scout.)
+                float nextUp = Vector3.Angle(Vector3.ProjectOnPlane(next, up), next);
+                if (nextUp < 60f || nextUp < Vector3.Angle(Vector3.ProjectOnPlane(aim, up), aim))
                 {
                     aim = next;
                 }
