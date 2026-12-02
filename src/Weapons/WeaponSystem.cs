@@ -565,7 +565,10 @@ namespace RavenfieldVR.Weapons
             }
             try
             {
-                Second?.BeforeRender();
+                if (Second != null && (Held == null || Second.Weapon != Held.Weapon))
+                {
+                    Second.BeforeRender(); // (not the gun the gun hand has just been given: the free glove snapped to it for a frame; draw scout)
+                }
             }
             catch (System.Exception e)
             {
