@@ -212,7 +212,7 @@ namespace RavenfieldVR.Weapons
         }
 
         private const float ScopeEyeRelief = 0.08f;
-        private static readonly Regex ScopeName = new Regex(@"scope|optic|telescop|ocular|eyepiece|(^|[^a-z])lens|acog|pso|leupold|nightforce|vortex|kahles|elcan|specter|(^|[^a-z])zf\s?\d", RegexOptions.IgnoreCase);
+        private static readonly Regex ScopeName = new Regex(@"scope(?!d)|optic|telescop|ocular|eyepiece|(^|[^a-z])lens|acog|(^|[^a-z])pso|leupold|nightforce|vortex|kahles|elcan|specter|(^|[^a-z])zf\s?\d", RegexOptions.IgnoreCase);
 
         /// <summary>
         /// Weapons with a 2D scope overlay: in flat play the overlay replaces the view, so the aim animation never had
