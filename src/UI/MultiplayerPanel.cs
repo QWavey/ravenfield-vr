@@ -82,6 +82,26 @@ namespace RavenfieldVR.UI
                 List<LobbyInfo> lobbies = Multiplayer.Lobbies;
                 shown = shown * 31 + (lobbies != null ? lobbies.Count * 7 + lobbies.Sum(l => (int)(l.Id & 0x7fffffff) + l.Players) : 0) + (Multiplayer.ListStatus ?? "").GetHashCode();
             }
+            // The invitations as they are (one ten minutes old let go: it kept its Join until something else changed), and while the friends
+            // show, who is online, read every 5 s (a friend coming online did not show until another change; panel scout, 2026-12-02).
+            Multiplayer.Invitations.RemoveAll(i => Time.unscaledTime - i.At > 600f);
+            foreach (Multiplayer.Invitation inv in Multiplayer.Invitations)
+            {
+                shown = shown * 31 + (int)(inv.Lobby & 0x7fffffff);
+            }
+            if (Multiplayer.Active && Multiplayer.OverSteam)
+            {
+                if (Time.unscaledTime >= _nextFriendLook)
+                {
+                    _nextFriendLook = Time.unscaledTime + 5f;
+                    _friendsShown = 0;
+                    foreach (SteamLobbies.Friend f in Multiplayer.OnlineFriends())
+                    {
+                        _friendsShown = _friendsShown * 31 + (int)(f.Id & 0x7fffffff) + (f.InRavenfield ? 1 : 0);
+                    }
+                }
+                shown = shown * 31 + _friendsShown;
+            }
             if (Multiplayer.Active)
             {
                 foreach (NetPlayer p in Multiplayer.Session.Players)
@@ -303,6 +323,8 @@ namespace RavenfieldVR.UI
         }
 
         private int _friendPage;
+        private float _nextFriendLook;
+        private int _friendsShown;
         private const int FriendsPerPage = 5;
 
         /// <summary>Friends online, each invited with one press, the ones playing Ravenfield first (no overlay needed in the headset).</summary>
