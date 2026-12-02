@@ -263,6 +263,7 @@ namespace RavenfieldVR.Net
             session.Joined -= OnJoined;
             session.Left -= OnLeft;
             Application.onBeforeRender -= FlatBeforeRender;
+            PendingDrops.Clear(); // (another session's: an entry keyed by an old player's id showed in the next one's match)
             _session = null;
             NetSpots.Clear();
             NetVoice.Shutdown();
@@ -1450,7 +1451,13 @@ namespace RavenfieldVR.Net
                     StartTold.Add(told.Id);
                 }
                 Clear(false);
+                // (The last match's end forgotten: a restart on the same map has no scene change, and the old winner went on being told
+                // and was shown as the new match loaded; match scout, 2026-12-02.)
+                _ended = false;
+                _winner = 0;
+                _matchTold = 0;
                 // (Until the new scene is there the old one's soldiers are still in the game's lists: not told as the new match's.)
+                _loadingSince = -1f; // (the 90 s guard from this start, not from a load before it)
                 _loading = true;
             }
             catch (Exception e)
@@ -1543,6 +1550,7 @@ namespace RavenfieldVR.Net
             // (The joined player's own choice of side: the host's, or against him; Multiplayer.OtherSide, from his panel.)
             p.playerTeam = Multiplayer.OtherSide ? 1 - Mathf.Clamp(team, 0, 1) : team;
             Clear(false);
+            _loadingSince = -1f; // (a new start during a load: the 90 s guard counted from the first and let go mid-load; match scout)
             _loading = true;
             _startingFromNet = true;
             try
