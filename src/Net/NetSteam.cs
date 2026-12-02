@@ -228,9 +228,43 @@ namespace RavenfieldVR.Net
     {
         private const string Mark = "rfvr", MarkValue = "1";
 
-        private readonly CallResult<LobbyCreated_t> _created = CallResult<LobbyCreated_t>.Create();
         private readonly CallResult<LobbyMatchList_t> _listed = CallResult<LobbyMatchList_t>.Create();
-        private readonly CallResult<LobbyEnter_t> _entered = CallResult<LobbyEnter_t>.Create();
+
+        /// <summary>
+        /// The newest lobby request (a Create or Join) or leaving: an answer to an older one is stale, its lobby left at once and the one in
+        /// use untouched. One shared answer slot per kind dropped the first request's answer when a second came (its lobby stayed joined, or
+        /// a made lobby stayed listed with no game behind it), and a late join answer took over the lobby of a game hosted since, which the
+        /// caller's stale path then left: the hosted game had no lobby (lobby scout, 2026-12-02).
+        /// </summary>
+        private int _serial;
+        private readonly List<IDisposable> _calls = new List<IDisposable>();
+
+        /// <summary>A request's own answer slot, kept until <see cref="Dispose"/> (Steam's dispatcher holds it while it waits).</summary>
+        private CallResult<T> NewCall<T>()
+        {
+            if (_calls.Count > 16)
+            {
+                _calls.RemoveAll(c => c is CallResult<LobbyCreated_t> a && !a.IsActive() || c is CallResult<LobbyEnter_t> b && !b.IsActive());
+            }
+            CallResult<T> call = CallResult<T>.Create();
+            _calls.Add(call);
+            return call;
+        }
+
+        /// <summary>A lobby a stale answer entered or made: left, quietly.</summary>
+        private static void LeaveQuietly(ulong lobby)
+        {
+            try
+            {
+                if (lobby != 0)
+                {
+                    SteamMatchmaking.LeaveLobby(new CSteamID(lobby));
+                }
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        }
         private readonly Callback<GameLobbyJoinRequested_t> _joinRequested;
         private readonly Callback<LobbyChatUpdate_t> _chat;
         private readonly Callback<LobbyInvite_t> _invited;
@@ -339,7 +373,14 @@ namespace RavenfieldVR.Net
         /// <summary>An invitation into this player's lobby sent to one friend; his game shows it (this mod's own prompt in the headset).</summary>
         public bool InviteFriend(ulong friend)
         {
-            return Current != 0 && SteamMatchmaking.InviteUserToLobby(new CSteamID(Current), new CSteamID(friend));
+            try
+            {
+                return Current != 0 && SteamMatchmaking.InviteUserToLobby(new CSteamID(Current), new CSteamID(friend));
+            }
+            catch (InvalidOperationException)
+            {
+                return false; // (Steam closed while the invite list was open; lobby scout)
+            }
         }
 
         public static string FriendName(ulong id)
@@ -375,10 +416,20 @@ namespace RavenfieldVR.Net
                 return;
             }
             Leave();
+            int serial = ++_serial;
             SteamAPICall_t call = SteamMatchmaking.CreateLobby(
                 hidden ? ELobbyType.k_ELobbyTypePrivate : friendsOnly ? ELobbyType.k_ELobbyTypeFriendsOnly : ELobbyType.k_ELobbyTypePublic, maxPlayers);
-            _created.Set(call, (result, ioFailure) =>
+            NewCall<LobbyCreated_t>().Set(call, (result, ioFailure) =>
             {
+                if (serial != _serial)
+                {
+                    if (!ioFailure && result.m_eResult == EResult.k_EResultOK)
+                    {
+                        LeaveQuietly(result.m_ulSteamIDLobby); // (made after it was given up: never listed with no game behind it)
+                    }
+                    done(0, "given up");
+                    return;
+                }
                 if (ioFailure || result.m_eResult != EResult.k_EResultOK)
                 {
                     done(0, ioFailure ? "Steam did not answer" : "Steam refused the lobby (" + result.m_eResult.ToString().Replace("k_EResult", "") + ")");
@@ -398,7 +449,13 @@ namespace RavenfieldVR.Net
         {
             if (Current != 0 && Owner)
             {
-                SteamMatchmaking.SetLobbyData(new CSteamID(Current), key, value ?? "");
+                try
+                {
+                    SteamMatchmaking.SetLobbyData(new CSteamID(Current), key, value ?? "");
+                }
+                catch (InvalidOperationException)
+                {
+                }
             }
         }
 
@@ -416,7 +473,17 @@ namespace RavenfieldVR.Net
         }
 
         /// <summary>A line of the lobby this player is in, as Steam has it now ("" with none).</summary>
-        public string Get(string key) => Current != 0 ? SteamMatchmaking.GetLobbyData(new CSteamID(Current), key) : "";
+        public string Get(string key)
+        {
+            try
+            {
+                return Current != 0 ? SteamMatchmaking.GetLobbyData(new CSteamID(Current), key) : "";
+            }
+            catch (InvalidOperationException)
+            {
+                return "";
+            }
+        }
 
         private static int Number(CSteamID lobby, string key) => int.TryParse(SteamMatchmaking.GetLobbyData(lobby, key), out int v) ? v : 0;
 
@@ -428,10 +495,20 @@ namespace RavenfieldVR.Net
                 done(null, "Steam is not running");
                 return;
             }
-            SteamMatchmaking.AddRequestLobbyListStringFilter(Mark, MarkValue, ELobbyComparison.k_ELobbyComparisonEqual);
-            SteamMatchmaking.AddRequestLobbyListDistanceFilter(ELobbyDistanceFilter.k_ELobbyDistanceFilterWorldwide);
-            SteamMatchmaking.AddRequestLobbyListResultCountFilter(60);
-            _listed.Set(SteamMatchmaking.RequestLobbyList(), (result, ioFailure) =>
+            SteamAPICall_t request;
+            try
+            {
+                SteamMatchmaking.AddRequestLobbyListStringFilter(Mark, MarkValue, ELobbyComparison.k_ELobbyComparisonEqual);
+                SteamMatchmaking.AddRequestLobbyListDistanceFilter(ELobbyDistanceFilter.k_ELobbyDistanceFilterWorldwide);
+                SteamMatchmaking.AddRequestLobbyListResultCountFilter(60);
+                request = SteamMatchmaking.RequestLobbyList();
+            }
+            catch (InvalidOperationException)
+            {
+                done(null, "Steam is not running");
+                return;
+            }
+            _listed.Set(request, (result, ioFailure) =>
             {
                 if (ioFailure)
                 {
@@ -474,9 +551,19 @@ namespace RavenfieldVR.Net
                 return;
             }
             Leave();
-            _entered.Set(SteamMatchmaking.JoinLobby(new CSteamID(lobby)), (result, ioFailure) =>
+            int serial = ++_serial;
+            NewCall<LobbyEnter_t>().Set(SteamMatchmaking.JoinLobby(new CSteamID(lobby)), (result, ioFailure) =>
             {
                 const uint success = 1; // EChatRoomEnterResponse.k_EChatRoomEnterResponseSuccess
+                if (serial != _serial)
+                {
+                    if (!ioFailure && result.m_EChatRoomEnterResponse == success)
+                    {
+                        LeaveQuietly(result.m_ulSteamIDLobby); // (entered after it was given up: left, the lobby in use kept)
+                    }
+                    done(0, "given up");
+                    return;
+                }
                 if (ioFailure || result.m_EChatRoomEnterResponse != success)
                 {
                     done(0, ioFailure ? "Steam did not answer" : EnterProblem(result.m_EChatRoomEnterResponse));
@@ -563,6 +650,7 @@ namespace RavenfieldVR.Net
 
         public void Leave()
         {
+            _serial++; // (an answer still on its way is stale now)
             if (Current != 0)
             {
                 try
@@ -587,9 +675,12 @@ namespace RavenfieldVR.Net
         public void Dispose()
         {
             Leave();
-            _created.Dispose();
+            foreach (IDisposable call in _calls)
+            {
+                call.Dispose();
+            }
+            _calls.Clear();
             _listed.Dispose();
-            _entered.Dispose();
             _joinRequested.Dispose();
             _chat.Dispose();
             _invited.Dispose();

@@ -1372,6 +1372,25 @@ namespace RavenfieldVR.Weapons
                     }
                     return;
                 }
+                try
+                {
+                    RequestPicture(shot, rt);
+                }
+                catch (Exception e)
+                {
+                    // (Refused at once (a lost device, a texture gone): its picture is let go and counted as missing, or it leaked and the
+                    // count never reached zero; GunVolume scout, 2026-12-02.)
+                    Log.WarnOnce("slidemeasure-request", "A slide measurement's read-back was refused: " + e.Message);
+                    RenderTexture.ReleaseTemporary(rt);
+                    pictures[shot] = null;
+                    if (--left == 0)
+                    {
+                        Finish();
+                    }
+                }
+            }
+            void RequestPicture(int shot, RenderTexture rt)
+            {
                 AsyncGPUReadback.Request(rt, 0, TextureFormat.RGBA32, request =>
                 {
                     Color32[] pixels = null;
