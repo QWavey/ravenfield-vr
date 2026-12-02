@@ -1236,6 +1236,12 @@ namespace RavenfieldVR.Net
                 // (Slung flatter across the back: at 35 degrees off upright a rifle or launcher stood half a metre over his head and read as a gun
                 // floating above him; the user, 2026-12-02: "weapons on other players are floating in the air over the character".)
                 Vector3 wantAlong = onBack ? (up * 0.62f + right * 0.78f).normalized : -up;
+                if (onBack)
+                {
+                    // (A launcher too long for the back's height lies flatter: from a hand over the chest to 20 cm over his feet.)
+                    float span = Vector3.Dot(bone.position - a.transform.position, up) + 0.25f - 0.2f;
+                    wantAlong = RavenfieldVR.Weapons.ModelBox.FitUpright(wantAlong, 2f * Mathf.Max(e.x, Mathf.Max(e.y, e.z)), span, right);
+                }
                 Vector3 wantThin = onBack ? -forward : right;
                 Quaternion turn = Quaternion.LookRotation(wantAlong, wantThin) * Quaternion.Inverse(Quaternion.LookRotation(along, thin));
                 float halfLength = Mathf.Max(e.x, Mathf.Max(e.y, e.z));

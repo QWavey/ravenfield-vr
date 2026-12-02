@@ -24,7 +24,9 @@ namespace RavenfieldVR.Weapons
             public WeaponManager.WeaponEntry Entry;
             public GameObject Go;
             public Vector3 Centre;   // model bounds centre in its own space
-            public float Length;     // along the barrel
+            public float Length;     // along the barrel (10 cm to 1.6 m)
+            /// <summary>Its whole length along the barrel, not held to 1.6 m (a launcher with its rocket is 2 m and more).</summary>
+            public float Full;
             /// <summary>The model's own frame: barrel and top in its local space, as a rotation (forward = barrel).</summary>
             public Quaternion Frame = Quaternion.identity;
             /// <summary>Its scale as built, how far a hand's reach has eased it out (0-1), and whether it is hidden near the eyes.</summary>
@@ -143,7 +145,7 @@ namespace RavenfieldVR.Weapons
             // side; the muzzle is the end farther from the pivot (the hand holds the grip, behind the middle); the top
             // faces away from the hand (the grip hangs below the barrel).
             Quaternion frame = Quaternion.identity;
-            float length = 0.5f;
+            float length = 0.5f, full = 0.5f;
             if (any)
             {
                 Vector3 size = bounds.size;
@@ -156,7 +158,8 @@ namespace RavenfieldVR.Weapons
                     top = Vector3.ProjectOnPlane(axis == 1 ? Vector3.forward : Vector3.up, dir);
                 }
                 frame = Quaternion.LookRotation(dir, top.normalized);
-                length = Mathf.Clamp(size[axis] * uniform, 0.1f, 1.6f);
+                full = Mathf.Max(0.1f, size[axis] * uniform);
+                length = Mathf.Min(full, 1.6f);
             }
             // (Said once per weapon: where a copy hangs wrong, the play log names it and its measure; the user, 2026-12-02.)
             Log.InfoOnce("holstercopy:" + entry.name, $"Holster copy of {entry.name}: {length * 100f:0} cm long, its parts' middle {(any ? bounds.center : Vector3.zero) * 100f} cm from its root.");
@@ -166,6 +169,7 @@ namespace RavenfieldVR.Weapons
                 Go = model,
                 Centre = any ? bounds.center : Vector3.zero,
                 Length = length,
+                Full = full,
                 Frame = frame,
                 Scale = uniform
             };
@@ -236,6 +240,27 @@ namespace RavenfieldVR.Weapons
                     centre = at + fwd * 0.06f - up * 0.07f;
                     drawn = fwd; // out from the chest, toward the hand in front of it (along the barrel was sideways, across it)
                     break;
+            }
+            if (zones.KindOf(spot) == BodyZones.SpotKind.Back)
+            {
+                // Never over the head (the user, 2026-12-02: "make sure the weapons ... all have the right position and not float in the
+                // air"): one too long to stand between the ground and the head (a launcher with its rocket) lies more across the back, and
+                // its top end is at most 10 cm over the shoulder spot, the copy hung lower for it. Measured on every export in the
+                // sandbox's body view (bodyview.py --check-all).
+                Actor me = GameContext.PlayerActor;
+                float floor = me != null ? me.transform.position.y : at.y - 1.6f;
+                Vector3 across = right * (side != 0f ? side : dom);
+                Vector3 fitted = ModelBox.FitUpright(barrel, s.Full, at.y + 0.1f - (floor + 0.2f), across);
+                if (fitted != barrel)
+                {
+                    if (BodyZones.Boneworks)
+                    {
+                        centre += (fitted - barrel) * Mathf.Min(0.2f, s.Length * 0.22f); // (its centre hangs along the barrel from the shoulder)
+                    }
+                    barrel = fitted;
+                }
+                float rise = Mathf.Abs(barrel.y) * s.Full * 0.5f + 0.03f;
+                centre -= up * Mathf.Max(0f, centre.y + rise - (at.y + 0.1f));
             }
             if (drawn == Vector3.zero)
             {

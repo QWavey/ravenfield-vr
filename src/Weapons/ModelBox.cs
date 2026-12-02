@@ -13,13 +13,37 @@ namespace RavenfieldVR.Weapons
     /// </summary>
     internal static class ModelBox
     {
-        /// <summary>A line, not a part: its longest side over 25 cm and both others under 1.5 cm (a laser's beam, a tracer).</summary>
+        /// <summary>
+        /// Not a part of a gun: a line (its longest side over 25 cm and its middle side under 1.5 cm: a laser's beam, a tracer) or a sheet
+        /// (two sides over a metre: a scope's picture plane or a backdrop; the RPG-7's "7Plane" is 3.2 m square, the AT-1K's scope 1.6 m).
+        /// </summary>
         internal static bool IsBeam(Vector3 size)
         {
             float a = Mathf.Abs(size.x), b = Mathf.Abs(size.y), c = Mathf.Abs(size.z);
             float longest = Mathf.Max(a, Mathf.Max(b, c));
             float thick = a + b + c - longest - Mathf.Min(a, Mathf.Min(b, c)); // the middle side
-            return longest > 0.25f && thick < 0.015f;
+            return longest > 0.25f && thick < 0.015f || thick > 1f;
+        }
+
+        /// <summary>
+        /// A long weapon's line tipped toward the level until its height fits in <paramref name="span"/> metres (it lies more across the
+        /// back): which way it goes sideways and back is kept; <paramref name="across"/> when it went straight up or down. The sandbox's
+        /// body view uses the same rule (fit_upright).
+        /// </summary>
+        internal static Vector3 FitUpright(Vector3 direction, float length, float span, Vector3 across)
+        {
+            Vector3 d = direction.normalized;
+            if (length <= 1e-4f || span <= 0f || length * Mathf.Abs(d.y) <= span)
+            {
+                return direction;
+            }
+            float y = Mathf.Sign(d.y) * Mathf.Min(1f, span / length);
+            Vector3 flat = new Vector3(d.x, 0f, d.z);
+            if (flat.sqrMagnitude < 1e-8f)
+            {
+                flat = new Vector3(across.x, 0f, across.z);
+            }
+            return (flat.normalized * Mathf.Sqrt(Mathf.Max(0f, 1f - y * y)) + Vector3.up * y).normalized;
         }
 
         private static readonly List<Bounds> Parts = new List<Bounds>();

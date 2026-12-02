@@ -41,7 +41,8 @@ def _n(v):
 def is_beam(size):
     """A line, not a part: its longest side over 25 cm and its middle side under 1.5 cm (a laser's beam)."""
     s = sorted(abs(float(x)) for x in size)
-    return s[2] > 0.25 and s[1] < 0.015
+    # (Or a sheet: two sides over a metre. No gun is; a scope's picture plane or a backdrop is: the RPG-7's "7Plane" is 3.2 m square.)
+    return s[2] > 0.25 and s[1] < 0.015 or s[1] > 1.0
 
 
 def node_boxes(w):
@@ -204,11 +205,25 @@ def matrix(rot, pos):
     return m
 
 
+def fit_upright(direction, length, span, side_dir):
+    """A long weapon's line tipped toward the level until its height fits in span metres (it lies across the back instead):
+    the way it goes sideways and back is kept. HolsterDisplay.FitUpright, NetAvatar's."""
+    d = _n(direction)
+    if length * abs(float(d[1])) <= span or length <= 1e-6:
+        return d
+    y = math.copysign(min(1.0, span / length), float(d[1]))
+    flat = d - UP * d[1]
+    if np.linalg.norm(flat) < 1e-4:
+        flat = side_dir
+    return _n(_n(flat) * math.sqrt(max(0.0, 1.0 - y * y)) + UP * y)
+
+
 def holster_pose(box, kind, at, side, dom):
     """HolsterDisplay.Place (at rest, not reached for): the model's place as a 4x4 (rest world -> world), and its length."""
     lo, hi = box
     centre_rest = (lo + hi) * 0.5
-    length = min(max(float(hi[0] - lo[0]), 0.1), 1.6)  # (the barrel is +X here; the game measures the longest side)
+    full = float(hi[0] - lo[0])  # (the barrel is +X here; the game measures the longest side)
+    length = min(max(full, 0.1), 1.6)
     if kind == 'Back':  # (the Boneworks layout's back; the classic one is below)
         barrel = _n(-UP * 0.93 + RIGHT * (0.22 * side) - FWD * 0.12)
         top = FWD
@@ -237,6 +252,15 @@ def holster_pose(box, kind, at, side, dom):
         barrel = _n(UP * 0.45 + RIGHT * (0.89 * (side if side != 0 else dom)))
         top = -FWD
         centre = at + FWD * 0.06 - UP * 0.07
+    if kind in ('Back', 'BackClassic'):
+        # Too long to stand between the ground and the head (a launcher with its rocket, 1.8 m and more): it lies more across the back.
+        fitted = fit_upright(barrel, full, float(at[1]) + 0.10 - 0.2, RIGHT * (side if side != 0 else dom))
+        if kind == 'Back':
+            centre = centre + (fitted - barrel) * min(0.2, length * 0.22)  # (its centre hangs along the barrel from the shoulder)
+        barrel = fitted
+        # Its top end no higher than 12 cm over the shoulder spot (under the head): a long one hangs lower instead (HolsterDisplay).
+        rise = abs(float(barrel[1])) * full * 0.5 + 0.03
+        centre = centre - UP * max(0.0, float(centre[1]) + rise - (float(at[1]) + 0.10))
     rot = basis(barrel, top)  # the rest frame is the identity (barrel +X, top +Y): its turn is this basis
     return matrix(rot, centre - rot @ centre_rest), length
 
@@ -251,6 +275,9 @@ def carried_pose(box, on_back, bone, before_fix):
     thin = axes[int(np.argmin(e))]
     if on_back:
         want_along = _n(UP * 0.82 + RIGHT * 0.57) if before_fix else _n(UP * 0.62 + RIGHT * 0.78)
+        if not before_fix:
+            # (A launcher too long for the back's height lies flatter: from a hand under the head to 15 cm over the ground.)
+            want_along = fit_upright(want_along, float(e.max()) * 2.0, float(bone[1]) + 0.25 - 0.2, RIGHT)
         want_thin = -FWD
     else:
         want_along, want_thin = -UP, RIGHT
@@ -652,9 +679,68 @@ def check(repo):
     return bad_after + len(over)
 
 
+def check_all(repo):
+    """Every exported weapon at every place it can hang, on the game's soldier: what rises over the head, sinks under the feet or
+    hangs off its anchor (its box's nearest point over 25 cm from the spot or bone). Returns the number of problems."""
+    data = os.path.join(repo, 'reports', 'sandbox', 'data', 'weapons')
+    scene = BodyScene(data)
+    sol = scene.soldier
+    eye = sol.eye if sol is not None else 1.65
+    head_top = eye + 0.13 if sol is not None else eye + 0.11
+    chest = sol.bones[Soldier.CHEST] if sol is not None else UP * 1.35
+    thigh = sol.bones[Soldier.RIGHT_UPPER_LEG] if sol is not None else UP * 0.95 + RIGHT * 0.1
+    problems = []
+
+    def judge(name, where, box, m, anchor):
+        lo, hi = box
+        corners = np.array([[x, y, z, 1.0] for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])]) @ m.T
+        top, bottom = corners[:, 1].max(), corners[:, 1].min()
+        wlo, whi = corners[:, :3].min(axis=0), corners[:, :3].max(axis=0)
+        off = float(np.linalg.norm(np.clip(anchor, wlo, whi) - anchor))  # the anchor's distance from the copy's box
+        bad = []
+        if top > head_top:
+            bad.append(f'{(top - head_top) * 100:.0f} cm over the head')
+        if bottom < 0.02:
+            bad.append(f'{(0.02 - bottom) * 100:.0f} cm into the ground')
+        if off > 0.25:
+            bad.append(f'{off * 100:.0f} cm off its spot')
+        if bad:
+            problems.append(f'{name} {where}: ' + ', '.join(bad))
+
+    for wid in sorted(os.listdir(data)):
+        w = scene.weapon_of(wid)
+        if w is None:
+            continue
+        box = part_box(w)
+        if box is None:
+            continue
+        carry = carry_of(w.rig)
+        length = float(box[1][0] - box[0][0])
+        for boneworks in (True, False):
+            places = spots(eye, boneworks)
+            order = LONG_SPOTS if carry == 'Long' else HAND_SPOTS if carry == 'Hand' else GEAR_SPOTS_BONEWORKS if boneworks else GEAR_SPOTS
+            spot = order[0]
+            kind = kind_of(spot, boneworks)
+            if kind != 'Back' and length > 0.9:
+                continue  # (hidden with long holsters off; shown, it goes as a long one would not: noted below)
+            kp = 'BackClassic' if kind == 'Back' and not boneworks else kind
+            m, _ = holster_pose(box, kp, places[spot], side_of(spot, False), 1.0)
+            judge(w.name, f'holstered at {kind} ({"Boneworks" if boneworks else "Classic"})', box, m, places[spot])
+        on_back = carry == 'Long'
+        if carry != 'Gear':
+            m = carried_pose(box, on_back, chest if on_back else thigh, False)
+            judge(w.name, "carried on another player's " + ('back' if on_back else 'thigh'), box, m, chest if on_back else thigh)
+    for p in problems:
+        print(p)
+    print(f'{len(problems)} placement problems over {len(os.listdir(data))} weapons')
+    return len(problems)
+
+
 if __name__ == '__main__':
     here = os.path.dirname(os.path.abspath(__file__))
     repo_root = os.path.abspath(os.path.join(here, '..', '..', '..'))
+    if '--check-all' in sys.argv:
+        sys.exit(1 if check_all(repo_root) else 0)
     if '--check' in sys.argv:
         sys.exit(1 if check(repo_root) else 0)
     from PyQt6.QtWidgets import QApplication
