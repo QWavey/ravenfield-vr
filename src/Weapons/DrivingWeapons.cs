@@ -78,9 +78,17 @@ namespace RavenfieldVR.Weapons
                 actor.HolsterActiveWeapon();
             }
             Armed = false;
-            if (actor != null && actor.IsSeated() && actor.seat != null && actor.seat.HasAnyMountedWeapons() && actor.seat.weapons[0] != null) // (a mod's seat can leave its first slot empty)
+            if (actor != null && actor.IsSeated() && actor.seat != null && actor.seat.HasAnyMountedWeapons() && actor.seat.weapons != null)
             {
-                actor.Unholster(actor.seat.weapons[0]);
+                // (Its first weapon there is: a mod's seat can leave its first slot empty, and the horn or gun after it never came back; driving scout.)
+                foreach (Weapon w in actor.seat.weapons)
+                {
+                    if (w != null)
+                    {
+                        actor.Unholster(w);
+                        break;
+                    }
+                }
             }
         }
 
