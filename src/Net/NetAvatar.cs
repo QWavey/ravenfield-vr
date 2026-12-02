@@ -167,6 +167,7 @@ namespace RavenfieldVR.Net
 
         internal static void Clear()
         {
+            BoneCache.Clear();
             // Every player's gun given back, his hands' targets let go and his copies (a second weapon, a magazine) destroyed, as Forget
             // does: a match restart or a return to the menu with the soldiers kept left his gun where it was last put and a second
             // weapon hanging in the air (the user, 2026-12-02: weapons on other players floating; avatar scout).
@@ -507,7 +508,7 @@ namespace RavenfieldVR.Net
             }
             // His places drawn at this soldier's height: scaled up and down by the soldier's eyes over his (held to 0.7-1.3), eased.
             float scale = 1f;
-            Transform headBone = a.animator != null ? a.animator.GetBoneTransform(HumanBodyBones.Head) : null;
+            Transform headBone = a.animator != null ? BoneOf(a.animator, HumanBodyBones.Head) : null;
             if (p.HeadHeight > 0.5f && headBone != null)
             {
                 float soldierEyes = Vector3.Dot(headBone.position - origin, Vector3.up) + 0.13f; // (the eyes about 13 cm over the head bone)
@@ -527,8 +528,8 @@ namespace RavenfieldVR.Net
             p.LeftRotNow = Quaternion.Slerp(p.LeftRotNow, p.LeftRot, ease);
             p.RightRotNow = Quaternion.Slerp(p.RightRotNow, p.RightRot, ease);
             Animator animator = a.animator;
-            Transform boneL = animator != null ? animator.GetBoneTransform(HumanBodyBones.LeftHand) : null;
-            Transform boneR = animator != null ? animator.GetBoneTransform(HumanBodyBones.RightHand) : null;
+            Transform boneL = animator != null ? BoneOf(animator, HumanBodyBones.LeftHand) : null;
+            Transform boneR = animator != null ? BoneOf(animator, HumanBodyBones.RightHand) : null;
             // The hand he does not hold the gun with (or, with no gun, each hand where it is): its own turn is the soldier's.
             Vector3 freeAt = origin + (p.Is(GunInLeft) ? p.RightNow : p.LeftNow);
             bool freeTold = p.Is(GunInLeft) ? p.Is(RightHand) : p.Is(LeftHand);
@@ -750,16 +751,42 @@ namespace RavenfieldVR.Net
             }
         }
 
+        /// <summary>
+        /// A soldier's bone, kept per animator (asked again only when the kept one is gone): the finger curl and the arm reach asked
+        /// the animator for up to 31 bones a hand a frame (NetAvatar perf scout, 2026-12-02).
+        /// </summary>
+        private static Transform BoneOf(Animator animator, HumanBodyBones bone)
+        {
+            if (!BoneCache.TryGetValue(animator, out Transform[] bones))
+            {
+                if (BoneCache.Count > 128)
+                {
+                    BoneCache.Clear(); // (soldiers come and go: a bound, not a cleanup per death)
+                }
+                bones = new Transform[(int)HumanBodyBones.LastBone];
+                BoneCache[animator] = bones;
+            }
+            Transform t = bones[(int)bone];
+            if (t == null)
+            {
+                t = animator.GetBoneTransform(bone);
+                bones[(int)bone] = t;
+            }
+            return t;
+        }
+
+        private static readonly Dictionary<Animator, Transform[]> BoneCache = new Dictionary<Animator, Transform[]>();
+
         private static void Curl(Animator animator, int first, float amount)
         {
             if (amount < 0.03f)
             {
                 return;
             }
-            Transform index = animator.GetBoneTransform(FingerBones[first][0]);
-            Transform little = animator.GetBoneTransform(FingerBones[first + 3][0]);
-            Transform middleTip = animator.GetBoneTransform(FingerBones[first + 1][1]);
-            Transform middle = animator.GetBoneTransform(FingerBones[first + 1][0]);
+            Transform index = BoneOf(animator, FingerBones[first][0]);
+            Transform little = BoneOf(animator, FingerBones[first + 3][0]);
+            Transform middleTip = BoneOf(animator, FingerBones[first + 1][1]);
+            Transform middle = BoneOf(animator, FingerBones[first + 1][0]);
             if (index == null || little == null || middle == null || middleTip == null)
             {
                 return;
@@ -778,7 +805,7 @@ namespace RavenfieldVR.Net
             {
                 for (int j = 0; j < 3; j++)
                 {
-                    Transform bone = animator.GetBoneTransform(FingerBones[f][j]);
+                    Transform bone = BoneOf(animator, FingerBones[f][j]);
                     if (bone == null)
                     {
                         continue;
@@ -786,8 +813,8 @@ namespace RavenfieldVR.Net
                     // The axis that turns this finger's direction toward the palm: the finger's own way crossed with the palm's.
                     // (The tip: its finger's own last segment's way, from the joint before; the middle finger's, taken for every tip,
                     // bent the others' tips sideways; scout.)
-                    Transform from = j < 2 ? bone : animator.GetBoneTransform(FingerBones[f][1]);
-                    Transform next = j < 2 ? animator.GetBoneTransform(FingerBones[f][j + 1]) : bone;
+                    Transform from = j < 2 ? bone : BoneOf(animator, FingerBones[f][1]);
+                    Transform next = j < 2 ? BoneOf(animator, FingerBones[f][j + 1]) : bone;
                     Vector3 dir = next != null && from != null && next != from ? (next.position - from.position).normalized : along;
                     Vector3 axis = Vector3.Cross(dir, palm);
                     if (axis.sqrMagnitude < 1e-4f)
