@@ -729,14 +729,13 @@ def check_all(repo):
         length = float(box[1][0] - box[0][0])
         for boneworks in (True, False):
             places = spots(eye, boneworks)
-            order = LONG_SPOTS if carry == 'Long' else HAND_SPOTS if carry == 'Hand' else GEAR_SPOTS_BONEWORKS if boneworks else GEAR_SPOTS
-            spot = order[0]
-            kind = kind_of(spot, boneworks)
-            if kind != 'Back' and length > 0.9:
-                continue  # (hidden with long holsters off; shown, it goes as a long one would not: noted below)
-            kp = 'BackClassic' if kind == 'Back' and not boneworks else kind
-            m, _ = holster_pose(box, kp, places[spot], side_of(spot, False), 1.0)
-            judge(w.name, f'holstered at {kind} ({"Standard" if boneworks else "Classic"})', box, m, places[spot])
+            for spot in range(7):  # (every spot: with its first one taken, a weapon goes on down its kind's list)
+                kind = kind_of(spot, boneworks)
+                if kind != 'Back' and length > 0.9:
+                    continue  # (hidden with long holsters off)
+                kp = 'BackClassic' if kind == 'Back' and not boneworks else kind
+                m, _ = holster_pose(box, kp, places[spot], side_of(spot, False), 1.0)
+                judge(w.name, f'holstered at {SPOTS[spot]} {kind} ({"Standard" if boneworks else "Classic"})', box, m, places[spot])
         on_back = carry == 'Long'
         if carry != 'Gear':
             m = carried_pose(box, on_back, chest if on_back else thigh, False)
