@@ -876,7 +876,7 @@ namespace RavenfieldVR.Input
             {
                 Set(KeyBinds.Reload, true);
             }
-            if (VRInput.GetPressed(DigitalAction.FireMode))
+            if (VRInput.GetPressed(DigitalAction.FireMode) && !VRInput.GunHandSwapped) // (as on foot: after a swap it is the free hand's menu button; input scout)
             {
                 Set(GameContext.SeatKind == VehicleKind.Helicopter ? KeyBinds.AutoHover : KeyBinds.FireMode, true);
             }
