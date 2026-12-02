@@ -1973,7 +1973,7 @@ namespace RavenfieldVR.Rig
             {
                 Color c = state == "ready" ? new Color(0.2f, 1.6f, 0.3f)
                         : state == "empty" ? new Color(1.6f, 0.08f, 0.05f)
-                        : Color.Lerp(new Color(0.25f, 0.12f, 0f), new Color(1.8f, 0.9f, 0.1f), Mathf.PingPong(Time.unscaledTime * 3f, 1f));
+                        : Color.Lerp(new Color(0.25f, 0.12f, 0f), new Color(1.8f, 0.9f, 0.1f), Mathf.Round(Mathf.PingPong(Time.unscaledTime * 3f, 1f) * 8f) / 8f); // (in eight steps: a new colour every frame set the material each frame; perf scout)
                 if (c != _readyLast)
                 {
                     _readyLast = c; // (written only when it changes: a keyword and a colour set every frame of a gun seat; vehicle scout, 2026-12-01)

@@ -1802,6 +1802,7 @@ namespace RavenfieldVR.Rig
 
         /// <summary>The player whose body was switched to shadow only for the view (see <see cref="UpdateBodyShadows"/>).</summary>
         private FpsActorController _bodyShadowsOwner;
+        private static bool _bodyHiddenSaid;
 
         /// <summary>The body's renderers switched off with their shadows (BodyShadow off), to switch on again.</summary>
         private readonly List<Renderer> _hiddenBody = new List<Renderer>();
@@ -1857,7 +1858,11 @@ namespace RavenfieldVR.Rig
                     // third-person copies follow the game's animation, so their shadow lay across the hands and the gun and moved on
                     // its own. ShadowsOnly to Off would draw the meshes: hidden outright, every frame for weapons picked up since.
                     HideBody(player);
-                    Log.InfoOnce("Rig.BodyHidden", "From the body's eyes the body and its shadow are hidden (BodyShadow off): its shadow fell across the view.");
+                    if (!_bodyHiddenSaid) // (a bool, not InfoOnce's lock and string hash every frame; perf scout)
+                    {
+                        _bodyHiddenSaid = true;
+                        Log.InfoOnce("Rig.BodyHidden", "From the body's eyes the body and its shadow are hidden (BodyShadow off): its shadow fell across the view.");
+                    }
                 }
                 _bodyShadowsOwner = player;
                 return;

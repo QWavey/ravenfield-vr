@@ -3350,15 +3350,29 @@ namespace RavenfieldVR.Net
             return -1;
         }
 
+        private static readonly int[] SidesScratch = new int[256];
+
         /// <summary>The other players' sides against this player's, in one number: a change tells the hidden name again.</summary>
         private static int SidesHash(NetSession session, int own)
         {
             int h = 17 + own;
+            // (One pass over the soldiers for every side, not one per player: it ran each send tick; net perf scout.)
+            for (int i = 0; i < SidesScratch.Length; i++)
+            {
+                SidesScratch[i] = -1;
+            }
+            foreach (Remote r in Remotes.Values)
+            {
+                if (r.Id == 0 && r.HasState && SidesScratch[r.Owner] == -1)
+                {
+                    SidesScratch[r.Owner] = r.Team;
+                }
+            }
             foreach (NetPlayer p in session.Players)
             {
                 if (p.Id != session.LocalId)
                 {
-                    h = h * 31 + p.Id * 4 + (SideOf(p.Id) + 1);
+                    h = h * 31 + p.Id * 4 + (SidesScratch[p.Id] + 1);
                 }
             }
             return h & 0x3FFFFFFF;

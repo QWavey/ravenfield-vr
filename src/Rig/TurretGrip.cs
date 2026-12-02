@@ -326,7 +326,7 @@ namespace RavenfieldVR.Rig
                 // Taken (or a hand added or let go): from the gun's aim as it is, no jump.
                 _heldCount = held;
                 _heldMask = heldMask;
-                _aimAtGrab = AimNow();
+                _aimAtGrab = _aim ?? AimNow(); // (from where it was going: the gun turns at a set rate, and its lagging muzzle stopped it short; turret scout)
                 _gripAtGrab = grip - pivot;
                 _turnAtGrab = PalmTurnInFrame(first);
             }

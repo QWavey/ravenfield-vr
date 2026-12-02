@@ -82,7 +82,7 @@ namespace RavenfieldVR.Rig
             Vector3 at = _worldPalm;
             Vector3 move = want - at;
             float len = move.magnitude;
-            if (len > 1e-4f)
+            if (len > 1e-3f) // (a millimetre: below it the sphere cast found nothing new and still cost a cast a frame; perf scout)
             {
                 if (Physics.SphereCast(at, Radius, move / len, out RaycastHit hit, len, WorldMask, QueryTriggerInteraction.Ignore))
                 {

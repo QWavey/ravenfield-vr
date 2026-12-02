@@ -611,6 +611,15 @@ namespace RavenfieldVR.Local
             }
             string mods = Args.FirstOrDefault(a => a.StartsWith("-rfvr-mods=", StringComparison.OrdinalIgnoreCase));
             var c = new Copy { Index = i, Input = new IPEndPoint(IPAddress.Loopback, HostInputPort + i) };
+            try
+            {
+                // (A log the delete above could not remove, still held by the last copy: read from its end, not its old lines again; scout.)
+                var old = new System.IO.FileInfo(CopyLog(i));
+                c.LogRead = old.Exists ? old.Length : 0;
+            }
+            catch (Exception)
+            {
+            }
             Rect part = SplitPlayers.Part(Runtime.OpenVRRuntime.Running ? i - 1 : i, Runtime.OpenVRRuntime.Running ? n - 1 : n);
             int pw = Mathf.RoundToInt(part.width * GetSystemMetrics(0)), ph = Mathf.RoundToInt(part.height * GetSystemMetrics(1));
             IntPtr owner = _embed ? RawInput.GameWindow() : IntPtr.Zero;

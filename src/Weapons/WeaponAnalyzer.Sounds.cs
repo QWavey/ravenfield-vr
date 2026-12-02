@@ -20,7 +20,7 @@ namespace RavenfieldVR.Weapons
     internal static class CueNames
     {
         private const string Holder = @"(mag(azine)?|clip|box|drum)[ _-]?";
-        private static readonly Regex MagOut = new Regex(Holder + @"(out|off|release|drop|unlock|eject)|拔出|拆弹匣|弹匣出来", RegexOptions.IgnoreCase);
+        private static readonly Regex MagOut = new Regex(Holder + @"(out|off|release|drop|unlock|eject)|pull[ _-]?out[ _-]?(mag|clip|box)|拔出|拆弹匣|弹匣出来", RegexOptions.IgnoreCase);
         private static readonly Regex MagIn = new Regex(Holder + @"(in|insert|attach|load|tap|hit)(?![a-z])|vstavka|插入|插弹匣|安弹匣|按弹匣", RegexOptions.IgnoreCase);
         private static readonly Regex Slide = new Regex(@"bolt|slide|charg|cock|(^|[^a-z])(rack|pull)|chamber|pump|break[ _-]?(open|close)|dosyl|拉栓|枪栓|上膛|空挂|拉开", RegexOptions.IgnoreCase);
         private static readonly Regex Other = new Regex(
@@ -164,7 +164,7 @@ namespace RavenfieldVR.Weapons
                 int next = 0;
                 for (int i = 0; i < reloadCues.Count; i++)
                 {
-                    if (taken[i] || said[i] != CueName.Unknown && !CueNames.IsReloadAction(said[i]))
+                    if (taken[i] || said[i] != CueName.Unknown) // (a name that already said its action keeps it: a second guess turned a named mag-in into a rack; sound scout)
                     {
                         continue;
                     }

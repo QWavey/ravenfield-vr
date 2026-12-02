@@ -562,7 +562,11 @@ namespace RavenfieldVR.Weapons
             {
                 if (_beltParts[i] != null)
                 {
-                    _beltParts[i].localScale = hide ? Vector3.one * 1e-4f : _beltScales[i];
+                    Vector3 want = hide ? Vector3.one * 1e-4f : _beltScales[i];
+                    if (_beltParts[i].localScale != want) // (only when a clip undid it: written every frame it dirtied every link; perf scout)
+                    {
+                        _beltParts[i].localScale = want;
+                    }
                 }
             }
             if (changed)
