@@ -238,6 +238,13 @@ namespace RavenfieldVR.Core
         }
 
         private static double _firstCpuMs = -1;
+
+        /// <summary>A new VR session measures its own processor speed (compared with an earlier session's, a restart said "runs at N%"; scout).</summary>
+        internal static void ResetCpuBaseline()
+        {
+            _firstCpuMs = -1;
+            _slowCpuSaid = false;
+        }
         private static uint _cpuSink; // (the sum's result kept, so the loop is not optimised away)
 
         /// <summary>

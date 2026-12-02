@@ -308,6 +308,8 @@ namespace RavenfieldVR.Core
         {
             ShowAll();
             Tracked.Clear();
+            Skip.Clear(); // (and the scan's own lists: the last level's objects were held until a next scan that might not come; scout)
+            InLod.Clear();
             _applied = false;
             _scanAt = -1f;
         }

@@ -68,6 +68,7 @@ namespace RavenfieldVR.Core
                 yield break;
             }
             GraphicsPresets.ResetHold(); // (before the eyes are sized from it)
+            FrameBudget.ResetCpuBaseline();
             // Asked for VR in so many words (Steam's "Ravenfield VR" entry, the launcher, F6): SteamVR is started here when it is not running,
             // and VR is tried again until SteamVR and the headset are ready. Tried once, the game started with SteamVR still coming up (through
             // Oculus Link it takes its time) came up flat on the Oculus desktop for good (user, 2026-11-08: "ravenfield gets launched in VR mode
