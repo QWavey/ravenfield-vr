@@ -28,7 +28,9 @@ namespace RavenfieldVR.Core
     public enum HandsMode { VRHands, WeaponArms }
     public enum GloveStyle { Tactical, Simple }
     /// <summary>Where weapons are carried on the body.</summary>
-    public enum HolsterLayout { Boneworks, Classic }
+    // (Standard was named "Boneworks" until 1.19.74; the user, 2026-12-02: "Boneworks should be made the standard and remove the Boneworks in it".
+    // A config still saying Boneworks is read as the default, which is that same layout.)
+    public enum HolsterLayout { Standard, Classic }
 
     public static class VRConfig
     {
@@ -454,8 +456,8 @@ namespace RavenfieldVR.Core
             ShowLongHolsters = cfg.Bind("Weapons", "ShowLongHolsters", false,
                 "With ShowHolsters: also show the long weapons on your back. Off: they are not drawn (so they never swing past your head); "
                 + "reach over your shoulder and grip as ever, and the weapon shows once it is in your hand. Pistols and gear are shown either way.");
-            Holsters = cfg.Bind("Weapons", "HolsterLayout", HolsterLayout.Boneworks,
-                "Boneworks: long guns behind the shoulders (grip up, muzzle down the back), pistols under the arms, gear at the small " +
+            Holsters = cfg.Bind("Weapons", "HolsterLayout", HolsterLayout.Standard,
+                "Standard: long guns behind the shoulders (grip up, muzzle down the back), pistols under the arms, gear at the small " +
                 "of the back and on the belt, the ammo pouch on the side of the hip. Classic: long guns muzzle up behind the shoulders, " +
                 "pistols on the hips, gear on the chest, the pouch at the front of the belt.");
             ReleaseDropsWeapon = cfg.Bind("Weapons", "ReleaseDropsWeapon", true,

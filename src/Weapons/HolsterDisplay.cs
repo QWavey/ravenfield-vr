@@ -194,7 +194,7 @@ namespace RavenfieldVR.Weapons
             Vector3 drawn = Vector3.zero; // which way a reached copy eases out of its holster (set per kind: its grip end)
             switch (zones.KindOf(spot))
             {
-                case BodyZones.SpotKind.Back when BodyZones.Boneworks:
+                case BodyZones.SpotKind.Back when BodyZones.StandardLayout:
                     barrel = (-up * 0.93f + right * (0.22f * side) - fwd * 0.12f).normalized;
                     top = fwd; // sights against the back, the grip sticking out behind the shoulder for the hand reaching over
                     // The grip at the shoulder, the rest of the gun hanging down the back.
@@ -253,7 +253,7 @@ namespace RavenfieldVR.Weapons
                 Vector3 fitted = ModelBox.FitUpright(barrel, s.Full, at.y + 0.1f - (floor + 0.2f), across);
                 if (fitted != barrel)
                 {
-                    if (BodyZones.Boneworks)
+                    if (BodyZones.StandardLayout)
                     {
                         centre += (fitted - barrel) * Mathf.Min(0.2f, s.Length * 0.22f); // (its centre hangs along the barrel from the shoulder)
                     }

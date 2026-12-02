@@ -610,7 +610,7 @@ def open_window(repo, parent=None):
                         'draws those posed, on the gun.')
     note.setWordWrap(True)
     sv.addWidget(note)
-    check('Boneworks layout (off: Classic)', 'boneworks')
+    check('Standard layout (off: Classic)', 'boneworks')
     check('Show long holsters', 'show_long')
     check('Left-handed', 'left_handed')
     check('Measure as before the fix (1.19.73)', 'before_fix', 'Every drawn part counted, the laser beams too: the floating copies.')
@@ -725,7 +725,7 @@ def check_all(repo):
                 continue  # (hidden with long holsters off; shown, it goes as a long one would not: noted below)
             kp = 'BackClassic' if kind == 'Back' and not boneworks else kind
             m, _ = holster_pose(box, kp, places[spot], side_of(spot, False), 1.0)
-            judge(w.name, f'holstered at {kind} ({"Boneworks" if boneworks else "Classic"})', box, m, places[spot])
+            judge(w.name, f'holstered at {kind} ({"Standard" if boneworks else "Classic"})', box, m, places[spot])
         on_back = carry == 'Long'
         if carry != 'Gear':
             m = carried_pose(box, on_back, chest if on_back else thigh, False)

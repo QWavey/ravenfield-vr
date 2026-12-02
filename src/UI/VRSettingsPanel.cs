@@ -162,7 +162,7 @@ namespace RavenfieldVR.UI
             Choice("Magazine well", VRConfig.MagazineInsertHelp, new[] { MagazineHelp.Exact, MagazineHelp.Normal, MagazineHelp.Easy }, new[] { "Exact", "Normal", "Easy" });
             // Read when a weapon is drawn: the panel said it applied at once (review, 2026-10-20).
             Choice("Hands (next draw)", VRConfig.Hands, new[] { HandsMode.VRHands, HandsMode.WeaponArms }, new[] { "VR hands", "Weapon's arms" });
-            Choice("Holsters", VRConfig.Holsters, new[] { HolsterLayout.Boneworks, HolsterLayout.Classic }, new[] { "Boneworks", "Classic" });
+            Choice("Holsters", VRConfig.Holsters, new[] { HolsterLayout.Standard, HolsterLayout.Classic }, new[] { "Standard", "Classic" });
             // (All four places: one set in the file to the off-hand chest lit no button, and a press changed it; sweep.)
             Choice("Magazine pouch", VRConfig.Pouch, new[] { PouchLocation.OffHandHip, PouchLocation.OffHandChest, PouchLocation.Chest, PouchLocation.DominantHip },
                 new[] { "Hip", "Off chest", "Chest", "Other hip" });

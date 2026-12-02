@@ -34,7 +34,7 @@ namespace RavenfieldVR.Weapons
         /// <summary>The shoulder pocket on the weapon-hand side, where a rifle's stock is set.</summary>
         public Vector3 DomShoulder;
 
-        internal static bool Boneworks => VRConfig.Holsters == null || VRConfig.Holsters.Value == HolsterLayout.Boneworks;
+        internal static bool StandardLayout => VRConfig.Holsters == null || VRConfig.Holsters.Value != HolsterLayout.Classic;
         public Vector3 TorsoForward, TorsoRight;
 
         public const float HolsterRadius = 0.2f;
@@ -173,12 +173,12 @@ namespace RavenfieldVR.Weapons
                 // Each a hand's width from the nearest holster spot's middle. Their grab zones still meet at the rims (the free hand's hip pouch
                 // and the belt-front holster's middles are about 13 cm apart, inside a holster's 20 cm): the pouch takes a squeeze nearer to
                 // it, the holster one nearer to the holster (HolsterNearerThanPouch; holsters scout, 2026-11-08).
-                case PouchLocation.DominantHip: Pouch = Boneworks ? hipSide + TorsoRight * (0.17f * gunSide) : belt + TorsoRight * (0.1f * gunSide); break;
+                case PouchLocation.DominantHip: Pouch = StandardLayout ? hipSide + TorsoRight * (0.17f * gunSide) : belt + TorsoRight * (0.1f * gunSide); break;
                 case PouchLocation.Chest: Pouch = Chest - Vector3.up * 0.13f; break;
                 // (The free hand's side of the chest, as the hip pouch below: from OffChest, the configured side, the pouch stayed on the gun arm's
                 // side once the gun was passed to the other hand, the free hand reaching across it; hands scout, 2026-11-08.)
                 case PouchLocation.OffHandChest: Pouch = Chest - TorsoRight * (0.13f * gunSide) - Vector3.up * 0.1f + TorsoForward * 0.03f; break;
-                default: Pouch = Boneworks ? hipSide - TorsoRight * (0.17f * gunSide) : belt - TorsoRight * (0.1f * gunSide); break; // free hand's side
+                default: Pouch = StandardLayout ? hipSide - TorsoRight * (0.17f * gunSide) : belt - TorsoRight * (0.1f * gunSide); break; // free hand's side
             }
         }
 
@@ -287,7 +287,7 @@ namespace RavenfieldVR.Weapons
         private static readonly Spot[] HandSpots = { Spot.HandgunDominant, Spot.HandgunOff, Spot.GearDominant, Spot.GearOff, Spot.Gear, Spot.BackOff, Spot.BackDominant };
         private static readonly Spot[] GearSpots = { Spot.Gear, Spot.GearOff, Spot.GearDominant, Spot.HandgunOff, Spot.HandgunDominant, Spot.BackOff, Spot.BackDominant };
         // Boneworks: a second gear item goes on the belt at the weapon-hand side, away from the pouch on the other hip.
-        private static readonly Spot[] GearSpotsBoneworks = { Spot.Gear, Spot.GearDominant, Spot.GearOff, Spot.HandgunOff, Spot.HandgunDominant, Spot.BackOff, Spot.BackDominant };
+        private static readonly Spot[] GearSpotsStandard = { Spot.Gear, Spot.GearDominant, Spot.GearOff, Spot.HandgunOff, Spot.HandgunDominant, Spot.BackOff, Spot.BackDominant };
 
         // Loadout slot carried at each spot (-1 = empty), rebuilt from the player's weapons when asked.
         private readonly int[] _spotSlot = new int[SpotCount];
@@ -369,7 +369,7 @@ namespace RavenfieldVR.Weapons
                     continue;
                 }
                 Carry carry = CarryOf(w);
-                Spot[] order = carry == Carry.Long ? LongSpots : carry == Carry.Hand ? HandSpots : Boneworks ? GearSpotsBoneworks : GearSpots;
+                Spot[] order = carry == Carry.Long ? LongSpots : carry == Carry.Hand ? HandSpots : StandardLayout ? GearSpotsStandard : GearSpots;
                 foreach (Spot s in order)
                 {
                     if (_spotSlot[(int)s] < 0)
@@ -408,7 +408,7 @@ namespace RavenfieldVR.Weapons
         /// In front of the chest, where a shouldered rifle's grip hand is (the classic layout's gear spots): left out while
         /// aiming. The Boneworks layout has nothing there.
         /// </summary>
-        private static bool IsChest(Spot s) => !Boneworks && (s == Spot.Gear || s == Spot.GearOff || s == Spot.GearDominant);
+        private static bool IsChest(Spot s) => !StandardLayout && (s == Spot.Gear || s == Spot.GearOff || s == Spot.GearDominant);
 
         public enum SpotKind { Back, Hip, Chest, Underarm, LowerBack, Belt }
 
@@ -435,11 +435,11 @@ namespace RavenfieldVR.Weapons
                     return SpotKind.Back;
                 case Spot.HandgunDominant:
                 case Spot.HandgunOff:
-                    return Boneworks ? SpotKind.Underarm : SpotKind.Hip;
+                    return StandardLayout ? SpotKind.Underarm : SpotKind.Hip;
                 case Spot.Gear:
-                    return Boneworks ? SpotKind.LowerBack : SpotKind.Chest;
+                    return StandardLayout ? SpotKind.LowerBack : SpotKind.Chest;
                 default:
-                    return Boneworks ? SpotKind.Belt : SpotKind.Chest;
+                    return StandardLayout ? SpotKind.Belt : SpotKind.Chest;
             }
         }
 
@@ -464,7 +464,7 @@ namespace RavenfieldVR.Weapons
 
         private Vector3 Position(Spot s)
         {
-            if (Boneworks)
+            if (StandardLayout)
             {
                 switch (s)
                 {
