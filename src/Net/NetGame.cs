@@ -2682,7 +2682,7 @@ namespace RavenfieldVR.Net
                     for (int i = 0; i < a.weapons.Length && i < 5; i++)
                     {
                         Weapon w = a.weapons[i];
-                        carriedHash = carriedHash * 31 + (w != null && w.weaponEntry != null && w.weaponEntry.name != null ? w.weaponEntry.name.GetHashCode() : 0);
+                        carriedHash = carriedHash * 31 + (w != null && w.weaponEntry != null ? System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(w.weaponEntry) : 0); // (the entry itself, not its name hashed per soldier per tick; net perf scout)
                         if (w != null && w == a.activeWeapon)
                         {
                             slot = i;
