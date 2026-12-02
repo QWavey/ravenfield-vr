@@ -69,9 +69,13 @@ namespace RavenfieldVR.Weapons
                 {
                     continue; // (a part hidden by scale has a box of nothing at its waiting place)
                 }
+                // (All eight corners: in a turned space the two extremes' box was the diagonal's, not the part's; review.)
                 var local = new Bounds(At(space, wb.center), Vector3.zero);
-                local.Encapsulate(At(space, wb.min));
-                local.Encapsulate(At(space, wb.max));
+                for (int c = 0; c < 8; c++)
+                {
+                    local.Encapsulate(At(space, new Vector3((c & 1) == 0 ? wb.min.x : wb.max.x, (c & 2) == 0 ? wb.min.y : wb.max.y,
+                        (c & 4) == 0 ? wb.min.z : wb.max.z)));
+                }
                 if (IsBeam(local.size))
                 {
                     if (hideStrays)
@@ -112,19 +116,30 @@ namespace RavenfieldVR.Weapons
             {
                 return false;
             }
-            Vector3 middle = new Vector3(Median(parts, 0), Median(parts, 1), Median(parts, 2));
+            // The biggest part is the gun (never left out: a launcher's tube is one long part beside a grip and a sight); with two parts
+            // the middle is its own, as a median of two is either one (review).
+            int biggest = 0;
+            for (int i = 1; i < parts.Count; i++)
+            {
+                if (parts[i].size.sqrMagnitude > parts[biggest].size.sqrMagnitude)
+                {
+                    biggest = i;
+                }
+            }
+            Vector3 middle = parts.Count <= 2 ? parts[biggest].center : new Vector3(Median(parts, 0), Median(parts, 1), Median(parts, 2));
             Scratch.Clear();
             foreach (Bounds b in parts)
             {
                 Scratch.Add(Vector3.Distance(b.center, middle));
             }
             Scratch.Sort();
-            float usual = Scratch[Scratch.Count / 2];
+            float usual = Scratch[(Scratch.Count - 1) / 2]; // (the lower median: the upper one of two was the stray's own distance)
             float far = Mathf.Max(0.75f, 3f * usual); // (under 0.75 m a suppressor, a long barrel or a belt's links were cut off; measured on 287 exports)
             bool any = false;
-            foreach (Bounds b in parts)
+            for (int i = 0; i < parts.Count; i++)
             {
-                if (Vector3.Distance(b.center, middle) > far)
+                Bounds b = parts[i];
+                if (i != biggest && Vector3.Distance(b.center, middle) > far)
                 {
                     continue;
                 }

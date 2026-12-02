@@ -68,11 +68,12 @@ def combine(boxes):
         return None
     centres = np.array([(lo + hi) * 0.5 for lo, hi in boxes])
     n = len(centres)
-    middle = np.array([sorted(centres[:, a])[n // 2] for a in range(3)])
+    biggest = int(np.argmax([float(np.dot(hi - lo, hi - lo)) for lo, hi in boxes]))
+    middle = centres[biggest] if n <= 2 else np.array([sorted(centres[:, a])[n // 2] for a in range(3)])
     d = np.linalg.norm(centres - middle, axis=1)
-    usual = sorted(d)[n // 2]
+    usual = sorted(d)[(n - 1) // 2]
     far = max(0.75, 3.0 * usual)
-    kept = [b for b, dist in zip(boxes, d) if dist <= far]
+    kept = [b for i, (b, dist) in enumerate(zip(boxes, d)) if i == biggest or dist <= far]
     if not kept:
         return None
     return np.min([b[0] for b in kept], axis=0), np.max([b[1] for b in kept], axis=0)
@@ -271,8 +272,10 @@ def carried_pose(box, on_back, bone, before_fix):
     e = (hi - lo) * 0.5
     centre = (lo + hi) * 0.5
     axes = np.eye(3)
-    along = axes[int(np.argmax(e))]
-    thin = axes[int(np.argmin(e))]
+    a = int(np.argmax(e))
+    rest = [i for i in range(3) if i != a]
+    along = axes[a]
+    thin = axes[min(rest, key=lambda i: e[i])]
     if on_back:
         want_along = _n(UP * 0.82 + RIGHT * 0.57) if before_fix else _n(UP * 0.62 + RIGHT * 0.78)
         if not before_fix:

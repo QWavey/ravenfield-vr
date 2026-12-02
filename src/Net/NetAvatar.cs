@@ -1251,7 +1251,10 @@ namespace RavenfieldVR.Net
                 }
                 Vector3 e = box.extents;
                 Vector3 along = e.x >= e.y && e.x >= e.z ? Vector3.right : e.y >= e.z ? Vector3.up : Vector3.forward;
-                Vector3 thin = e.x <= e.y && e.x <= e.z ? Vector3.right : e.y <= e.z ? Vector3.up : Vector3.forward;
+                // (The thinnest of the other two: on a box with equal sides both picked x, and the turn's forward and up were one; review.)
+                Vector3 thin = along == Vector3.right ? (e.y <= e.z ? Vector3.up : Vector3.forward)
+                    : along == Vector3.up ? (e.x <= e.z ? Vector3.right : Vector3.forward)
+                    : (e.x <= e.y ? Vector3.right : Vector3.up);
                 // Where it goes on him, in the world now: across the back, leaning to his right shoulder, its thin side against
                 // him; or down along the right thigh.
                 Vector3 up = a.transform.up, forward = a.transform.forward, right = a.transform.right;
