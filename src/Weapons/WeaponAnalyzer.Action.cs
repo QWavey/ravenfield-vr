@@ -161,8 +161,8 @@ namespace RavenfieldVR.Weapons
                 if (!flatParent)
                 {
                     d.SlideRestLocal += localDelta;
+                    restShift = slideVec; // (the rack point moves with the rest only when the rest moved: left as sampled, it stayed; scout)
                 }
-                restShift = slideVec;
                 d.SlideRestsBackInAnimation = !flatParent;
                 d.Notes += $"slide held back at idle (the fire motion runs {slideVec.magnitude * 100f:0.0} cm toward the muzzle): its rest is the forward place ";
                 slideVec = -slideVec;
@@ -885,7 +885,8 @@ namespace RavenfieldVR.Weapons
                          // A belt-fed gun by its size (50 or more, automatic) or a part named a cover: at 40 rounds, a rifle's
                          // flip sight or dust cover made it a feed-cover gun that needed a laid belt to fire (255.I4-5).
                          // A dust, port or lens cover by name is not a feed cover either.
-                         && (c.ammo >= 50 && authoredAuto || CoverName.IsMatch(t.name) && !NotFeedCoverName.IsMatch(t.name) || BesideCoverCatch(t)))
+                         // (On every way in: it guarded the name's way only, and a big automatic's dust cover was taken; analyzer scout.)
+                         && !NotFeedCoverName.IsMatch(t.name) && (c.ammo >= 50 && authoredAuto || CoverName.IsMatch(t.name) || BesideCoverCatch(t)))
                 {
                     Vector3 size = sampler.GunSpaceBoundsNear(t, gunIdle, 0.8f).size;
                     float score = CoverScore(t.name, rot, Mathf.Max(size.x, Mathf.Max(size.y, size.z)));
@@ -1360,7 +1361,8 @@ namespace RavenfieldVR.Weapons
                 }
                 // Came home, or is named like a handle, or ran dead straight along the bore (the clip may end
                 // before the handle returns).
-                bool cameHome = SlideName.IsMatch(t.name) || side < back * 0.2f;
+                bool named = SlideName.IsMatch(t.name) && !NotSlideName.IsMatch(t.name); // (not a slider sight or a bolt catch: scout)
+                bool cameHome = named || side < back * 0.2f;
                 for (int k = backStep + 1; k < traj.Length && !cameHome; k++)
                 {
                     cameHome = (traj[k] - rest).magnitude < 0.02f;
@@ -1373,7 +1375,7 @@ namespace RavenfieldVR.Weapons
                 {
                     continue; // must travel (mostly) straight back
                 }
-                float score = back * (SlideName.IsMatch(t.name) ? 2f : 1f);
+                float score = back * (named ? 2f : 1f);
                 if (score > bestScore)
                 {
                     bestScore = score;
