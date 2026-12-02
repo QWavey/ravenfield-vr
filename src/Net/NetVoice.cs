@@ -103,6 +103,10 @@ namespace RavenfieldVR.Net
                 // (16 kHz where the device does it; a device of one fixed rate is recorded at that and brought to 16 kHz here.)
                 _micRate = min == 0 && max == 0 ? Rate : Mathf.Clamp(Rate, min, max);
                 _mic = Microphone.Start(name, true, 1, _micRate);
+                if (_mic != null && _mic.frequency > 0)
+                {
+                    _micRate = _mic.frequency; // (the rate it records at: a driver that ignored the asked one played voices too fast; voice scout)
+                }
                 if (_mic == null)
                 {
                     Log.WarnOnce("voice-mic-null", "Voice: the microphone gave no recording.");
@@ -264,7 +268,6 @@ namespace RavenfieldVR.Net
 
         internal static void Take(byte sender, ref NetReader r)
         {
-            HeardAt[sender] = Time.unscaledTime;
             if (!VRConfig.VoiceChat.Value)
             {
                 return;
@@ -276,6 +279,7 @@ namespace RavenfieldVR.Net
             {
                 return;
             }
+            HeardAt[sender] = Time.unscaledTime; // (only for voice played: with voice chat off or a broken frame the tag said "talking"; scout)
             if (!Voices.TryGetValue(sender, out Voice v))
             {
                 v = new Voice(sender);
@@ -363,6 +367,13 @@ namespace RavenfieldVR.Net
                 Adpcm.Decode(_packed, predictor, index, _decoded);
                 lock (_lock)
                 {
+                    // Never more than about 120 ms behind before this frame: a sender's clock a little faster, or a late burst, filled the
+                    // second-long ring and every voice stayed a second behind for the rest of the call (voice scout, 2026-12-02).
+                    while (_count > FrameSamples * 6)
+                    {
+                        _read = (_read + 1) % _ring.Length;
+                        _count--;
+                    }
                     for (int i = 0; i < FrameSamples; i++)
                     {
                         if (_count == _ring.Length)

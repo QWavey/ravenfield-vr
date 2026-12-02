@@ -27,6 +27,22 @@ namespace RavenfieldVR.Weapons
         {
             get
             {
+                // (Once a frame: asked every physics step and per prop, it read the camera and three layer pairs each time; perf scout.)
+                if (_layerFrame == Time.frameCount)
+                {
+                    return _layer;
+                }
+                _layerFrame = Time.frameCount;
+                _layer = FindLayer();
+                return _layer;
+            }
+        }
+
+        private static int _layerFrame = -1, _layer = -1;
+
+        private static int FindLayer()
+        {
+            {
                 Camera cam = VRRig.Instance != null ? VRRig.Instance.Camera : null;
                 int drawn = cam != null ? cam.cullingMask : ~0;
                 foreach (int l in Candidates)

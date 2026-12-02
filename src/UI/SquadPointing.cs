@@ -117,7 +117,8 @@ namespace RavenfieldVR.UI
             Objective = null;
             Enemy = null;
             VRRig rig = VRRig.Instance;
-            if (rig == null || !VRManager.Active)
+            // (Not dead or out of a match: the hand signs had this, the pointing did not; squad scout.)
+            if (rig == null || !VRManager.Active || LocalPlayer.actor == null || LocalPlayer.actor.dead || !Util.GameContext.InGame)
             {
                 return;
             }
@@ -125,9 +126,9 @@ namespace RavenfieldVR.UI
             float best = float.MinValue;
             foreach (VRHand h in rig.Hands)
             {
-                if (!h.Tracked)
+                if (!h.Tracked || h.Role != HandRole.Free)
                 {
-                    continue;
+                    continue; // (an empty hand points: a rifle held out at arm's length gave an order; squad scout)
                 }
                 Vector3 fromEye = h.PalmCentre - head.position;
                 float reach = fromEye.magnitude;
@@ -182,7 +183,7 @@ namespace RavenfieldVR.UI
             Actor best = null;
             foreach (Actor a in enemies)
             {
-                if (a == null || a.dead || !ActorManager.ActorCanSeePlayer(a))
+                if (a == null || a.dead)
                 {
                     continue;
                 }
@@ -196,7 +197,7 @@ namespace RavenfieldVR.UI
                 float angle = Vector3.Angle(line.direction, to);
                 // A soldier near you counts anywhere on the body, a vehicle on its hull.
                 float allowed = Mathf.Max(EnemyDegrees, Mathf.Atan2(seated ? 2f : 0.45f, distance) * Mathf.Rad2Deg);
-                if (angle < allowed && angle < bestAngle)
+                if (angle < allowed && angle < bestAngle && ActorManager.ActorCanSeePlayer(a)) // (seen only for one in the line: it was asked of every enemy each frame; scout)
                 {
                     bestAngle = angle;
                     best = a;

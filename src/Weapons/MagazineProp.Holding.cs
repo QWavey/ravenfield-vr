@@ -819,7 +819,7 @@ namespace RavenfieldVR.Weapons
                         dirs[5] = -gun.Rig.AimWorld;
                         dirs[6] = gun.Rig.AimWorld;
                         float best = float.MaxValue;
-                        Vector3 freed = target.position;
+                        Vector3 freed = from; // (no free point in reach: it stays where it is; it went to the hand, inside the gun; holding scout)
                         foreach (Vector3 dir in dirs)
                         {
                             for (float step = 0.005f; step <= 0.25f && step < best; step += 0.005f)

@@ -43,10 +43,10 @@ namespace RavenfieldVR.Weapons
         /// The seated magazine alone, as posed now (grown by a finger's radius); false while none is shown. A magazine in the
         /// hand that comes into the well must not pass through it: the well's opening is for the gun's body only.
         /// </summary>
-        internal bool SeatedMagSolid(Vector3 p) => _magSolidShown && _magVolume.Solid(p);
+        internal bool SeatedMagSolid(Vector3 p) => _magSolidShown && _magVolume != null && _magVolume.Solid(p);
 
         /// <summary>The gun's solid for a hand racking the action: recesses (an ejection port) closed over.</summary>
-        private bool ClosedGunSolid(Vector3 p) => _volume.SolidClosed(p) || _magSolidShown && _magVolume.Solid(p);
+        private bool ClosedGunSolid(Vector3 p) => _volume != null && _volume.SolidClosed(p) || SeatedMagSolid(p); // (the volume dropped by a stalled measure while a rack still asked: it threw; shape scout)
 
         /// <summary>Self-test: the point is between the gun's two sides as seen from the side (inside a grip, not beside it).</summary>
         internal bool InsideGunFromSide(Vector3 world) => _volume != null && _volume.Ready && _volume.InsideSideView(world);
@@ -81,6 +81,10 @@ namespace RavenfieldVR.Weapons
         /// </summary>
         private System.Func<Vector3, bool> HandSolidNow()
         {
+            if (_releasedHold)
+            {
+                return null; // (a put-away gun is not measured: a hold that outlived the release started it; shape scout)
+            }
             if (_heldSince < 0f)
             {
                 _heldSince = Time.unscaledTime;
