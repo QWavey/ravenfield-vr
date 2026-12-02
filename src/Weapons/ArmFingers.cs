@@ -166,6 +166,11 @@ namespace RavenfieldVR.Weapons
                 // Two joints at least, or one with a child to aim it by: a bone's direction is to the next one.
                 chains[f] = joints.Count >= 2 || joints.Count == 1 && joints[0].childCount > 0 ? joints.ToArray() : null;
             }
+            if (System.Array.TrueForAll(chains, c => c == null))
+            {
+                // (Said once: a mod's own finger names left the fingers in the animation's grip with nothing in the log; arms scout, 2026-12-02.)
+                Core.Log.InfoOnce("nofingers:" + hand.root.name + "/" + hand.name, $"Fingers: none found under '{hand.name}' of {hand.root.name} by name: its fingers keep the animation's pose.");
+            }
             return chains;
         }
 
