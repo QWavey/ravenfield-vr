@@ -746,7 +746,13 @@ namespace RavenfieldVR.Local
             {
                 return Splitscreen.Layout == SplitLayout.SideBySide ? new Rect(i * 0.5f, 0f, 0.5f, 1f) : new Rect(0f, i == 0 ? 0.5f : 0f, 1f, 0.5f);
             }
-            // Three or four: quarters, the first top left, then top right, bottom left, bottom right.
+            if (n == 3)
+            {
+                // Three: the first across the top half, the other two side by side under it (in quarters the fourth stayed black; split scout,
+                // 2026-12-02).
+                return i == 0 ? new Rect(0f, 0.5f, 1f, 0.5f) : new Rect(i == 1 ? 0f : 0.5f, 0f, 0.5f, 0.5f);
+            }
+            // Four: quarters, the first top left, then top right, bottom left, bottom right.
             float x = i % 2 == 0 ? 0f : 0.5f, y = i < 2 ? 0.5f : 0f;
             return new Rect(x, y, 0.5f, 0.5f);
         }
