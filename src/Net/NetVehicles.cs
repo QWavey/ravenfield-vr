@@ -934,6 +934,11 @@ namespace RavenfieldVR.Net
                                            && (occupant == LocalPlayer.actor || NetGame.RemoteOfActor(occupant)?.Id == 0);
                         if (otherPlayer)
                         {
+                            if (remote != null)
+                            {
+                                remote.SeatVehicle = 0; // (not his: kept, his stand-in took the seat the moment the host's player left it; vehicle scout)
+                                remote.SeatIndex = 0;
+                            }
                             Out.Reset();
                             Out.UShort(vehicle);
                             Out.Byte((byte)seat);
