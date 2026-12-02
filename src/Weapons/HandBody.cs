@@ -74,7 +74,9 @@ namespace RavenfieldVR.Weapons
                 }
                 _layerScene = scene;
                 var used = new bool[32];
-                foreach (Collider c in Object.FindObjectsOfType<Collider>())
+                // (Switched-off ones too: a layer only those used looked free, and the fists' row left them falling through the level
+                // once switched on; body scout.)
+                foreach (Collider c in Object.FindObjectsOfType<Collider>(true))
                 {
                     if (c.GetComponent<HandBody>() == null)
                     {
@@ -85,7 +87,8 @@ namespace RavenfieldVR.Weapons
                 int chosen = -1;
                 for (int l = 31; l >= 23; l--)
                 {
-                    if (!used[l] && string.IsNullOrEmpty(LayerMask.LayerToName(l)) && l != PropPhysics.HiddenFromPlayerLayer && l != shapeLayer)
+                    if (!used[l] && string.IsNullOrEmpty(LayerMask.LayerToName(l)) && l != PropPhysics.HiddenFromPlayerLayer && l != shapeLayer
+                        && System.Array.IndexOf(PropPhysics.Candidates, l) < 0) // (not the loose props' layer: 24 is one of theirs; body scout)
                     {
                         chosen = l;
                         break;
