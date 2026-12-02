@@ -600,7 +600,7 @@ namespace RavenfieldVR.Input
             if (!RawNameCache.TryGetValue(unityName, out string name))
             {
                 name = unityName.Trim().ToLowerInvariant();
-                if (RawNameCache.Count < 512)
+                if (RawNameCache.Count < 8192) // (past 512 every poll of a new name allocated each frame; input scout)
                 {
                     RawNameCache[unityName] = name;
                 }

@@ -19,6 +19,7 @@ namespace RavenfieldVR.UI
     {
         private GameObject _target;
         private bool _open;
+        private int _limit; // (the field's own limit: read back through 1024 characters, a longer text was cut; UI scout)
         private const ulong UserValue = 0x52465652; // "RFVR"
 
         public VRKeyboard()
@@ -101,6 +102,7 @@ namespace RavenfieldVR.UI
                 multiLine ? (int)EGamepadTextInputLineMode.k_EGamepadTextInputLineModeMultipleLines : (int)EGamepadTextInputLineMode.k_EGamepadTextInputLineModeSingleLine,
                 0u, description, (uint)(limit > 0 ? limit : 256), existing ?? "", UserValue);
             _open = err == EVROverlayError.None;
+            _limit = limit;
             if (_open)
             {
                 _retryAt = float.MaxValue;
@@ -154,7 +156,7 @@ namespace RavenfieldVR.UI
                 Deselect(); // (no overlay to read: the field was emptied with the "" read; keyboard scout)
                 return;
             }
-            var sb = new StringBuilder(1024);
+            var sb = new StringBuilder(Math.Max(1024, _limit + 1));
             OpenVR.Overlay.GetKeyboardText(sb, (uint)sb.Capacity);
             string text = sb.ToString();
             if (_target != null)

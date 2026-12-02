@@ -659,6 +659,10 @@ namespace RavenfieldVR.Weapons
         {
             _fireball.Destroy();
             _cachedBarrels.Clear();
+            _gun = null; // (the guns let go with it: a glow's fade kept a released one; lens scout)
+            _gunHeld = null;
+            _pendingWeapon = null;
+            _pendingHeld = null;
             _otherBarrels.Clear();
             _toldNoFlash.Clear();
             _toldBehind.Clear();

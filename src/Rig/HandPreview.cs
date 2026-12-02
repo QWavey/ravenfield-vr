@@ -114,9 +114,15 @@ namespace RavenfieldVR.Rig
                         cam.Render();
                         RenderTexture prev = RenderTexture.active;
                         RenderTexture.active = rt;
-                        // Rows from the top: pose 0 first.
-                        sheet.ReadPixels(new Rect(0, 0, Tile, Tile), v * Tile, (poses.Length - 1 - p) * Tile);
-                        RenderTexture.active = prev;
+                        try
+                        {
+                            // Rows from the top: pose 0 first.
+                            sheet.ReadPixels(new Rect(0, 0, Tile, Tile), v * Tile, (poses.Length - 1 - p) * Tile);
+                        }
+                        finally
+                        {
+                            RenderTexture.active = prev; // (as Save: a throw left the capture target active; glove scout)
+                        }
                     }
                 }
                 sheet.Apply();
@@ -214,8 +220,14 @@ namespace RavenfieldVR.Rig
                     cam.Render();
                     RenderTexture prev = RenderTexture.active;
                     RenderTexture.active = rt;
-                    sheet.ReadPixels(new Rect(0, 0, Tile, Tile), p % Columns * Tile, (rows - 1 - p / Columns) * Tile);
-                    RenderTexture.active = prev;
+                    try
+                    {
+                        sheet.ReadPixels(new Rect(0, 0, Tile, Tile), p % Columns * Tile, (rows - 1 - p / Columns) * Tile);
+                    }
+                    finally
+                    {
+                        RenderTexture.active = prev; // (as Save; glove scout)
+                    }
                 }
                 sheet.Apply();
                 File.WriteAllBytes(path, sheet.EncodeToPNG());

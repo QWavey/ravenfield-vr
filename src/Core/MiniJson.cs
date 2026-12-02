@@ -184,11 +184,12 @@ namespace RavenfieldVR.Core
                     case 'b': sb.Append('\b'); break;
                     case 'f': sb.Append('\f'); break;
                     case 'u':
-                        if (i + 4 <= s.Length)
+                        if (i + 4 > s.Length)
                         {
-                            sb.Append((char)Convert.ToInt32(s.Substring(i, 4), 16));
-                            i += 4;
+                            throw new FormatException("a short \\u escape at " + i); // (dropped without a word before; config scout)
                         }
+                        sb.Append((char)Convert.ToInt32(s.Substring(i, 4), 16));
+                        i += 4;
                         break;
                     default: sb.Append(e); break;
                 }

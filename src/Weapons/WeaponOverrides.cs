@@ -227,7 +227,12 @@ namespace RavenfieldVR.Weapons
                         Log.WarnOnce("override-slide:" + o.match + ":" + o.slide, $"Weapon override '{o.match}': {w.name} has no part named '{o.slide}' (slide); the detected one is kept.");
                     }
                 }
-                if (o.slideTravel > 0f)
+                if (o.slideTravel > 0.3f)
+                {
+                    // (Bounded: "9" for 0.09 put the stroke metres from the gun; patches scout.)
+                    Log.WarnOnce("override-travel:" + o.match, $"Weapon override '{o.match}': slideTravel {o.slideTravel} m is longer than any gun's stroke (up to 0.3); the detected stroke is kept.");
+                }
+                else if (o.slideTravel > 0f)
                 {
                     // Along the analysed stroke; back along the bore when none was measured (a zero stroke kept the override at 0).
                     Vector3 stroke = d.SlideTravel.sqrMagnitude > 1e-8f ? d.SlideTravel.normalized : -d.AimAxis.normalized;
@@ -248,7 +253,15 @@ namespace RavenfieldVR.Weapons
                 {
                     d.MagKickable = magKick.Value;
                 }
-                d.GripPoint += d.AimAxis * o.gripForward + d.Up * o.gripUp;
+                if (Mathf.Abs(o.gripForward) <= 0.5f && Mathf.Abs(o.gripUp) <= 0.5f)
+                {
+                    d.GripPoint += d.AimAxis * o.gripForward + d.Up * o.gripUp;
+                }
+                else
+                {
+                    // (Bounded as slideTravel: half a metre is past any grip; patches scout.)
+                    Log.WarnOnce("override-grip:" + o.match, $"Weapon override '{o.match}': gripForward {o.gripForward} / gripUp {o.gripUp} m reach past the gun (up to 0.5); the detected grip is kept.");
+                }
                 if (o.pitch != 0f)
                 {
                     Quaternion q = Quaternion.AngleAxis(-o.pitch, Vector3.Cross(d.Up, d.AimAxis));

@@ -34,8 +34,18 @@ namespace RavenfieldVR.Rig
         /// </summary>
         internal static void Set(object owner, VRHand hand, Vector3? point, Vector3? bar)
         {
-            if (hand == null || hand.Model == null)
+            if (hand == null)
             {
+                return;
+            }
+            if (hand.Model == null)
+            {
+                // (Its owner let go while the hand had no model: kept, the pin held the hand from every other owner; rig scout.)
+                int side = (int)hand.Side;
+                if (side >= 0 && side <= 1 && ReferenceEquals(Owner[side], owner) && !point.HasValue)
+                {
+                    Owner[side] = null;
+                }
                 return;
             }
             int i = (int)hand.Side;

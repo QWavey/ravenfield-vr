@@ -91,6 +91,7 @@ namespace RavenfieldVR.UI
             _candidate = HandSign.None;
             _candidateSince = 0f;
             _given = HandSign.None;
+            _busyUntil = 0f; // (the last scene's half second did not count into the new one; UI scout)
         }
 
         /// <summary>

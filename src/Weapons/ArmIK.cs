@@ -381,6 +381,8 @@ namespace RavenfieldVR.Weapons
                 RigidPose target = FreeTarget(hand, arm.Chain, mag != null && mag.Go != null && !mag.OnRail ? mag.KeptOut : (Vector3?)null);
                 // (Left-handed the support arm is the model's left arm on the right controller; there the right controller's arm keeps the gun.
                 // Its bone is a right hand's, so only the hand's place is kept, turned as its glove is.)
+                // (Handedness as it is now: the static was the last solve's, of another ArmIK after the setting changed; arm scout.)
+                _keptLeftHanded = Input.VRInput.GunHand == Input.Hand.Left;
                 Arm keeper = _keptLeftHanded ? _right : _left;
                 if (_keptArmInGun.HasValue && ReferenceEquals(arm, keeper) && hand.Role == HandRole.Weapon && _held.Rig.GunBody != null)
                 {

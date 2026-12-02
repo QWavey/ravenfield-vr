@@ -495,7 +495,7 @@ namespace RavenfieldVR.Weapons
                 // Taken only from a still pose outside the reload: two looks a third of a second apart within 1 cm and 1
                 // degree. One frame mid-animation went into the weapon's shared data for every rig of it (review 253.13).
                 bool still = false;
-                if (!rig.Weapon.reloading && (live.position - d.GripPoint).sqrMagnitude < 1.5f * 1.5f)
+                if (rig.Weapon != null && !rig.Weapon.reloading && (live.position - d.GripPoint).sqrMagnitude < 1.5f * 1.5f) // (guarded as the rest of the file is)
                 {
                     if (SeatLooks.TryGetValue(key, out (RigidPose pose, float at) seen) && Time.unscaledTime - seen.at >= 0.3f)
                     {

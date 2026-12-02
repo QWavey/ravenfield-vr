@@ -25,9 +25,10 @@ namespace RavenfieldVR.Rig
         /// controller is out of view, so a held gun stays put instead of snapping to the flat-screen viewmodel.
         /// </summary>
         public bool HasPose { get; private set; }
-        public RigidPose Raw { get; private set; }
-        public RigidPose Palm { get; private set; }
-        public RigidPose Pointer { get; private set; }
+        // (Identity before the first tracked pose, not the zero quaternion a default struct holds: that read as NaN; hand scout.)
+        public RigidPose Raw { get; private set; } = RigidPose.Identity;
+        public RigidPose Palm { get; private set; } = RigidPose.Identity;
+        public RigidPose Pointer { get; private set; } = RigidPose.Identity;
 
         /// <summary>
         /// The controller's own pointer, never slowed (Hands in slow motion: Slowed): what is input rather than the body, the menu

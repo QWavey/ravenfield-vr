@@ -138,7 +138,14 @@ namespace RavenfieldVR.Weapons
             if (weapon != null && anim != null && anim.isActiveAndEnabled && weapon.user != null
                 && (weapon.user.activeWeapon == weapon || second != null && second.Weapon == weapon))
             {
-                Step(anim);
+                try
+                {
+                    Step(anim);
+                }
+                catch (System.Exception e)
+                {
+                    Log.ExceptionOnce("Weapon.Unholster step (VR)", e); // (through the mod's log, as the postfix that starts it; patches scout)
+                }
             }
         }
 
@@ -459,6 +466,10 @@ namespace RavenfieldVR.Weapons
                 return;
             }
             Actor actor = __instance.actor;
+            if (actor == null)
+            {
+                return; // (patches scout)
+            }
             if (actor.IsSeated() && !actor.seat.CanUsePersonalWeapons())
             {
                 // A seat's own gun aims with a free hand's grip held (no hand on the wheel, the stick or a body). Off for good, the aim the game's

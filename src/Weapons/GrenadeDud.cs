@@ -46,6 +46,19 @@ namespace RavenfieldVR.Weapons
         public static GrenadeDud Spawn(WeaponRig rig, Weapon weapon, Vector3 position, Quaternion rotation, Vector3 velocity, Vector3 angularVelocity)
         {
             var root = new GameObject("RavenfieldVR Dud " + weapon.name);
+            try
+            {
+                return Build(root, rig, weapon, position, velocity, angularVelocity);
+            }
+            catch
+            {
+                Object.Destroy(root); // (a throw part way left the half-made dud in the world, counted nowhere; weapons scout)
+                throw;
+            }
+        }
+
+        private static GrenadeDud Build(GameObject root, WeaponRig rig, Weapon weapon, Vector3 position, Vector3 velocity, Vector3 angularVelocity)
+        {
             Transform gun = rig != null && rig.GunBody != null ? rig.GunBody : weapon.transform;
             root.transform.SetPositionAndRotation(gun.position, gun.rotation);
             Bounds bounds = CopyModel(rig, weapon, root.transform, out bool any);

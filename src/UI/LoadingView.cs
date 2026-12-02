@@ -225,8 +225,8 @@ namespace RavenfieldVR.UI
                 _screen.name = "RavenfieldVR Loading Screen";
                 UnityEngine.Object.Destroy(_screen.GetComponent<Collider>());
                 _screen.layer = ScreenLayer;
-                Shader shader = Shader.Find("Unlit/Texture") ?? Shader.Find("Sprites/Default");
-                _material = new Material(shader) { mainTexture = _texture };
+                Shader shader = Shader.Find("Unlit/Texture") ?? Shader.Find("Sprites/Default") ?? Shader.Find("Legacy Shaders/Diffuse");
+                _material = new Material(shader) { mainTexture = _texture }; // (a third fallback: a null shader threw after Active was set; UI scout)
                 Renderer r = _screen.GetComponent<Renderer>();
                 r.sharedMaterial = _material;
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;

@@ -28,6 +28,10 @@ namespace RavenfieldVR.Rig
         internal static Vector3? Shift(System.Func<Vector3, bool> blocked, Vector3 from, Vector3 aim, Vector3[] axes,
                                        float step, float release, float unstick)
         {
+            if (!(step > 0f))
+            {
+                return null; // (a zero step looped for ever in the unstick search; glove scout)
+            }
             if (blocked(from))
             {
                 Vector3? freed = Unstick(blocked, from, aim, axes, step, unstick);

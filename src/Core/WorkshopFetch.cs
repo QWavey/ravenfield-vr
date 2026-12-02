@@ -21,8 +21,15 @@ namespace RavenfieldVR.Core
             string arg = Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith(Flag, StringComparison.OrdinalIgnoreCase));
             if (arg != null)
             {
-                host.AddComponent<WorkshopFetch>()._ids = arg.Substring(Flag.Length).Split(',')
+                ulong[] ids = arg.Substring(Flag.Length).Split(',')
                     .Select(s => ulong.TryParse(s.Trim(), out ulong id) ? id : 0UL).Where(id => id != 0UL).Distinct().ToArray();
+                if (ids.Length == 0)
+                {
+                    // (No id in it: it waited two minutes for Steam to subscribe nothing; core scout.)
+                    Log.Warn("Workshop fetch: " + arg + " names no item id; nothing to subscribe.");
+                    return;
+                }
+                host.AddComponent<WorkshopFetch>()._ids = ids;
             }
         }
 

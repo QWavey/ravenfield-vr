@@ -569,6 +569,11 @@ namespace RavenfieldVR.Core
             if (revision.Value < 2)
             {
                 // Hands that hold only while you grip (letting go frees the hand) became the default.
+                if (!GripToHoldWeapon.Value)
+                {
+                    // (Said: the player's own "off" was turned on without a word; config scout.)
+                    Log.Info("Settings: GripToHoldWeapon turned on (the new default, settings revision 2); set it back to false in the config to keep the old hold.");
+                }
                 GripToHoldWeapon.Value = true;
                 revision.Value = 2;
             }

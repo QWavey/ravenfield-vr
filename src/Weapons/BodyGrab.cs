@@ -1055,6 +1055,10 @@ namespace RavenfieldVR.Weapons
                 // Still held by the other hand: stays armed (not for 3 s only) and down; the other hand's let-go throws.
                 Actor a = hold.Actor;
                 Hold other = _holds[1 - i];
+                if (!ReferenceEquals(a, null) && a == null)
+                {
+                    DrawAsGame(a); // (destroyed: its entry goes)
+                }
                 if (a != null && !(other != null && other.Actor == a))
                 {
                     DrawAsGame(a);
@@ -1203,7 +1207,17 @@ namespace RavenfieldVR.Weapons
 
         private static void DrawAsGame(Actor a)
         {
-            if (a == null || !DrawnAs.TryGetValue(a, out RigidbodyInterpolation[] was))
+            if (ReferenceEquals(a, null))
+            {
+                return;
+            }
+            if (a == null)
+            {
+                // (Destroyed while held: its entry stayed until every hold was let go; body scout.)
+                DrawnAs.Remove(a);
+                return;
+            }
+            if (!DrawnAs.TryGetValue(a, out RigidbodyInterpolation[] was))
             {
                 return;
             }
