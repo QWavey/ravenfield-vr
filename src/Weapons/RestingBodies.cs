@@ -44,6 +44,10 @@ namespace RavenfieldVR.Weapons
                     Bodies.RemoveAt(i);
                     continue;
                 }
+                if (!b.gameObject.activeInHierarchy)
+                {
+                    continue; // (a pooled case put away: nothing to draw, so nothing to ease)
+                }
                 RigidbodyInterpolation want = Interpolated(b.isKinematic, b.IsSleeping()) ? RigidbodyInterpolation.Interpolate : RigidbodyInterpolation.None;
                 if (b.interpolation != want)
                 {

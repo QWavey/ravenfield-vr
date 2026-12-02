@@ -1252,10 +1252,15 @@ namespace RavenfieldVR.Net
                 // Where it goes on him, in the world now: across the back, leaning to his right shoulder, its thin side against
                 // him; or down along the right thigh.
                 Vector3 up = a.transform.up, forward = a.transform.forward, right = a.transform.right;
-                Vector3 wantAlong = onBack ? (up * 0.82f + right * 0.57f).normalized : -up;
+                // (Slung flatter across the back: at 35 degrees off upright a rifle or launcher stood half a metre over his head and read as a gun
+                // floating above him; the user, 2026-12-02: "weapons on other players are floating in the air over the character".)
+                Vector3 wantAlong = onBack ? (up * 0.62f + right * 0.78f).normalized : -up;
                 Vector3 wantThin = onBack ? -forward : right;
                 Quaternion turn = Quaternion.LookRotation(wantAlong, wantThin) * Quaternion.Inverse(Quaternion.LookRotation(along, thin));
-                Vector3 place = onBack ? bone.position - forward * (0.13f + Mathf.Min(e.x, Mathf.Min(e.y, e.z))) + up * 0.02f
+                float halfLength = Mathf.Max(e.x, Mathf.Max(e.y, e.z));
+                // Its top end at most a hand over the chest bone (about the shoulder): a long one hangs lower down the back instead.
+                float sink = onBack ? Mathf.Clamp(halfLength * wantAlong.y - 0.25f, 0f, 0.45f) : 0f;
+                Vector3 place = onBack ? bone.position - forward * (0.13f + Mathf.Min(e.x, Mathf.Min(e.y, e.z))) + up * (0.02f - sink)
                     : bone.position + right * (0.07f + Mathf.Min(e.x, Mathf.Min(e.y, e.z))) - up * 0.14f;
                 t.rotation = turn;
                 t.position = place - turn * box.center;
