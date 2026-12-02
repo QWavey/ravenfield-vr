@@ -984,6 +984,10 @@ namespace RavenfieldVR.Weapons
 
         public void Drop(Vector3 velocity, Vector3 angularVelocity, [System.Runtime.CompilerServices.CallerMemberName] string by = "")
         {
+            // (No faster than a real toss: a tracking spike on the off hand's let-go flung it away; the other release paths held it to
+            // 4 m/s already, this one did not; magazine scout, 2026-12-02. 8 m/s leaves a throw to a friend.)
+            velocity = float.IsNaN(velocity.sqrMagnitude) ? Vector3.zero : Vector3.ClampMagnitude(velocity, 8f);
+            angularVelocity = float.IsNaN(angularVelocity.sqrMagnitude) ? Vector3.zero : Vector3.ClampMagnitude(angularVelocity, 30f);
             // A hand's held shapes measured this frame forgotten (they closed the fingers on the dropped magazine for the rest of it).
             ForgetHeldShapes();
             if (Go == null)
