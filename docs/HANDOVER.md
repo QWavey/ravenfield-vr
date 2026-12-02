@@ -2,6 +2,19 @@
 
 Where the work stands, for whoever picks it up next, a compacted session included. Kept current during a run; the detail is in `docs/Tasks.md` (the newest numbered entry) and the mechanisms in `docs/PROJECT_DOCUMENTATION.md`.
 
+## PAUSED 2026-12-02 ~14:45 (the user: "pause please we do the rest this evening"); run stopped at 82 of 85; 1.19.76 built, not installed, pushed
+
+To fix this evening (all in Tasks 424; none tested in the game yet):
+1. Holster copy frame guess (HolsterDisplay.Build): a pistol taller than long stands on end; a pivot at the muzzle or the middle turns it backwards; a pivot over the bore rolls it upside down. Use the game's muzzle (CurrentMuzzle) once the play log's "Holster copy of" lines show it is the third-person one.
+2. A gun drawn before the gun hand was ever tracked shows at the game's first-person place before the eyes (HeldWeapon.BeforeRender !HasPose: hide its renderers or defer AttachHeld).
+3. A re-attach that throws after passing the gun leaves it where it was passed (hide it before _attachFailed).
+4. Dropped weapon: ground test from its pivot only, so a stock or barrel can stay in the ground (OutOfTheGround).
+5. Intro: a late intro camera at the turn gives up the turn (IntroStage Turn: keep Measuring and retry).
+6. Analyzer: rack travel capped at 15 cm while rifle bolts run to 23 cm (WeaponAnalyzer.Action:170; confirm first).
+7. Sandbox tool: its trigger may carry into a gun drawn into the same hand (unverified).
+8. Sandbox body view: real animation poses need one in-game export (the user's OK to start the game).
+9. Two scouts were still running at the pause (PoseSampler restore, ParkedPartsCache): their findings are added below when they come.
+
 ## State 2026-12-02 afternoon: **1.19.76 BUILT, not installed** (dist/RavenfieldVR-Setup-1.19.76.exe; 1.19.74 and 1.19.75 were earlier builds of this run, never installed; 1.19.76 adds the intro's slow-load wait and three analyzer name/rest fixes, and the offline suite runs the body view's placement check; the user plays 1.19.73; the game counts as running always: install only when asked); work-until-limit 85 run (Tasks 424), run files .claude/wul-raven-*
 
 - The user's report mid-run: weapons floating over characters (other players in multiplayer; in singleplayer a gun of the inventory over the head, in front, turning with them). Cause: holster and carried copies were placed by the box of all their drawn parts, and laser beams (1 m x 2 mm), far duplicates (ARS Glock 19's third-person copy 73 cm off) and scope sheets (the RPG-7's 3.2 m plane) made pistols 1.2-1.3 m long. Fixed: src/Weapons/ModelBox.cs (beams, sheets and parts far off the gun left out and not drawn; the biggest part always kept), used by HolsterDisplay and NetAvatar; back holster tops at most 10 cm over the shoulder spot, launchers tipped across the back (FitUpright); other players' carried long guns slung flatter and lower; another VR player's hands and gun scaled to his soldier's height (eye height told with the pose, two trailing bytes). Holster layout "Boneworks" renamed Standard (the default; Classic kept).
