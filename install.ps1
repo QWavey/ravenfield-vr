@@ -136,6 +136,8 @@ function Write-Record {
     }
     $dll = Join-Path $Source 'BepInEx/plugins/RavenfieldVR/RavenfieldVR.dll'
     $modVersion = if (Test-Path -LiteralPath $dll) { (Get-Item -LiteralPath $dll).VersionInfo.FileVersion -replace '^(\d+\.\d+\.\d+)\.0$', '$1' } else { '' } # (1.19.77, as the setup writes it: 1.19.77.0 never matched its 'installed now')
+    # (Marked as the setup marks it, so the setup offers Repair: a copy stopped part way read as "up to date"; installer scout.)
+    if (-not $script:completed -and $modVersion) { $modVersion += ' (incomplete: the install stopped part way)' }
     $lines = @("# Ravenfield VR install $stamp", "version=$modVersion", "installedBepInEx=$installedBepInEx", "backup=$backupRef")
     $lines += $added | ForEach-Object { "added=$_" }
     # Stopped part way: the earlier install's files not reached yet are still in the game and still ours (left out, uninstall left
