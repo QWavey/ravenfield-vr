@@ -870,6 +870,10 @@ namespace RavenfieldVR.Rig
             // does), so the model keeps being placed there instead of freezing in the world.
             if (!_hand.HasPose)
             {
+                if (!SnapPose.HasValue)
+                {
+                    _snapBlend = 0f; // (let go while untracked: back in view it eased toward the dropped gun's grip; glove scout)
+                }
                 return;
             }
             SetVisible(!Suppressed && !HiddenByHeld);

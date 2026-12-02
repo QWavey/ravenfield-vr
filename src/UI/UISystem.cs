@@ -17,6 +17,7 @@ namespace RavenfieldVR.UI
     /// </summary>
     public sealed class UISystem : IDisposable
     {
+        private System.Action _loadingUpdate;
         public static UISystem Instance { get; private set; }
 
         private readonly VRRig _rig;
@@ -150,7 +151,7 @@ namespace RavenfieldVR.UI
         {
             // First, and on its own: the loading screen's canvases are drawn into its picture, not converted; and with the laser's module
             // throwing every frame before it, the load's blackout was never lifted (UI scout, 2026-11-25).
-            Log.Guard("UI.Loading", Loading.Update);
+            Log.Guard("UI.Loading", _loadingUpdate ?? (_loadingUpdate = Loading.Update)); // (made once: a new delegate each frame; scout)
             EnsureModule();
             Canvases.Update();
             Canvases.UpdateMatchBar();

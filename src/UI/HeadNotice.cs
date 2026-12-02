@@ -82,11 +82,13 @@ namespace RavenfieldVR.UI
                 {
                     KeyValuePair<string, float> next = _queue[0];
                     _queue.RemoveAt(0);
-                    Show(next.Key, next.Value);
+                    Show(next.Key, next.Value); // (on through the placing and fit below: returned here, its first frame sat in the last one's plate; scout)
+                }
+                else
+                {
+                    _go.SetActive(false);
                     return;
                 }
-                _go.SetActive(false);
-                return;
             }
             // Ahead and a little below the eyes, level, turning with the head's heading (not its tilt: read without chasing it).
             Vector3 forward = Vector3.ProjectOnPlane(head.forward, Vector3.up);
