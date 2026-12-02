@@ -1251,6 +1251,13 @@ namespace RavenfieldVR.Weapons
         /// <summary>The weapon's casing particles, hidden while held (real cases fly instead).</summary>
         private readonly List<ParticleSystemRenderer> _hiddenCasings = new List<ParticleSystemRenderer>();
 
+        /// <summary>The shadow-only parts the free hand hid, taken with the gun it hands over (it drew them already off: never known here).</summary>
+        internal void TakeShadowOnly(List<Renderer> hidden)
+        {
+            _shadowOnly.AddRange(hidden);
+            hidden.Clear();
+        }
+
         /// <summary>A gun handed over from the free hand: what that hand hid is put back when this hold ends.</summary>
         internal void TakeHiddenCasings(List<ParticleSystemRenderer> hidden)
         {

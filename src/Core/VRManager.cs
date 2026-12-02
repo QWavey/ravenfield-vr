@@ -672,12 +672,16 @@ namespace RavenfieldVR.Core
             Log.Guard("InstancedObjects.Restore", InstancedObjects.Restore);
             Log.Guard("RestingBodies.Restore", RavenfieldVR.Weapons.RestingBodies.Restore);
             _active = false;
-            if ((_pausedForDashboard || _pausedForHeadset) && GameManager.instance != null && GameManager.IsPaused() && !(IngameMenuUi.instance != null && IngameMenuUi.IsOpen()))
+            // (The test guarded too: a throw in the game's pause or menu check skipped all of the disposal below; VR scout.)
+            Log.Guard("unpause on shutdown", () =>
             {
-                // A pause the mod made (the dashboard, the headset off) is undone as VR goes: forgotten, the match stayed paused
-                // with nothing left to unpause it (review, 2026-10-20).
-                Log.Guard("unpause on shutdown", Resume);
-            }
+                if ((_pausedForDashboard || _pausedForHeadset) && GameManager.instance != null && GameManager.IsPaused() && !(IngameMenuUi.instance != null && IngameMenuUi.IsOpen()))
+                {
+                    // A pause the mod made (the dashboard, the headset off) is undone as VR goes: forgotten, the match stayed paused
+                    // with nothing left to unpause it (review, 2026-10-20).
+                    Resume();
+                }
+            });
             _pausedForDashboard = false; // and not undone in a later match by a dashboard or headset edge
             _pausedForHeadset = false;
             // (These guarded too: a throw here skipped the disposal below and left SteamVR running; lifecycle scout, 2026-12-02.)

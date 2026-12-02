@@ -822,6 +822,7 @@ namespace RavenfieldVR.Weapons
             }
             KeepPulledPin();
             _sys.Held?.TakeHiddenCasings(_hiddenCasings); // (the gun hand drew it with them already off, so it never knew them)
+            _sys.Held?.TakeShadowOnly(_shadowOnly); // (the same for its shadow proxies: shown again here, a dark blob under the player; draw scout)
             FreeHand();
         }
 

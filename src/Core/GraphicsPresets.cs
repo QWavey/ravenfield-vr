@@ -418,10 +418,10 @@ namespace RavenfieldVR.Core
         /// </summary>
         internal static void OnGameOptionsApplied()
         {
-            if (_gameQuality != null && QualitySettings.GetQualityLevel() != _gameQualityLevel)
-            {
-                _gameQuality = null; // (taken again by the preset applied next, from the level's settings as they are now)
-            }
+            // Taken again on every apply, the same level too: the game's Options.Apply sets the quality level (SetQualityLevel), which
+            // writes every one of these values from the level, so what is set now is the game's own. Kept on the same level, a saved
+            // shadow distance went back to the VR start's at VR stop (VR start/stop scout, 2026-12-02).
+            _gameQuality = null; // (taken again by the preset applied next, from the level's settings as they are now)
         }
 
         private static void RestoreGameQuality()

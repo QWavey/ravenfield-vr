@@ -291,7 +291,9 @@ namespace RavenfieldVR.Net
                 NetPlayer rejoining = null;
                 if (_byPeer.TryGetValue(from, out byte known) && _players.TryGetValue(known, out NetPlayer was))
                 {
-                    if (!was.Spoke && _now - was.JoinedAt < 4.0) // (his hellos come every 2 s until the welcome reaches him)
+                    // (His hellos come every 2 s until the welcome reaches him; his pongs answer before it does, so 'spoke' is no sign he
+                    // has it: a late second hello took him out and in again; transport scout, 2026-12-02. A real rejoin waits the 4 s.)
+                    if (_now - was.JoinedAt < 4.0)
                     {
                         return; // (a hello twice: already in, his welcome on its way)
                     }

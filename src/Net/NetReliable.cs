@@ -56,6 +56,10 @@ namespace RavenfieldVR.Net
         /// <summary>A message queued: its pieces go out as the window has room (at <see cref="Update"/>).</summary>
         public void Send(byte[] data, int length)
         {
+            if (Lost)
+            {
+                return; // (the line is given up: queued on, nothing ever took it off again)
+            }
             int offset = 0;
             do
             {

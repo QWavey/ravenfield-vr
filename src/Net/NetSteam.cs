@@ -51,7 +51,7 @@ namespace RavenfieldVR.Net
         {
             SteamNetworkingIdentity from = request.m_identityRemote;
             ulong id = from.GetSteamID64();
-            if (!_disposed && id != 0 && (Accept == null || Accept(id)))
+            if (!_disposed && id != 0 && Accept != null && Accept(id))
             {
                 SteamNetworkingMessages.AcceptSessionWithUser(ref from);
                 _peers.Add(id);
