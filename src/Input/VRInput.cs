@@ -766,7 +766,12 @@ namespace RavenfieldVR.Input
         {
             int i = Slot(a);
             Consumed[i, (int)h] = true;
-            Consumed[i, 2] = true;
+            // (The any-hand press too, unless the other hand pressed it in the same frame: that press is its own and was eaten with
+            // this one; input scout, 2026-12-02.)
+            if ((int)h > 1 || !Pressed[i, 1 - (int)h] || Consumed[i, 1 - (int)h])
+            {
+                Consumed[i, 2] = true;
+            }
             Unclaimed[i, (int)h] = false;
             Unclaimed[i, 2] = false;
         }

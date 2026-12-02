@@ -104,6 +104,7 @@ namespace RavenfieldVR.Rig
                         _holder = player.actor;
                     }
                     Holding[i] = true;
+                    Carry = Vector3.zero; // (a new hold ends the last fling's slide: kept, a tracking loss on this hold slid on along it; climb scout)
                     RecheckAt[i] = Time.unscaledTime + 0.25f;
                     Anchor[i] = hand.Raw.position;
                     _turnSeen = VRRig.TurnedTotal; // (turns from here on: not those made before it took hold)
@@ -136,7 +137,10 @@ namespace RavenfieldVR.Rig
                     if (Holding[i])
                     {
                         Anchor[i] = pivot + q * (Anchor[i] - pivot);
-                        LastRel[i] = q * LastRel[i];
+                        // (Round the head as the hand went, not round the body's origin: the difference read as hand speed on the turn's
+                        // frame, and a let-go soon after flung the body up to 5 m/s; climb scout, 2026-12-02.)
+                        Vector3 body = player.transform.position;
+                        LastRel[i] = pivot + q * (LastRel[i] + body - pivot) - body;
                     }
                 }
             }
