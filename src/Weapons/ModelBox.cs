@@ -23,15 +23,17 @@ namespace RavenfieldVR.Weapons
         }
 
         private static readonly List<Bounds> Parts = new List<Bounds>();
+        private static readonly List<Renderer> Owners = new List<Renderer>();
         private static readonly List<float> Scratch = new List<float>();
 
         /// <summary>
         /// The box round <paramref name="model"/>'s drawn parts in <paramref name="space"/>'s local frame (null: the world's; no particles, nothing switched off,
         /// nothing scaled to nothing, no beam, nothing far from the rest). False when no part is left.
         /// </summary>
-        internal static bool Of(GameObject model, Transform space, out Bounds box, bool includeInactive = true)
+        internal static bool Of(GameObject model, Transform space, out Bounds box, bool includeInactive = true, bool hideStrays = false)
         {
             Parts.Clear();
+            Owners.Clear();
             foreach (Renderer r in model.GetComponentsInChildren<Renderer>(includeInactive))
             {
                 if (r is ParticleSystemRenderer || r is TrailRenderer || r is LineRenderer || !r.enabled)
@@ -48,18 +50,36 @@ namespace RavenfieldVR.Weapons
                 local.Encapsulate(At(space, wb.max));
                 if (IsBeam(local.size))
                 {
+                    if (hideStrays)
+                    {
+                        r.enabled = false; // (a copy of ours: what is not the gun is not drawn on it either)
+                    }
                     continue;
                 }
                 Parts.Add(local);
+                Owners.Add(r);
             }
-            return Combine(Parts, out box);
+            bool any = Combine(Parts, out box);
+            if (any && hideStrays)
+            {
+                for (int i = 0; i < Parts.Count; i++)
+                {
+                    Bounds p = Parts[i];
+                    if (!box.Contains(p.min) || !box.Contains(p.max))
+                    {
+                        Owners[i].enabled = false; // (a part far off the gun: the duplicate that floated over the head)
+                    }
+                }
+            }
+            Owners.Clear();
+            return any;
         }
 
         private static Vector3 At(Transform space, Vector3 world) => space != null ? space.InverseTransformPoint(world) : world;
 
         /// <summary>
         /// The parts' boxes together, leaving out a part whose middle is far from the parts' middle (the median of their middles): over
-        /// 2.5 times the parts' usual distance from it and at least 50 cm. Pure: the same rule as the sandbox's.
+        /// 3 times the parts' usual distance from it and at least 75 cm. Pure: the same rule as the sandbox's.
         /// </summary>
         internal static bool Combine(List<Bounds> parts, out Bounds box)
         {
@@ -76,7 +96,7 @@ namespace RavenfieldVR.Weapons
             }
             Scratch.Sort();
             float usual = Scratch[Scratch.Count / 2];
-            float far = Mathf.Max(0.5f, 2.5f * usual);
+            float far = Mathf.Max(0.75f, 3f * usual); // (under 0.75 m a suppressor, a long barrel or a belt's links were cut off; measured on 287 exports)
             bool any = false;
             foreach (Bounds b in parts)
             {

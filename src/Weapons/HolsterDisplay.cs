@@ -87,8 +87,9 @@ namespace RavenfieldVR.Weapons
                 }
                 // A long one in a slot that is not the long ones' (a mod's rifle or launcher as a sidearm or gear) is not drawn either with long
                 // holsters off: hung from an underarm or belt spot, a 1.3 m model stood up past the head (the user, 2026-12-02: weapons "floating in
-                // the air over the character" in singleplayer too). Over 0.75 m: pistols and machine pistols stay shown.
-                if (!VRConfig.ShowLongHolsters.Value && s.Length > 0.75f)
+                // the air over the character" in singleplayer too). Over 0.9 m: at every spot but the back a copy up to that stays under the head
+                // (the sandbox's body view measures it), and a pistol whose skinned box reads long (ARS, 0.86 m) stays shown.
+                if (!VRConfig.ShowLongHolsters.Value && s.Length > 0.9f)
                 {
                     Hide(s);
                     continue;
@@ -137,7 +138,7 @@ namespace RavenfieldVR.Weapons
             // The box the barrel, centre and length are taken from: the gun's own parts (ModelBox: not a part switched off, a part parked
             // away by scale (Task 268), a laser's beam or a part set far off; a beam made a pistol a metre long and its copy hung over the
             // head, task 303 and the user's 2026-12-02).
-            bool any = ModelBox.Of(model, model.transform, out Bounds bounds);
+            bool any = ModelBox.Of(model, model.transform, out Bounds bounds, hideStrays: true);
             // Third-person models are not authored with the barrel on a fixed axis. The barrel runs along the longest
             // side; the muzzle is the end farther from the pivot (the hand holds the grip, behind the middle); the top
             // faces away from the hand (the grip hangs below the barrel).
@@ -157,6 +158,8 @@ namespace RavenfieldVR.Weapons
                 frame = Quaternion.LookRotation(dir, top.normalized);
                 length = Mathf.Clamp(size[axis] * uniform, 0.1f, 1.6f);
             }
+            // (Said once per weapon: where a copy hangs wrong, the play log names it and its measure; the user, 2026-12-02.)
+            Log.InfoOnce("holstercopy:" + entry.name, $"Holster copy of {entry.name}: {length * 100f:0} cm long, its parts' middle {(any ? bounds.center : Vector3.zero) * 100f} cm from its root.");
             return new Shown
             {
                 Entry = entry,

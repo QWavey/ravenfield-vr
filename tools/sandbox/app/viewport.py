@@ -271,10 +271,16 @@ class Viewport(QOpenGLWidget):
                 m.delete()
         self._gpu_nodes = {}
         w = self.scene.weapon
-        if w is not None:
-            for node in w.nodes:
-                self._gpu_nodes[id(node)] = [GpuMesh(p.positions, p.normals, p.uvs, p.indices, p.material.color, p.material.image,
-                                                     p.material.blend, p.material.double) for p in node.primitives]
+        nodes = list(w.nodes) if w is not None else []
+        # (A scene's own extra meshes besides the weapon: the body view's figures and the weapons hung on them.)
+        extra = getattr(self.scene, 'extra_nodes', None)
+        if extra is not None:
+            nodes += list(extra())
+        for node in nodes:
+            if id(node) in self._gpu_nodes:
+                continue
+            self._gpu_nodes[id(node)] = [GpuMesh(p.positions, p.normals, p.uvs, p.indices, p.material.color, p.material.image,
+                                                 p.material.blend, p.material.double) for p in node.primitives]
         self.doneCurrent()
         self.update()
 
@@ -382,10 +388,12 @@ class Viewport(QOpenGLWidget):
             tint = (0.1, 0.07, 0.0) if hand is self.selected_hand else (0.0, 0.0, 0.0)
             model = hand.model_matrix()
             draws_opaque.append((g, model, _normal_matrix(model), tint, hand.mirror < 0))
-        for node, model in self.scene.extra_draws():
+        for draw in self.scene.extra_draws():
+            node, model = draw[0], draw[1]
+            tint = draw[2] if len(draw) > 2 else (0, 0, 0)  # (the body view tints a copy over the head red)
             nm = _normal_matrix(model)
             for g in self._gpu_nodes.get(id(node), []):
-                (draws_blend if g.blend else draws_opaque).append((g, model, nm, (0, 0, 0), False))
+                (draws_blend if g.blend else draws_opaque).append((g, model, nm, tint, False))
         GL.glUseProgram(self.lit)
         GL.glUniform3f(self.lit_loc['uCam'], *eye)
         GL.glEnable(GL.GL_CULL_FACE)

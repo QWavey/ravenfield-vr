@@ -1221,7 +1221,7 @@ namespace RavenfieldVR.Net
                 t.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
                 // The model's box in its own frame: its long side is the gun's length. Its own parts only (ModelBox): a laser's beam made a
                 // pistol a metre long and the copy, placed by the box's middle, hung half a metre off his thigh or back.
-                bool any = RavenfieldVR.Weapons.ModelBox.Of(copy, null, out Bounds box, includeInactive: false);
+                bool any = RavenfieldVR.Weapons.ModelBox.Of(copy, null, out Bounds box, includeInactive: false, hideStrays: true);
                 if (!any)
                 {
                     Object.Destroy(copy);

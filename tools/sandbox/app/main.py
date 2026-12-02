@@ -534,6 +534,10 @@ class Workbench(QWidget):
         v.addStretch(1)
         return p
 
+    def open_body_view(self):
+        import bodyview
+        self._body_window = bodyview.open_window(self.repo, self)
+
     def _advanced_panel(self):
         p = QWidget()
         p.setObjectName('panel')
@@ -677,6 +681,13 @@ class Workbench(QWidget):
         self.game_label.setWordWrap(True)
         v.addWidget(card('Game (only when really needed)', row(folder, self.game_label, stretch=[0, 1]), self.export_names,
                          export, game, self.job_log))
+        # The body view (bodyview.py): a figure with its holstered weapons and another player's carried ones, placed as the mod places
+        # them (the user, 2026-12-02: "make the editor better so we see characters").
+        body = PushButton(FIF.PEOPLE, 'Body view: holsters and carried weapons')
+        body.setToolTip('A figure with your loadout in its holsters, and another player as multiplayer shows him: where every '
+                        'copy hangs, and which would rise over the head.')
+        body.clicked.connect(self.open_body_view)
+        v.addWidget(card('Body', body))
         v.addStretch(1)
         return p
 
