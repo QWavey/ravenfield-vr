@@ -30,7 +30,9 @@ namespace RavenfieldVR.Weapons
             Transform hold = tp.parent != null ? tp.parent : tp; // (as a death's drop: the model at the game's own offset under the pivot)
             Vector3 holdScale = DropScale(tp.parent != null ? tp.parent.lossyScale : Vector3.one);
             int spare = w.configuration.spareAmmo >= 0 ? Mathf.RoundToInt(w.configuration.spareAmmo * VRConfig.DroppedWeaponAmmo.Value) : -1;
-            DroppedWeapon wrested = Spawn(w.weaponEntry, new RigidPose(hold.position, hold.rotation), holdScale, velocity, Mathf.Max(0, w.ammo), spare, keep: true);
+            // (Its open point his middle: without one the ground test was skipped, and a hand in the ground let the gun fall through it.)
+            DroppedWeapon wrested = Spawn(w.weaponEntry, new RigidPose(hold.position, hold.rotation), holdScale, velocity, Mathf.Max(0, w.ammo), spare, keep: true,
+                open: actor.CenterPosition());
             if (wrested != null)
             {
                 wrested.MagOut = SoldierGuns.LeftUnloaded(w);
@@ -493,6 +495,14 @@ namespace RavenfieldVR.Weapons
                 {
                     continue; // scaled away (parked ammunition hidden by scale)
                 }
+                if (!beamNamedWeapon && ModelBox.IsBeam(b.size))
+                {
+                    // (By its shape too: a beam not named so, or a scope's sheet (the RPG-7's 3.2 m plane), made the drop's box and colliders
+                    // sheet-sized and it lay on them over the ground; drops scout, 2026-12-02.)
+                    r.enabled = false;
+                    beams++;
+                    continue;
+                }
                 parts.Add(r);
                 boxes.Add(b);
             }
@@ -750,7 +760,9 @@ namespace RavenfieldVR.Weapons
             Bounds b = PropPhysics.BoundsOf(pieces);
             if (!PropPhysics.BackToward(root, pieces, open.Value, b, 0.8f))
             {
-                PropPhysics.UpOnto(root, pieces, b, 1f); // (the way from the eyes blocked near them: straight up onto the ground)
+                // (The way from the eyes blocked near them: straight up onto the ground, no higher than the gun's own height and a little: from
+                // 1 m up a balcony or a roof over it was taken; drops scout.)
+                PropPhysics.UpOnto(root, pieces, b, Mathf.Min(1f, b.size.y + 0.3f));
             }
         }
 
