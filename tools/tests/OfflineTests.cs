@@ -795,6 +795,9 @@ namespace RavenfieldVR.Tests
             // Under the pivot, the hand not turned: no sideways turn from moving it right (its own turn would do that).
             float under = Yaw(S(V(0f, -0.1f, 0f), V(0.05f, -0.1f, 0f), up));
             Check(Math.Abs(under) < 1f, $"Gun grip: handles under the pivot do not swing it sideways by the move ({under:0.0})");
+            // Across the short-arm line (19.9 vs 20.1 cm behind): no jump from the hand's own turn to the arm's swing.
+            float near = Yaw(S(V(0f, 0f, -0.199f), V(0.05f, 0f, -0.199f), up)), out1 = Yaw(S(V(0f, 0f, -0.201f), V(0.05f, 0f, -0.201f), up));
+            Check(Math.Abs(near - out1) < 1f, $"Gun grip: no jump crossing the short-arm line ({near:0.0} vs {out1:0.0})");
             // A tipped frame (its up is the frame's z): still turned round the real up passed in, no wrong-way swing.
             UnityEngine.Vector3 tippedUp = V(0f, 0f, 1f);
             UnityEngine.Vector3 aim = V(0f, -1f, 0f);
@@ -827,6 +830,10 @@ namespace RavenfieldVR.Tests
             }
             float far = (float)(Math.Asin(Math.Abs(a.y)) * 180.0 / Math.PI);
             Check(far < 60.5f, $"Handwheels: cranked on and on, the gun stops short of 60 degrees ({far:0.0})");
+            // A gun already over 60 (the game raised it): cranked down it comes down, cranked up it stays.
+            UnityEngine.Vector3 steep = new UnityEngine.Vector3(0f, (float)Math.Sin(65.0 * Math.PI / 180.0), (float)Math.Cos(65.0 * Math.PI / 180.0));
+            float s1 = (float)(Math.Asin(C(steep, 1, 60f).y) * 180.0 / Math.PI), s2 = (float)(Math.Asin(C(steep, 1, -60f).y) * 180.0 / Math.PI);
+            Check(Math.Min(s1, s2) < 64f && Math.Max(s1, s2) < 65.1f, $"Handwheels: a gun over 60 degrees can be cranked down, not up ({s1:0.0}, {s2:0.0})");
         }
 
         /// <summary>

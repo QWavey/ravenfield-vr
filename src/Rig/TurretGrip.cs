@@ -352,30 +352,34 @@ namespace RavenfieldVR.Rig
         internal static Vector3 Swing(Vector3 aim0, Vector3 grip0, Vector3 grip1, Quaternion handTurn, Vector3 up)
         {
             Vector3 h0 = Vector3.ProjectOnPlane(grip0, up), h1 = Vector3.ProjectOnPlane(grip1, up);
-            float yaw;
-            if (h0.magnitude >= ShortArm && h1.magnitude >= ShortArm)
+            // The arm's swing from a full ShortArm out, the hand's own turn under half of it, blended between: a hard switch at ShortArm
+            // jumped the aim when the palm crossed it (turret scout, 2026-12-02).
+            float yawArm = Mathf.InverseLerp(ShortArm * 0.5f, ShortArm, Mathf.Min(h0.magnitude, h1.magnitude));
+            float yaw = 0f;
+            if (yawArm > 0f)
             {
-                yaw = Vector3.SignedAngle(h0, h1, up);
+                yaw = Vector3.SignedAngle(h0, h1, up) * yawArm;
             }
-            else
+            if (yawArm < 1f)
             {
                 Vector3 f = Vector3.ProjectOnPlane(handTurn * aim0, up);
-                yaw = f.sqrMagnitude > 1e-6f ? Vector3.SignedAngle(Vector3.ProjectOnPlane(aim0, up), f, up) : 0f; // (the hand's own turn sideways)
+                yaw += (f.sqrMagnitude > 1e-6f ? Vector3.SignedAngle(Vector3.ProjectOnPlane(aim0, up), f, up) : 0f) * (1f - yawArm); // (the hand's own turn sideways)
             }
             Vector3 aimFlat = Vector3.ProjectOnPlane(aim0, up);
             Vector3 across = Vector3.Cross(up, aimFlat.sqrMagnitude > 1e-4f ? aimFlat.normalized : Mathf.Abs(Vector3.Dot(up, Vector3.forward)) < 0.9f ? Vector3.forward : Vector3.right); // the gun's right (never along up: a Z-up frame aimed straight up lost its pitch; scout)
             // The grip with the sideways turn taken off, against where it was, round the across axis.
             Vector3 unturned = Rotate(grip1, up, -yaw);
             Vector3 v0 = Vector3.ProjectOnPlane(grip0, across), v1 = Vector3.ProjectOnPlane(unturned, across);
-            float pitch;
-            if (v0.magnitude >= ShortArm && v1.magnitude >= ShortArm)
+            float pitchArm = Mathf.InverseLerp(ShortArm * 0.5f, ShortArm, Mathf.Min(v0.magnitude, v1.magnitude));
+            float pitch = 0f;
+            if (pitchArm > 0f)
             {
-                pitch = Vector3.SignedAngle(v0, v1, across);
+                pitch = Vector3.SignedAngle(v0, v1, across) * pitchArm;
             }
-            else
+            if (pitchArm < 1f)
             {
                 Vector3 f = Vector3.ProjectOnPlane(handTurn * aim0, across);
-                pitch = f.sqrMagnitude > 1e-6f ? Vector3.SignedAngle(Vector3.ProjectOnPlane(aim0, across), f, across) : 0f;
+                pitch += (f.sqrMagnitude > 1e-6f ? Vector3.SignedAngle(Vector3.ProjectOnPlane(aim0, across), f, across) : 0f) * (1f - pitchArm);
             }
             return Rotate(Rotate(aim0, across, pitch), up, yaw).normalized;
         }
