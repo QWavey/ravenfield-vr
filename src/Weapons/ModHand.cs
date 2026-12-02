@@ -120,7 +120,7 @@ namespace RavenfieldVR.Weapons
         public bool TryPose(Transform weaponRoot, out RigidPose pose)
         {
             pose = default;
-            if (_hand == null || _thumb == null)
+            if (_hand == null || _thumb == null || !_hand.gameObject.activeInHierarchy || !_thumb.gameObject.activeInHierarchy) // (switched off by an animation: its pose stood frozen, and the glove kept to it; hand scout)
             {
                 return false;
             }
