@@ -4,7 +4,7 @@ Where the work stands, for whoever picks it up next, a compacted session include
 
 ## PAUSED 2026-12-02 ~14:45 (the user: "pause please we do the rest this evening"); run stopped at 82 of 85; 1.19.76 built, not installed, pushed
 
-EVENING RUN STATE (keep current): /work-until-limit 85 started ~20:25 at 14; the 5-hour window resets 21:50 UTC = 22:50 local (bank the last pre-reset reading into .claude/wul-raven-banked, then stop when banked + new >= 85); reading 49 at ~22:05 local. 20 Haiku scouts (user mid-run: 10 bug, 10 perf) and three more waves (14 scouts) done and applied; all in Tasks 424 (evening, second, third wave). At the end: version 1.19.77 (src/Core/PluginInfo.cs), build.ps1 -Package, push (not installed). Branch pushed up to e0a376b8; later commits not yet pushed.
+EVENING RUN STATE (keep current): /work-until-limit 85 started ~20:25 at 14; the 5-hour window resets 21:50 UTC = 22:50 local (bank the last pre-reset reading into .claude/wul-raven-banked, then stop when banked + new >= 85); reading 52 at ~22:11 local (last pre-reset reading: bank it at 22:50). 20 Haiku scouts (user mid-run: 10 bug, 10 perf) and three more waves (14 scouts) done and applied; all in Tasks 424 (evening, second, third wave). At the end: version 1.19.77 (src/Core/PluginInfo.cs), build.ps1 -Package, push (not installed). Branch pushed with every commit up to the fifth wave.
 
 To fix this evening (all in Tasks 424; none tested in the game yet):
 1. Holster copy frame guess (HolsterDisplay.Build): a pistol taller than long stands on end; a pivot at the muzzle or the middle turns it backwards; a pivot over the bore rolls it upside down. Use the game's muzzle (CurrentMuzzle) once the play log's "Holster copy of" lines show it is the third-person one.
