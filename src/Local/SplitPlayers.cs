@@ -34,6 +34,7 @@ namespace RavenfieldVR.Local
         /// <summary>Fire or jump pressed while down: brought back once the wait is over (SplitLife.WhileDown).</summary>
         public bool RespawnQueued;
         public int LastWheel;
+        public object LastMouse; // (the mouse LastWheel was read from: another one starts its count anew)
     }
 
     /// <summary>
@@ -84,6 +85,10 @@ namespace RavenfieldVR.Local
                     }
                 }
                 EnsurePlayers(Splitscreen.Players - 1);
+                if (RawInput.Started && !RawInput.InFront)
+                {
+                    RawInput.LetGo(); // (another window in front: a key let go there is never told, and W held kept a player walking; scout)
+                }
                 AssignDevices();
                 foreach (SplitPlayer p in Players)
                 {
@@ -436,9 +441,13 @@ namespace RavenfieldVR.Local
                     p.SlotPick = n; // (1 to 5: that weapon slot, as the game's own number keys)
                 }
             }
-            int wheel = m != null ? m.Wheel : 0;
-            bool wheelNext = wheel < p.LastWheel;
+            // (No mouse, or another one: no wheel step. A wheel scrolled once and the mouse unplugged or plugged again read as a scroll
+            // and switched the weapon; splitscreen scout, 2026-12-02.)
+            bool sameMouse = m != null && ReferenceEquals(m, p.LastMouse);
+            int wheel = m != null ? m.Wheel : p.LastWheel;
+            bool wheelNext = sameMouse && wheel < p.LastWheel;
             p.LastWheel = wheel;
+            p.LastMouse = m;
             ushort buttons = (ushort)((Key(0x20) ? PadState.A : 0) | (Key(0x43) ? PadState.B : 0) | (Key(0x10) ? PadState.LeftThumb : 0)
                                       | (Key(0x52) ? PadState.X : 0) | (Key(0x51) ? PadState.Y : 0) | (Key(0x45) ? PadState.RightShoulder : 0));
             bool Pressed(ushort b) => (buttons & b) != 0 && (p.LastButtons & b) == 0;

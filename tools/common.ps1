@@ -18,7 +18,7 @@ function Get-SteamLibraries {
     $libs = New-Object System.Collections.Generic.List[string]
     $libs.Add(($steam -replace '/', '\'))
     $vdf = Join-Path $steam 'steamapps\libraryfolders.vdf'
-    if (Test-Path $vdf) {
+    if (Test-Path -LiteralPath $vdf) {
         foreach ($m in (Select-String -Path $vdf -Encoding UTF8 -Pattern '"path"\s+"([^"]+)"' -AllMatches).Matches) {
             $p = $m.Groups[1].Value -replace '\\\\', '\'
             if (-not $libs.Contains($p)) { $libs.Add($p) }
@@ -29,12 +29,12 @@ function Get-SteamLibraries {
 
 function Resolve-RavenfieldDir([string]$GameDir) {
     if ($GameDir) {
-        if (-not (Test-Path (Join-Path $GameDir 'ravenfield.exe'))) { throw "ravenfield.exe not found in '$GameDir'" }
+        if (-not (Test-Path -LiteralPath (Join-Path $GameDir 'ravenfield.exe'))) { throw "ravenfield.exe not found in '$GameDir'" }
         return (Resolve-Path $GameDir).Path
     }
     foreach ($lib in Get-SteamLibraries) {
         $candidate = Join-Path $lib 'steamapps\common\Ravenfield'
-        if (Test-Path (Join-Path $candidate 'ravenfield.exe')) { return $candidate }
+        if (Test-Path -LiteralPath (Join-Path $candidate 'ravenfield.exe')) { return $candidate }
     }
     throw 'Ravenfield not found in any Steam library. Pass -GameDir "<path to Ravenfield>".'
 }
@@ -43,7 +43,7 @@ function Get-DotnetExe {
     $cmd = Get-Command dotnet -ErrorAction SilentlyContinue
     if ($cmd) { return $cmd.Source }
     $default = Join-Path $env:ProgramFiles 'dotnet\dotnet.exe'
-    if (Test-Path $default) { return $default }
+    if (Test-Path -LiteralPath $default) { return $default }
     throw 'No .NET runtime found (dotnet.exe). Install the .NET 8+ runtime.'
 }
 

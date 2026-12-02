@@ -236,6 +236,7 @@ namespace RavenfieldVR.Local
         private static float _lastMouseX, _lastMouseY;
         private static int _lastWheel;
         private static bool _mouseKnown;
+        private static RawDevice _lastMouseDevice;
 
         /// <summary>A copy's keyboard and mouse from the host (SplitGames): this game's player plays from it from now on.</summary>
         internal static void Receive(DeviceState s) => _received = s;
@@ -250,7 +251,15 @@ namespace RavenfieldVR.Local
             _current = null;
             if (Keys >= 0)
             {
-                Own.CopyFrom(RawInput.Nth(false, Keys), RawInput.Nth(true, Keys));
+                RawDevice mouse = RawInput.Nth(true, Keys);
+                if (!ReferenceEquals(mouse, _lastMouseDevice))
+                {
+                    // (Another mouse, or the same plugged in again: its totals start anew. Against the old ones the view spun by
+                    // thousands of counts and the wheel switched weapons; splitscreen scout, 2026-12-02.)
+                    _lastMouseDevice = mouse;
+                    _mouseKnown = false;
+                }
+                Own.CopyFrom(RawInput.Nth(false, Keys), mouse);
                 s = Own;
             }
             else

@@ -59,7 +59,7 @@ if (-not $SteamDir) { $SteamDir = @(Get-SteamLibraries)[0] }
 $launcherName = 'RavenfieldVR-Launcher.exe'
 # A config that cannot be read (locked) counts as starting it: taken as not, the launcher went while Steam still started it (as the
 # setup's uninstall; round-7 scout).
-$launcherInUse = @(Get-ChildItem -Path (Join-Path $SteamDir 'userdata\*\config\localconfig.vdf') -ErrorAction SilentlyContinue |
+$launcherInUse = @(Get-ChildItem -Path (Join-Path ([WildcardPattern]::Escape($SteamDir)) 'userdata\*\config\localconfig.vdf') -ErrorAction SilentlyContinue |
     Where-Object {
         try { (Get-Content -LiteralPath $_.FullName -Raw -ErrorAction Stop) -match [regex]::Escape($launcherName) }
         catch { Write-Warning "Could not read $($_.FullName): whether Steam still starts $launcherName is not known, so it is kept."; $true }

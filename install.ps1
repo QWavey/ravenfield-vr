@@ -22,10 +22,10 @@ $ErrorActionPreference = 'Stop'
 
 # Release zip layout: this script sits next to BepInEx/ and ravenfield_Data/. Dev layout: use dist/.
 $Source = $PSScriptRoot
-if (-not (Test-Path (Join-Path $Source 'BepInEx/plugins/RavenfieldVR/RavenfieldVR.dll'))) {
+if (-not (Test-Path -LiteralPath (Join-Path $Source 'BepInEx/plugins/RavenfieldVR/RavenfieldVR.dll'))) {
     $Source = Join-Path $PSScriptRoot 'dist/RavenfieldVR'
 }
-if (-not (Test-Path (Join-Path $Source 'BepInEx/plugins/RavenfieldVR/RavenfieldVR.dll'))) {
+if (-not (Test-Path -LiteralPath (Join-Path $Source 'BepInEx/plugins/RavenfieldVR/RavenfieldVR.dll'))) {
     throw "No built mod found. Run ./build.ps1 -Package first (or run install.ps1 from the release folder)."
 }
 
@@ -59,8 +59,8 @@ $ours = New-Object System.Collections.Generic.HashSet[string] ([StringComparer]:
 $previousManifest = Join-Path $GameDir 'BepInEx/plugins/RavenfieldVR/install-manifest.txt'
 $previousBackup = ''
 $previousInstalledBepInEx = $false
-if (Test-Path $previousManifest) {
-    $prev = Get-Content $previousManifest
+if (Test-Path -LiteralPath $previousManifest) {
+    $prev = Get-Content -LiteralPath $previousManifest
     foreach ($line in $prev) {
         if ($line -like 'added=*') { [void]$ours.Add(($line -replace '^added=', '')) }
         if ($line -like 'replaced=*') { $backedUp.Add(($line -replace '^replaced=', '')) }
@@ -70,7 +70,7 @@ if (Test-Path $previousManifest) {
     Write-Step 'Upgrading an existing Ravenfield VR install'
     # Cleared but for the install record: an upgrade that fails part way still leaves what the install added and
     # replaced, so uninstall can put the game back.
-    Get-ChildItem (Join-Path $GameDir 'BepInEx/plugins/RavenfieldVR') -Force |
+    Get-ChildItem -LiteralPath (Join-Path $GameDir 'BepInEx/plugins/RavenfieldVR') -Force |
         Where-Object { $_.Name -ne 'install-manifest.txt' } | Remove-Item -Recurse -Force
     # Backed up into the install's own backup folder: the record names one folder, and an original first replaced by an
     # upgrade went into a new one that uninstall never looked in.
@@ -92,32 +92,32 @@ function Install-File([string]$relative) {
     if ($ours.Contains($relative)) {
         if (-not $added.Contains($relative)) { $added.Add($relative) }
         New-Item -ItemType Directory -Force (Split-Path $dst) | Out-Null
-        Copy-Item $src $dst -Force
+        Copy-Item -LiteralPath $src -Destination $dst -Force
         return
     }
-    if (Test-Path $dst) {
+    if (Test-Path -LiteralPath $dst) {
         $same = (Get-FileHash $src).Hash -eq (Get-FileHash $dst).Hash
         if ($same) { return }
         if ($backedUp.Contains($relative)) {
-            Copy-Item $src $dst -Force
+            Copy-Item -LiteralPath $src -Destination $dst -Force
             return
         }
         $bak = Join-Path $backupDir $relative
         New-Item -ItemType Directory -Force (Split-Path $bak) | Out-Null
-        Copy-Item $dst $bak -Force
+        Copy-Item -LiteralPath $dst -Destination $bak -Force
         $backedUp.Add($relative)
     }
     else {
         $added.Add($relative)
     }
     New-Item -ItemType Directory -Force (Split-Path $dst) | Out-Null
-    Copy-Item $src $dst -Force
+    Copy-Item -LiteralPath $src -Destination $dst -Force
 }
 
 function Get-RelativeFiles([string]$folder) {
     $base = Join-Path $Source $folder
-    if (-not (Test-Path $base)) { return @() }
-    Get-ChildItem $base -Recurse -File | ForEach-Object {
+    if (-not (Test-Path -LiteralPath $base)) { return @() }
+    Get-ChildItem -LiteralPath $base -Recurse -File | ForEach-Object {
         $_.FullName.Substring($Source.Length).TrimStart('\', '/')
     }
 }
@@ -128,14 +128,14 @@ function Get-RelativeFiles([string]$folder) {
 function Write-Record {
     $manifest = Join-Path $GameDir 'BepInEx/plugins/RavenfieldVR/install-manifest.txt'
     New-Item -ItemType Directory -Force (Split-Path $manifest) | Out-Null
-    $backupRef = if ($previousBackup) { $previousBackup } elseif (Test-Path $backupDir) { $backupDir } else { '' }
+    $backupRef = if ($previousBackup) { $previousBackup } elseif (Test-Path -LiteralPath $backupDir) { $backupDir } else { '' }
     # Relative to the game folder, as the setup writes it: an absolute path broke the restore of a game folder moved since.
     $gameRoot = [System.IO.Path]::GetFullPath($GameDir).TrimEnd([char]'\', [char]'/') + [System.IO.Path]::DirectorySeparatorChar
     if ($backupRef -and [System.IO.Path]::GetFullPath($backupRef).StartsWith($gameRoot, [StringComparison]::OrdinalIgnoreCase)) {
         $backupRef = [System.IO.Path]::GetFullPath($backupRef).Substring($gameRoot.Length)
     }
     $dll = Join-Path $Source 'BepInEx/plugins/RavenfieldVR/RavenfieldVR.dll'
-    $modVersion = if (Test-Path $dll) { (Get-Item $dll).VersionInfo.FileVersion } else { '' }
+    $modVersion = if (Test-Path -LiteralPath $dll) { (Get-Item -LiteralPath $dll).VersionInfo.FileVersion -replace '^(\d+\.\d+\.\d+)\.0$', '$1' } else { '' } # (1.19.77, as the setup writes it: 1.19.77.0 never matched its 'installed now')
     $lines = @("# Ravenfield VR install $stamp", "version=$modVersion", "installedBepInEx=$installedBepInEx", "backup=$backupRef")
     $lines += $added | ForEach-Object { "added=$_" }
     # Stopped part way: the earlier install's files not reached yet are still in the game and still ours (left out, uninstall left
@@ -157,8 +157,8 @@ $script:completed = $false
 $existingBep = Join-Path $GameDir 'BepInEx/core/BepInEx.dll'
 $installedBepInEx = $previousInstalledBepInEx
 try {
-if ((Test-Path $existingBep) -and -not $previousInstalledBepInEx) {
-    $ver = (Get-Item $existingBep).VersionInfo.FileVersion
+if ((Test-Path -LiteralPath $existingBep) -and -not $previousInstalledBepInEx) {
+    $ver = (Get-Item -LiteralPath $existingBep).VersionInfo.FileVersion
     if ($ver -and $ver.StartsWith('6')) {
         throw "BepInEx $ver (version 6) is installed. Ravenfield mods such as RavenM and this mod need BepInEx 5."
     }
@@ -167,7 +167,7 @@ if ((Test-Path $existingBep) -and -not $previousInstalledBepInEx) {
 else {
     Write-Step 'Installing BepInEx 5.4.23.5'
     foreach ($f in @('winhttp.dll', 'doorstop_config.ini', '.doorstop_version', 'changelog.txt')) {
-        if (Test-Path (Join-Path $Source $f)) { Install-File $f }
+        if (Test-Path -LiteralPath (Join-Path $Source $f)) { Install-File $f }
     }
     foreach ($f in Get-RelativeFiles 'BepInEx/core') { Install-File $f }
     $installedBepInEx = $true
@@ -178,7 +178,7 @@ Write-Step 'Copying Ravenfield VR'
 foreach ($f in Get-RelativeFiles 'BepInEx/plugins/RavenfieldVR') { Install-File $f }
 Write-Step 'Copying the OpenVR XR runtime'
 foreach ($f in Get-RelativeFiles 'ravenfield_Data') { Install-File $f }
-if (Test-Path (Join-Path $Source 'RavenfieldVR-Launcher.exe')) {
+if (Test-Path -LiteralPath (Join-Path $Source 'RavenfieldVR-Launcher.exe')) {
     Write-Step 'Copying the launcher'
     Install-File 'RavenfieldVR-Launcher.exe'
 }
@@ -194,10 +194,10 @@ foreach ($old in $ours) {
     }
 }
 # The flat edition ("Ravenfield Multiplayer", for players without a headset): VR off in the settings, the rest as it is.
-if (Test-Path (Join-Path $Source 'FLAT-EDITION.txt')) {
+if (Test-Path -LiteralPath (Join-Path $Source 'FLAT-EDITION.txt')) {
     $cfg = Join-Path $GameDir 'BepInEx/config/com.qwavey.ravenfieldvr.cfg'
     New-Item -ItemType Directory -Force (Split-Path $cfg) | Out-Null
-    if (Test-Path $cfg) {
+    if (Test-Path -LiteralPath $cfg) {
         $text = Get-Content -LiteralPath $cfg -Raw
         if ($text -match '(?m)^EnableVR = ') { $text = $text -replace '(?m)^EnableVR = .*$', 'EnableVR = false' }
         else { $text = $text -replace '(?m)^\[General\]\s*$', "[General]`r`nEnableVR = false" }
