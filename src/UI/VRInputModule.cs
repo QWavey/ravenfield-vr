@@ -428,6 +428,7 @@ namespace RavenfieldVR.UI
             }
             _data.clickTime = time;
             _data.pointerPress = newPressed;
+            _data.lastPress = newPressed; // (never set: a second click on the same element never counted as a double click; laser scout)
             _data.rawPointerPress = over;
             _data.pointerDrag = ExecuteEvents.GetEventHandler<IDragHandler>(over);
             if (_data.pointerDrag != null)
@@ -518,7 +519,7 @@ namespace RavenfieldVR.UI
             {
                 return;
             }
-            _data.scrollDelta = new Vector2(0f, y * 900f * Time.unscaledDeltaTime);
+            _data.scrollDelta = new Vector2(0f, y * 900f * Mathf.Min(Time.unscaledDeltaTime, 0.05f)); // (a hitch's long frame jumped the list; laser scout)
             GameObject scrollHandler = ExecuteEvents.GetEventHandler<IScrollHandler>(over);
             ExecuteEvents.ExecuteHierarchy(scrollHandler ?? over, _data, ExecuteEvents.scrollHandler);
             _data.scrollDelta = Vector2.zero;
