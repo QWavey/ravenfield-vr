@@ -1120,7 +1120,6 @@ namespace RavenfieldVR.Net
         }
 
         private static readonly Dictionary<NetGame.Remote, Carried[]> Inventories = new Dictionary<NetGame.Remote, Carried[]>();
-        private static readonly List<Renderer> RendererScratch = new List<Renderer>();
 
         /// <summary>The check's: weapons shown on players' soldiers now.</summary>
         internal static int CarriedShown
@@ -1220,27 +1219,9 @@ namespace RavenfieldVR.Net
                 t.SetParent(null, false);
                 t.localScale = size;
                 t.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
-                // The model's box in its own frame: its long side is the gun's length.
-                RendererScratch.Clear();
-                copy.GetComponentsInChildren(false, RendererScratch);
-                bool any = false;
-                var box = new Bounds();
-                foreach (Renderer renderer in RendererScratch)
-                {
-                    if (!(renderer is MeshRenderer) && !(renderer is SkinnedMeshRenderer))
-                    {
-                        continue;
-                    }
-                    if (!any)
-                    {
-                        box = renderer.bounds;
-                        any = true;
-                    }
-                    else
-                    {
-                        box.Encapsulate(renderer.bounds);
-                    }
-                }
+                // The model's box in its own frame: its long side is the gun's length. Its own parts only (ModelBox): a laser's beam made a
+                // pistol a metre long and the copy, placed by the box's middle, hung half a metre off his thigh or back.
+                bool any = RavenfieldVR.Weapons.ModelBox.Of(copy, null, out Bounds box, includeInactive: false);
                 if (!any)
                 {
                     Object.Destroy(copy);

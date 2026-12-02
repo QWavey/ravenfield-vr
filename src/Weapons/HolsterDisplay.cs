@@ -126,8 +126,6 @@ namespace RavenfieldVR.Weapons
             Vector3 scale = tpParent != null ? tpParent.lossyScale : Vector3.one;
             float uniform = Mathf.Clamp((Mathf.Abs(scale.x) + Mathf.Abs(scale.y) + Mathf.Abs(scale.z)) / 3f, 0.5f, 2f);
             model.transform.localScale = Vector3.one * uniform;
-            var bounds = new Bounds();
-            bool any = false;
             foreach (Transform t in model.GetComponentsInChildren<Transform>(true))
             {
                 t.gameObject.layer = FpLayer;
@@ -135,32 +133,11 @@ namespace RavenfieldVR.Weapons
             foreach (Renderer r in model.GetComponentsInChildren<Renderer>(true))
             {
                 r.shadowCastingMode = ShadowCastingMode.Off;
-                // (Nor a part the template switched off: a beam or a part parked away, which stretched the box the barrel, centre and
-                // length are taken from; task 303.)
-                if (r is ParticleSystemRenderer || !r.enabled)
-                {
-                    continue;
-                }
-                // A part hidden by scale (the parked ammunition, Task 268) has a box of nothing, but its pivot is where it waits:
-                // taken in, that point would stretch the box the barrel and centre are taken from.
-                Bounds wb = r.bounds;
-                if (wb.size.sqrMagnitude < 1e-8f)
-                {
-                    continue;
-                }
-                Bounds local = new Bounds(model.transform.InverseTransformPoint(wb.center), Vector3.zero);
-                local.Encapsulate(model.transform.InverseTransformPoint(wb.min));
-                local.Encapsulate(model.transform.InverseTransformPoint(wb.max));
-                if (!any)
-                {
-                    bounds = local;
-                    any = true;
-                }
-                else
-                {
-                    bounds.Encapsulate(local);
-                }
             }
+            // The box the barrel, centre and length are taken from: the gun's own parts (ModelBox: not a part switched off, a part parked
+            // away by scale (Task 268), a laser's beam or a part set far off; a beam made a pistol a metre long and its copy hung over the
+            // head, task 303 and the user's 2026-12-02).
+            bool any = ModelBox.Of(model, model.transform, out Bounds bounds);
             // Third-person models are not authored with the barrel on a fixed axis. The barrel runs along the longest
             // side; the muzzle is the end farther from the pivot (the hand holds the grip, behind the middle); the top
             // faces away from the hand (the grip hangs below the barrel).
