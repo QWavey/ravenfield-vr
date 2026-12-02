@@ -1262,7 +1262,9 @@ namespace RavenfieldVR.Weapons
             {
                 _supportHoldStarted = false;
             }
-            if (_renderedRootSet && Weapon != null && Weapon.transform.parent != null)
+            // (Only while the gun hand is tracked: untracked, BeforeRender does not place it again and the gun stood still in the world
+            // behind a walking player; per-frame scout, 2026-12-02.)
+            if (_renderedRootSet && Weapon != null && Weapon.transform.parent != null && _system.Rig.Dominant.HasPose)
             {
                 // The weapon hangs under the game's player, which moved since the weapon was drawn (walking 4 cm a frame,
                 // running 8): the hands are still where they were drawn, so the grabs, the magazine's rail and the rack
@@ -1995,6 +1997,10 @@ namespace RavenfieldVR.Weapons
         /// </summary>
         internal void Nudge(Vector3 velocityWorld, float dip = 0f)
         {
+            if (Time.timeScale <= 0f)
+            {
+                return; // (paused with slowed hands the springs stand still: nudges summed and came out as one jolt on unpause; scout)
+            }
             float mass = Rig.Data.Handgun ? 1.3f : Rig.Data.IsMachineGun ? 0.6f : 1f;
             Vector3 local = Runtime.RigidPose.Conjugate(GripWorld.rotation) * velocityWorld;
             _recoilPosVel += Vector3.ClampMagnitude(local * mass, 0.5f);
