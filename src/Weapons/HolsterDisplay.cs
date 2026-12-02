@@ -85,6 +85,14 @@ namespace RavenfieldVR.Weapons
                         WeaponDrops.HideMagazineOnModel(s.Go, entry);
                     }
                 }
+                // A long one in a slot that is not the long ones' (a mod's rifle or launcher as a sidearm or gear) is not drawn either with long
+                // holsters off: hung from an underarm or belt spot, a 1.3 m model stood up past the head (the user, 2026-12-02: weapons "floating in
+                // the air over the character" in singleplayer too). Over 0.75 m: pistols and machine pistols stay shown.
+                if (!VRConfig.ShowLongHolsters.Value && s.Length > 0.75f)
+                {
+                    Hide(s);
+                    continue;
+                }
                 // A hand reaching the holster eases its copy out a little (5% larger, 1.5 cm out along its barrel), as the pouch's copy
                 // lifts: the one tick on reaching it was all a holster gave (sweep, improve 6).
                 s.Hover = Mathf.MoveTowards(s.Hover, _sys.HolsterHovered(slot) ? 1f : 0f, Time.unscaledDeltaTime * 8f);
