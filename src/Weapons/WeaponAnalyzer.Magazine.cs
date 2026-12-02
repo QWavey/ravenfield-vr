@@ -1606,7 +1606,7 @@ namespace RavenfieldVR.Weapons
             }
         }
 
-        private static readonly Regex HandleSlideName = new Regex(@"charg(ing)?[ _-]?handle|cocking[ _-]?handle|拉机柄", RegexOptions.IgnoreCase);
+        private static readonly Regex HandleSlideName = new Regex(@"charg(e|ing)?[ _-]?handle|cocking[ _-]?handle|拉机柄", RegexOptions.IgnoreCase);
         private static readonly Regex BoltGroupName = new Regex(@"(^|[^a-z])bolt($|[^a-z])|枪机", RegexOptions.IgnoreCase);
         private static readonly Regex BoltGroupNot = new Regex(@"catch|release|stop|lock|button|cover|knob", RegexOptions.IgnoreCase);
 
@@ -1699,7 +1699,7 @@ namespace RavenfieldVR.Weapons
             }
             var chambers = new List<Transform> { mag };
             var centres = new List<Vector3> { magGun.center };
-            int capacity = Mathf.Max(1, w.configuration.ammo);
+            int capacity = w.configuration != null ? Mathf.Max(1, w.configuration.ammo) : 1;
             foreach (Transform t in all)
             {
                 if (chambers.Count >= capacity)
@@ -2452,7 +2452,7 @@ namespace RavenfieldVR.Weapons
             return slide == null || (t != slide && !t.IsChildOf(slide) && !slide.IsChildOf(t));
         }
 
-        private static readonly Regex SecondWeaponName = new Regex(@"dual|akimbo|off ?hand|second(ary)? ?(gun|pistol|weapon)", RegexOptions.IgnoreCase);
+        private static readonly Regex SecondWeaponName = new Regex(@"(^|[^a-z])(dual|akimbo|off ?hand|second(ary)? ?(gun|pistol|weapon))($|[^a-z])", RegexOptions.IgnoreCase);
         // Parts of a gun a magazine never has. ("Receiver" is left out: exported meshes are often named after the
         // receiver asset they came from, magazines included.)
         private static readonly Regex WeaponPartName = new Regex(@"slide|bolt|barrel|trigger|hammer|laser|muzzle", RegexOptions.IgnoreCase);
