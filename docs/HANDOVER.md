@@ -13,7 +13,8 @@ To fix this evening (all in Tasks 424; none tested in the game yet):
 6. Analyzer: rack travel capped at 15 cm while rifle bolts run to 23 cm (WeaponAnalyzer.Action:170; confirm first).
 7. Sandbox tool: its trigger may carry into a gun drawn into the same hand (unverified).
 8. Sandbox body view: real animation poses need one in-game export (the user's OK to start the game).
-9. Two scouts were still running at the pause (PoseSampler restore, ParkedPartsCache): their findings are added below when they come.
+9. ParkedPartsCache (scout after the pause, minor): its signature hashes names and child counts only (a mod update with the same names keeps stale parked parts until the warm-up re-analyses; add localScale to the hash); the file is written on the main thread once per new type (move to a thread); entries never pruned; a '' in a key or an empty path drops an entry (reject '', skip empty segments).
+10. PoseSampler scout: still running at the pause; its findings below when they come.
 
 ## State 2026-12-02 afternoon: **1.19.76 BUILT, not installed** (dist/RavenfieldVR-Setup-1.19.76.exe; 1.19.74 and 1.19.75 were earlier builds of this run, never installed; 1.19.76 adds the intro's slow-load wait and three analyzer name/rest fixes, and the offline suite runs the body view's placement check; the user plays 1.19.73; the game counts as running always: install only when asked); work-until-limit 85 run (Tasks 424), run files .claude/wul-raven-*
 
