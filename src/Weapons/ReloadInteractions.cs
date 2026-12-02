@@ -607,10 +607,10 @@ namespace RavenfieldVR.Weapons
                     ReleaseSlide();
                     Ammo.HoldFireUntilTriggerUp = true;
                 }
-                if (Ammo.HoldFireUntilTriggerUp && !VRInput.GetHeld(DigitalAction.Fire, dom.Side))
-                {
-                    Ammo.HoldFireUntilTriggerUp = false;
-                }
+            }
+            if (Ammo.HoldFireUntilTriggerUp && (!Manual || !VRInput.GetHeld(DigitalAction.Fire, dom.Side)))
+            {
+                Ammo.HoldFireUntilTriggerUp = false; // (also once not manual: switched to automatic mid-pull, the gun stayed dry; reload scout)
             }
 
             // Parked on the under-barrel launcher (its trigger let go, the launcher empty or reloading) and the gun's trigger pulled:
