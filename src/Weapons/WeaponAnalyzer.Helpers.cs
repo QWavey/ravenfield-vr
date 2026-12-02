@@ -123,7 +123,7 @@ namespace RavenfieldVR.Weapons
         private static bool IsPartCandidate(Transform t, Transform root, Transform gunBody, Transform muzzle,
             HashSet<Transform> armRelated, HashSet<Transform> gunBones)
         {
-            if (t == root || t == gunBody || armRelated.Contains(t) || gunBody.IsChildOf(t) || CameraName.IsMatch(t.name))
+            if (t == root || t == gunBody || armRelated.Contains(t) || gunBody != null && gunBody.IsChildOf(t) || CameraName.IsMatch(t.name))
             {
                 return false;
             }

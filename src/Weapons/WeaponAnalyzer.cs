@@ -187,6 +187,7 @@ namespace RavenfieldVR.Weapons
             try
             {
                 data = Analyze(w, key, slot);
+                FailCounts.Remove(key); // (analysed cleanly: its earlier throws do not count toward giving up on it; analyzer scout)
             }
             catch (Exception e)
             {
@@ -205,6 +206,10 @@ namespace RavenfieldVR.Weapons
             {
                 Log.Guard("sandbox export " + key, () => SandboxExport.Write(data, w.transform, w, data.ExportGlb, data.ExportNote));
                 data.ExportGlb = null;
+            }
+            else if (SandboxExport.Wants(key))
+            {
+                SandboxExport.MarkTried(key); // (no model made: not analysed again at every draw for an export that will not come; scout)
             }
             Log.Guard("magazine line table " + key, () => MagLineTable.Apply(data)); // after the export: the offline scans measure the analysed line
             Log.Guard("sandbox poses " + key, () => SandboxPoses.Apply(data)); // hands saved in the sandbox (tools/sandbox) for this weapon

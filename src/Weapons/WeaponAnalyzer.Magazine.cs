@@ -73,7 +73,7 @@ namespace RavenfieldVR.Weapons
 
         /// <summary>A belt or a piece of one by its name (a plain "ammo" part on a belt-fed gun is its belt: the PKM's AMMO.001).</summary>
         private static bool IsBeltPiece(string name) => (BeltName.IsMatch(name) || Regex.IsMatch(name, @"^ammo([ ._]?\d+)?$", RegexOptions.IgnoreCase))
-                                                        && !Regex.IsMatch(name, @"box|can|弹箱", RegexOptions.IgnoreCase) // a "belt box" is the box (255.I3-7)
+                                                        && !Regex.IsMatch(name, @"box|\bcan\b|ammo[ _]?can|弹箱", RegexOptions.IgnoreCase) // a "belt box" is the box (255.I3-7); 'can' a word, not "Vulcan" or "cannon" (scout)
                                                         && !(LinkNotBelt.IsMatch(name) && !BeltWord.IsMatch(name));
 
         /// <summary>A "link" or "chain" named as a gun part (a trigger or bolt link, a sling chain) is not a belt (review, 2026-10-20).</summary>
@@ -226,6 +226,10 @@ namespace RavenfieldVR.Weapons
                         if (beltFed && IsBeltPiece(t.name) || d.Action != ActionType.SingleShot && sampler.LocalBounds(t).size.magnitude < 0.05f)
                         {
                             continue; // a belt piece, or a speck (255.I4-1, I3-2)
+                        }
+                        if (OpticName.IsMatch(t.name) && !MagName.IsMatch(t.name) || sampler.LocalBounds(t).size.magnitude > 2.2f)
+                        {
+                            continue; // (an optic or the whole gun, as the first search skips them: a scope hidden in the reload won; analyzer scout)
                         }
                         float hidden = HiddenSeconds(sampler.ReloadVisible[i]);
                         bool single = d.Action == ActionType.SingleShot;
@@ -781,7 +785,7 @@ namespace RavenfieldVR.Weapons
             HashSet<Transform> armRelated, HashSet<Transform> gunBones, PoseSampler sampler, RigidPose gunIdle)
         {
             if (gunBody == null || d.Action == ActionType.Melee || d.Action == ActionType.Throwable
-                || TwoGunsName.IsMatch(d.Key ?? "") || w.configuration.muzzles != null && w.configuration.muzzles.Length > 1)
+                || TwoGunsName.IsMatch(d.Key ?? "") || w.configuration != null && w.configuration.muzzles != null && w.configuration.muzzles.Length > 1)
             {
                 return;
             }

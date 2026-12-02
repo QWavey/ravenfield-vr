@@ -74,6 +74,9 @@ namespace RavenfieldVR.Weapons
         /// <summary>This weapon was written in this run (or failed to be): not analysed again for the export.</summary>
         public static bool Exported(string key) => ExportedKeys.Contains(key);
 
+        /// <summary>An export asked for whose model could not be made: counted as done for the session's cache.</summary>
+        internal static void MarkTried(string key) => ExportedKeys.Add(key);
+
         /// <summary>A file and folder name for a weapon (its key may hold '#', '/', colour tags).</summary>
         public static string SafeName(string key)
         {
