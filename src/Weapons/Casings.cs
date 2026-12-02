@@ -861,6 +861,7 @@ namespace RavenfieldVR.Weapons
             c.Body.interpolation = RigidbodyInterpolation.Interpolate;
             c.Body.velocity = velocity;
             c.Body.angularVelocity = spin;
+            c.Body.WakeUp(); // (held still, it had fallen asleep in the hand: let go with no speed, it hung in the air; casings scout)
             RealTimeFlight.Begin(c.Body); // (the hand's speed is real time: in slow motion a round let go dropped at the fingers)
             PropPhysics.IgnorePlayer(c.Collider); // (switched off and on, the collider forgot its ignored pairs)
             if (c.Sound != null)
