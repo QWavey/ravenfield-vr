@@ -97,7 +97,7 @@ namespace RavenfieldVR.Rig
             Vehicle v = actor != null && !actor.dead && actor.IsSeated() && actor.seat != null ? actor.seat.vehicle : null;
             Smooth(v);
             Readout(rig, actor, v);
-            if (v == null || v.dead || v.isTurret || GameManager.IsPaused() || rig == null)
+            if (v == null || v.dead || v.isTurret || GameManager.IsPaused() || GameContext.GameMenuOpen || rig == null) // (nor in the scoreboard, loadout or squad map: the hum buzzed on; vehicle scout)
             {
                 _of = null;
                 if (v == null)
@@ -136,6 +136,13 @@ namespace RavenfieldVR.Rig
             // (counted whole, it rumbled every 0.12 s for as long as the turn lasted; vehicle scout, 2026-11-11).
             Vector3 accel = (velocity - _lastVelocity) / dt;
             _lastVelocity = velocity;
+            if (float.IsNaN(accel.sqrMagnitude) || float.IsInfinity(accel.sqrMagnitude))
+            {
+                // (A body's speed gone to NaN in a physics blow-up: averaged in, every later bump read as NaN and the ride was silent; scout.)
+                _averageSeeded = false;
+                _lastVelocity = Vector3.zero;
+                return;
+            }
             if (!_averageSeeded)
             {
                 // The first step in the seat seeds the average: from zero, a ride already in a steady turn bumped once as you sat down
@@ -162,7 +169,7 @@ namespace RavenfieldVR.Rig
         {
             VRRig rig = VRRig.Instance;
             Actor actor = GameContext.PlayerActor;
-            if (rig == null || actor == null || actor.dead || actor.seat == null || actor.seat.vehicle != v || jolt <= 25f || Time.unscaledTime < _nextBump)
+            if (rig == null || actor == null || actor.dead || actor.seat == null || actor.seat.vehicle != v || jolt <= 25f || Time.unscaledTime < _nextBump || GameContext.GameMenuOpen)
             {
                 return;
             }
@@ -176,7 +183,7 @@ namespace RavenfieldVR.Rig
         {
             VRRig rig = VRRig.Instance;
             Actor actor = GameContext.PlayerActor;
-            if (rig == null || actor == null || actor.dead || actor.seat == null || actor.seat.vehicle != v || damage <= 0f)
+            if (rig == null || actor == null || actor.dead || actor.seat == null || actor.seat.vehicle != v || damage <= 0f || GameContext.GameMenuOpen)
             {
                 return;
             }
