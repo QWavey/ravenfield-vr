@@ -761,6 +761,34 @@ namespace RavenfieldVR.Weapons
             return cache.TryGetValue(d.Key, out OwnShell own) && own != null && own.Mesh != null ? own : null;
         }
 
+        /// <summary>
+        /// The gun's own live round as found already (<see cref="KnownOwnRound"/>), for a picture of one: its mesh and materials, the turn and
+        /// scale that stand it along +Z with its bullet up, its mesh centre and its length. False: none known (the made one, <see cref="RoundLook"/>).
+        /// </summary>
+        internal static bool OwnRoundLook(WeaponRigData d, out Mesh mesh, out Material[] materials, out Quaternion turn, out Vector3 scale, out Vector3 centre,
+            out float length)
+        {
+            EnsureAssets();
+            OwnShell own = d != null ? KnownOwnRound(d, KindOf(d)) : null;
+            if (own == null)
+            {
+                mesh = null;
+                materials = null;
+                turn = Quaternion.identity;
+                scale = Vector3.one;
+                centre = Vector3.zero;
+                length = 0f;
+                return false;
+            }
+            mesh = own.Mesh;
+            materials = own.Materials;
+            turn = own.Turn;
+            scale = own.Scale;
+            centre = own.Mesh.bounds.center;
+            length = own.Mesh.bounds.size[own.Axis] * Mathf.Abs(own.Scale[own.Axis]);
+            return true;
+        }
+
         /// <summary>What a live round of the weapon <paramref name="d"/> is drawn with (the pouch shows one, loaded by hand).</summary>
         internal static void RoundLook(WeaponRigData d, out Mesh mesh, out Material[] materials)
         {

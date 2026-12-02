@@ -163,18 +163,42 @@ namespace RavenfieldVR.Weapons
             {
                 return;
             }
-            if (_roundFor != d)
+            // The gun's own round once it is known (its ejects and press checks find it), else the made one: looked for again until then,
+            // a dictionary read (the pouch stood a made 5.56 beside a gun that threw its own; improve, 2026-12-02).
+            if (_roundFor != d || !_roundOwn)
             {
-                _roundFor = d;
-                Casings.RoundLook(d, out Mesh mesh, out Material[] materials);
-                _round.GetComponent<MeshFilter>().sharedMesh = mesh;
-                _round.GetComponent<MeshRenderer>().sharedMaterials = materials;
+                bool own = Casings.OwnRoundLook(d, out Mesh mesh, out Material[] materials, out _roundTurn, out _roundScale, out _roundCentre, out _roundLength);
+                if (_roundFor != d || own)
+                {
+                    _roundFor = d;
+                    _roundOwn = own;
+                    if (!own)
+                    {
+                        Casings.RoundLook(d, out mesh, out materials);
+                        _roundTurn = Quaternion.identity;
+                        _roundScale = Vector3.one;
+                    }
+                    _round.GetComponent<MeshFilter>().sharedMesh = mesh;
+                    _round.GetComponent<MeshRenderer>().sharedMaterials = materials;
+                    _round.transform.localScale = _roundScale * 1.3f; // (a picture of one, as the magazine: seen at the hip)
+                }
             }
-            _round.transform.SetPositionAndRotation(at, Quaternion.LookRotation(Vector3.up, forward)); // standing, its tip up
+            Quaternion stand = Quaternion.LookRotation(Vector3.up, forward) * _roundTurn; // standing, its tip up
+            Vector3 place = at;
+            if (_roundOwn)
+            {
+                // (Its base on the spot as the made one's: the gun's own mesh is centred anywhere.)
+                place = at + Vector3.up * (_roundLength * 1.3f * 0.5f) - stand * Vector3.Scale(_roundCentre, _round.transform.localScale);
+            }
+            _round.transform.SetPositionAndRotation(place, stand);
         }
 
         private GameObject _round;
         private WeaponRigData _roundFor;
+        private bool _roundOwn;
+        private Quaternion _roundTurn = Quaternion.identity;
+        private Vector3 _roundScale = Vector3.one, _roundCentre;
+        private float _roundLength;
 
         private int _shownSpare = int.MinValue, _shownCapacity = -1;
         private bool _shownByHand;
@@ -344,6 +368,7 @@ namespace RavenfieldVR.Weapons
             _builtFor = null;
             _round = null; // (gone with the root: made again with its mesh when next shown)
             _roundFor = null;
+            _roundOwn = false;
             _kept.Clear(); // their objects went with the root
             _keptOrder.Clear();
             _shownSpare = int.MinValue; // a rebuilt label must be written again
