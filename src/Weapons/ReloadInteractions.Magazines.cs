@@ -1464,7 +1464,7 @@ namespace RavenfieldVR.Weapons
                     break;
                 }
                 case PropKind.Rocket:
-                    Ammo.LoadRounds(1);
+                    Ammo.ReturnSpare(1 - Ammo.LoadRounds(1)); // (one the launcher had no room for goes back to the reserve: it was lost; reload scout)
                     _held.Sounds.Play(MechSound.MagIn, at);
                     _held.Nudge(SeatPose.TransformDirection(prop.InsertDirLocal) * 0.1f);
                     break;
