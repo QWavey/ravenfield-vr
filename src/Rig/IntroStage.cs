@@ -57,6 +57,9 @@ namespace RavenfieldVR.Rig
             }
         }
 
+        /// <summary>When the active scene last changed (real time): the intro's walkers are looked for over its first seconds.</summary>
+        private static float _sceneStart;
+
         /// <summary>Per frame in VR (before the rig is placed).</summary>
         public static void Update()
         {
@@ -70,6 +73,8 @@ namespace RavenfieldVR.Rig
                 _hasGround = false;
                 _isIntro = scene.buildIndex == 0 && UnityEngine.Object.FindObjectOfType<GotoMenu>() != null;
                 _phase = _isIntro ? Phase.Idle : Phase.Done;
+                _titleCamera = false; // (a second showing of the intro: its titles were taken as placed until the next placing; intro scout)
+                _sceneStart = Time.realtimeSinceStartup;
             }
             if (_isIntro && Time.unscaledTime >= _nextTitleScan)
             {
@@ -115,7 +120,12 @@ namespace RavenfieldVR.Rig
                     }
                     if (Walkers.Count == 0)
                     {
-                        _phase = Phase.Done;
+                        // (Looked for again for 5 s: a slowly loading intro had nobody on its stage in its first frame and was given up for
+                        // good, the view left at the flat camera's knee height; intro scout, 2026-12-02.)
+                        if (now - _sceneStart > 5f)
+                        {
+                            _phase = Phase.Done;
+                        }
                         return;
                     }
                     _ground = groundSum / Walkers.Count;
