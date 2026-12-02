@@ -138,6 +138,7 @@ namespace RavenfieldVR.Net
             }
             if (length + 1 > _out.Length)
             {
+                Faults++; // (counted, as a send that failed: a too-big state message vanished with nothing said; UDP scout)
                 return;
             }
             _out[0] = ReliableChannel.KindUnreliable;

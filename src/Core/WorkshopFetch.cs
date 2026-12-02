@@ -22,7 +22,7 @@ namespace RavenfieldVR.Core
             if (arg != null)
             {
                 host.AddComponent<WorkshopFetch>()._ids = arg.Substring(Flag.Length).Split(',')
-                    .Select(s => ulong.TryParse(s.Trim(), out ulong id) ? id : 0UL).Where(id => id != 0UL).ToArray();
+                    .Select(s => ulong.TryParse(s.Trim(), out ulong id) ? id : 0UL).Where(id => id != 0UL).Distinct().ToArray();
             }
         }
 

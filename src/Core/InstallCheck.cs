@@ -32,6 +32,14 @@ namespace RavenfieldVR.Core
                 }
                 if (!missing)
                 {
+                    // In place: said in the log when one is not the release's (an older openvr_api.dll left by another install made VR
+                    // fail later with nothing said; install scout, 2026-12-02). Not replaced: Unity has loaded them by now.
+                    string installedOdd = Unexpected(x64, manifestDir);
+                    if (installedOdd != null)
+                    {
+                        Log.Warn("VR runtime in ravenfield_Data: " + installedOdd + " from the release's (OpenVR XR plugin 1.2.4). If VR does not start, "
+                                 + "reinstall Ravenfield VR from its release.");
+                    }
                     return null;
                 }
 
@@ -98,14 +106,19 @@ namespace RavenfieldVR.Core
             ("UnitySubsystemsManifest.json", "2399997f6ddd01ea998e083bbe342103bf76ed2b41d37e73adf43ed4c5be93dc"),
         };
 
-        /// <summary>The first bundled file that is present and differs from the release's, or null when all match.</summary>
-        private static string Unexpected(string bundled)
+        /// <summary>
+        /// The first file that is present and differs from the release's, or null when all match: the bundled copies in
+        /// <paramref name="bundled"/>, or with <paramref name="manifestDir"/> the installed ones (the DLLs in <paramref name="bundled"/>
+        /// under their own names, the manifest in <paramref name="manifestDir"/>).
+        /// </summary>
+        private static string Unexpected(string bundled, string manifestDir = null)
         {
             using (var sha = System.Security.Cryptography.SHA256.Create())
             {
                 foreach ((string file, string expected) in Expected)
                 {
-                    string path = Path.Combine(bundled, file);
+                    string name = manifestDir == null ? file : file.EndsWith(".bin", StringComparison.OrdinalIgnoreCase) ? file.Substring(0, file.Length - 4) : file;
+                    string path = Path.Combine(manifestDir != null && !file.EndsWith(".bin", StringComparison.OrdinalIgnoreCase) ? manifestDir : bundled, name);
                     if (!File.Exists(path))
                     {
                         continue; // (a missing one is not copied either)
@@ -117,7 +130,7 @@ namespace RavenfieldVR.Core
                     }
                     if (!string.Equals(BitConverter.ToString(hash).Replace("-", ""), expected, StringComparison.OrdinalIgnoreCase))
                     {
-                        return file + " differs";
+                        return name + " differs";
                     }
                 }
             }

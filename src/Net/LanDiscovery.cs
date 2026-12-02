@@ -124,7 +124,15 @@ namespace RavenfieldVR.Net
                 HostPort.ToString(), NetSession.ProtocolVersion.ToString(), PluginInfo.Version
             });
             byte[] data = Encoding.UTF8.GetBytes(text);
-            _sender.Send(data, data.Length, new IPEndPoint(IPAddress.Broadcast, BeaconPort));
+            // (Each on its own: a broadcast with no route (Wi-Fi, a VPN) threw, and the same PC's game never heard the host either; LAN scout.)
+            try
+            {
+                _sender.Send(data, data.Length, new IPEndPoint(IPAddress.Broadcast, BeaconPort));
+            }
+            catch (SocketException e)
+            {
+                Core.Log.WarnOnce("lan-broadcast", "LAN: the broadcast could not go out (" + e.SocketErrorCode + "); games on this PC still hear it.");
+            }
             _sender.Send(data, data.Length, new IPEndPoint(IPAddress.Loopback, BeaconPort)); // (a game on this PC hears it too)
         }
 
