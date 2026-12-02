@@ -781,6 +781,7 @@ namespace RavenfieldVR.Rig
             if (VRConfig.Turn.Value == TurnMode.Off || GameContext.GameMenuOpen || VRGameInput.SticksOnPanel
                 || GameManager.instance != null && GameManager.IsPaused())
             {
+                _snapLatch |= heldX > 0.7f; // (a push held through the block is spent: it snapped the moment the menu closed; rig scout)
                 return;
             }
             bool allowed = Mode == RigMode.OnFoot || (Mode == RigMode.Anchored && !ReferenceEquals(_anchorKey, DeathHold) && !VehicleInput.BlocksTurning(GameContext.SeatKind));
@@ -790,6 +791,7 @@ namespace RavenfieldVR.Rig
             allowed &= !VehicleInterior.AimsGun; // (the right stick turns the turret there, not the view)
             if (!allowed)
             {
+                _snapLatch |= heldX > 0.7f;
                 return;
             }
             Vector2 stick = VRInput.TurnStick;
