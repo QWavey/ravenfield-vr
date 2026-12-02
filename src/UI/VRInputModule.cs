@@ -428,7 +428,6 @@ namespace RavenfieldVR.UI
             }
             _data.clickTime = time;
             _data.pointerPress = newPressed;
-            _data.lastPress = newPressed; // (never set: a second click on the same element never counted as a double click; laser scout)
             _data.rawPointerPress = over;
             _data.pointerDrag = ExecuteEvents.GetEventHandler<IDragHandler>(over);
             if (_data.pointerDrag != null)
