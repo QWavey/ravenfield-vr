@@ -137,35 +137,45 @@ namespace RavenfieldVR.Weapons
                 hand.Model.WeaponGripThumbCurl = Rig.Data.GripThumbCurl;
             }
             _gripHand = Rig != null && !(weapon is ThrowableWeapon) ? ModHand.Find(weapon.transform, Rig.Data.ArmRight) : null;
-            Casings.HideFlat(weapon, _hiddenCasings); // (real cases here too, as in the gun hand)
-            // And what draws only a shadow, as in the gun hand: helper boxes and shadow proxies made a dark blob on the ground under the player.
-            foreach (Renderer r in weapon.GetComponentsInChildren<Renderer>(true))
+            try
             {
-                if (r.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly && !r.forceRenderingOff)
+                Casings.HideFlat(weapon, _hiddenCasings); // (real cases here too, as in the gun hand)
+                // And what draws only a shadow, as in the gun hand: helper boxes and shadow proxies made a dark blob on the ground under the player.
+                foreach (Renderer r in weapon.GetComponentsInChildren<Renderer>(true))
                 {
-                    r.forceRenderingOff = true;
-                    _shadowOnly.Add(r);
-                }
-            }
-            HeldWeapon.HideSeparateThirdPersonModel(Rig, weapon, _shadowOnly); // (its second copy hung behind the player in this hand too)
-            if (Rig != null)
-            {
-                HeldWeapon.Handling(Rig.Data, weapon, out _oneHandRecoil, out _, out _);
-            }
-            // A grenade put away with its pin out is drawn with it out (it came back a dud; review, 2026-10-20).
-            Armed = weapon is ThrowableWeapon pulled && sys.Throwables != null && sys.Throwables.TakePulled(pulled);
-            _usesPin = weapon is ThrowableWeapon pinned && ThrowableHandler.HasPin(pinned);
-            if (_usesPin)
-            {
-                _modPin = ThrowableHandler.FindModPin(weapon.transform);
-                if (_modPin != null)
-                {
-                    _modPinScale = _modPin.localScale;
-                    if (Armed)
+                    if (r.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly && !r.forceRenderingOff)
                     {
-                        _modPin.localScale = Vector3.one * 1e-4f; // (drawn with its pin out, as the grenade hand's SetupPin does: it showed one)
+                        r.forceRenderingOff = true;
+                        _shadowOnly.Add(r);
                     }
                 }
+                HeldWeapon.HideSeparateThirdPersonModel(Rig, weapon, _shadowOnly); // (its second copy hung behind the player in this hand too)
+                if (Rig != null)
+                {
+                    HeldWeapon.Handling(Rig.Data, weapon, out _oneHandRecoil, out _, out _);
+                }
+                // A grenade put away with its pin out is drawn with it out (it came back a dud; review, 2026-10-20).
+                Armed = weapon is ThrowableWeapon pulled && sys.Throwables != null && sys.Throwables.TakePulled(pulled);
+                _usesPin = weapon is ThrowableWeapon pinned && ThrowableHandler.HasPin(pinned);
+                if (_usesPin)
+                {
+                    _modPin = ThrowableHandler.FindModPin(weapon.transform);
+                    if (_modPin != null)
+                    {
+                        _modPinScale = _modPin.localScale;
+                        if (Armed)
+                        {
+                            _modPin.localScale = Vector3.one * 1e-4f; // (drawn with its pin out, as the grenade hand's SetupPin does: it showed one)
+                        }
+                    }
+                }
+            }
+            catch
+            {
+                // (Its casings and shadow-only parts were hidden before what can throw: given back, or they stayed off on the gun for good;
+                // second-weapon scout, 2026-12-02. BeginSecond frees the hand and holsters it.)
+                Log.Guard("SecondWeapon: set-up undone", FreeHand);
+                throw;
             }
             Log.Info($"Second weapon: {weapon.name} in the {hand.Side} hand beside {(sys.Held != null && sys.Held.Weapon != null ? sys.Held.Weapon.name : "nothing")}.");
         }
