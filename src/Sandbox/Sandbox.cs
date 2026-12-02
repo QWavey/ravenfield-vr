@@ -146,7 +146,7 @@ namespace RavenfieldVR.Sandbox
         /// <summary>Any soldier of the sandbox with a behaviour of its own alive (the patches' first, cheapest question).</summary>
         private static bool _anyBehaviour;
 
-        internal static int SpawnedCount => Spawned.Count(o => o != null && (!(o is Actor a) || !a.dead));
+        internal static int SpawnedCount => Spawned.Count(o => o != null && (!(o is Actor a) || !a.dead) && (!(o is Vehicle v) || !v.dead)); // (a wreck is no longer on the field, as Sweep has it)
 
         private static Harmony Patcher => _harmony ?? (_harmony = new Harmony(PluginInfo.Guid + ".sandbox"));
 
@@ -343,6 +343,10 @@ namespace RavenfieldVR.Sandbox
                     }
                     a.SpawnAt(spot, Quaternion.LookRotation(facing, Vector3.up), Loadout(spec.Weapons));
                     Made.Add(a);
+                    // (Counted and in the set at once: added at the end, a throw in his squad or health setting left him on the field and in
+                    // Made but out of "the last", "all", the count and the saved set; sandbox scout, 2026-12-02.)
+                    Spawned.Add(a);
+                    made.Add(a);
                     if (a.dead || !a.gameObject.activeInHierarchy)
                     {
                         // (Told to the player too: "made" was said for a soldier the map or its mode took away at once.)
@@ -412,8 +416,6 @@ namespace RavenfieldVR.Sandbox
                     Behaviours[a] = spec.Behaviour;
                     _anyBehaviour = true;
                 }
-                Spawned.Add(a);
-                made.Add(a);
             }
             if (made.Count > 0)
             {

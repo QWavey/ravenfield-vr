@@ -297,6 +297,10 @@ namespace RavenfieldVR.Local
                 {
                     l.enabled = false; // (12 km under the map it lights nothing; the real gun's flash lights the world)
                 }
+                foreach (Camera cam in go.GetComponentsInChildren<Camera>(true))
+                {
+                    cam.enabled = false; // (a scope's own camera drew into its texture every frame for each extra player; split scout)
+                }
                 foreach (Collider col in go.GetComponentsInChildren<Collider>(true))
                 {
                     col.enabled = false;
