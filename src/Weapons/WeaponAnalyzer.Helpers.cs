@@ -225,42 +225,55 @@ namespace RavenfieldVR.Weapons
             for (int attempt = 0; ; attempt++)
             {
                 var sampler = new PoseSampler(w, all, index, gunBody);
-                sampler.KeepRotationsUnder(supportHand); // (how its reload holds the magazine: MagHoldOf)
-                sampled = canSample && sampler.Run(action, w.configuration);
-                if (!sampled || attempt >= 4 || gunBody == muzzle || !muzzle.IsChildOf(gunBody) || !index.TryGetValue(muzzle, out int mi))
+                bool keep = false;
+                try
                 {
-                    return sampler;
+                    sampler.KeepRotationsUnder(supportHand); // (how its reload holds the magazine: MagHoldOf)
+                    sampled = canSample && sampler.Run(action, w.configuration);
+                    if (!sampled || attempt >= 4 || gunBody == muzzle || !muzzle.IsChildOf(gunBody) || !index.TryGetValue(muzzle, out int mi))
+                    {
+                        keep = true;
+                        return sampler;
+                    }
+                    bool turnsInFire = sampler.FireRotMax[mi] > 10f;
+                    bool turnsInReload = sampler.HasReload && sampler.ReloadRotMax[mi] > 15f;
+                    if (!turnsInFire && !turnsInReload)
+                    {
+                        keep = true;
+                        return sampler;
+                    }
+                    Transform next = muzzle;
+                    while (next.parent != null && next.parent != gunBody)
+                    {
+                        next = next.parent;
+                    }
+                    // Whose side is the shooting hand on? It holds the gun: if it moves with the turning part, that part is
+                    // the gun tilting inside a holder; if it stays with the holder, the turning part is a hinge (break-open
+                    // barrels, a cylinder crane, a feed cover) and the holder is the gun.
+                    bool gunTurns;
+                    if (gripHand != null && index.TryGetValue(gripHand, out int hi))
+                    {
+                        float handMoves = Mathf.Max(turnsInFire ? sampler.FireMax[hi] : 0f, turnsInReload ? sampler.ReloadMax[hi] : 0f);
+                        gunTurns = handMoves > 0.05f;
+                    }
+                    else
+                    {
+                        gunTurns = !HasMeshOutside(gunBody, next, armRenderers);
+                    }
+                    if (!gunTurns)
+                    {
+                        keep = true;
+                        return sampler;
+                    }
+                    gunBody = next;
                 }
-                bool turnsInFire = sampler.FireRotMax[mi] > 10f;
-                bool turnsInReload = sampler.HasReload && sampler.ReloadRotMax[mi] > 15f;
-                if (!turnsInFire && !turnsInReload)
+                finally
                 {
-                    return sampler;
+                    if (!keep)
+                    {
+                        sampler.Dispose(); // (on to the next level, or a throw on the way: its sampling copy went with neither; sampler scout)
+                    }
                 }
-                Transform next = muzzle;
-                while (next.parent != null && next.parent != gunBody)
-                {
-                    next = next.parent;
-                }
-                // Whose side is the shooting hand on? It holds the gun: if it moves with the turning part, that part is
-                // the gun tilting inside a holder; if it stays with the holder, the turning part is a hinge (break-open
-                // barrels, a cylinder crane, a feed cover) and the holder is the gun.
-                bool gunTurns;
-                if (gripHand != null && index.TryGetValue(gripHand, out int hi))
-                {
-                    float handMoves = Mathf.Max(turnsInFire ? sampler.FireMax[hi] : 0f, turnsInReload ? sampler.ReloadMax[hi] : 0f);
-                    gunTurns = handMoves > 0.05f;
-                }
-                else
-                {
-                    gunTurns = !HasMeshOutside(gunBody, next, armRenderers);
-                }
-                if (!gunTurns)
-                {
-                    return sampler;
-                }
-                sampler.Dispose();
-                gunBody = next;
             }
         }
 

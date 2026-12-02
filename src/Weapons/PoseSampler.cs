@@ -948,8 +948,10 @@ namespace RavenfieldVR.Weapons
                         // Event times repeat every loop; check each loop crossing in (from, now]. A clip that does not loop plays its
                         // events once: still current past its end (crossfading out, held), its start-of-clip events were added again
                         // at each length, a shot's sound read as a slide cue a clip later (unswept-areas hunt, 2026-10-24).
-                        float lastLoop = clip.isLooping ? now : 0f;
-                        for (float loopStart = clip.isLooping ? Mathf.Floor(Mathf.Max(0f, from) / length) * length : 0f; loopStart <= lastLoop; loopStart += length)
+                        // (A looping clip shorter than a step plays its events once: at 0.1 ms a loop it added hundreds of cues a step; sampler scout.)
+                        bool loops = clip.isLooping && clip.length > Dt;
+                        float lastLoop = loops ? now : 0f;
+                        for (float loopStart = loops ? Mathf.Floor(Mathf.Max(0f, from) / length) * length : 0f; loopStart <= lastLoop; loopStart += length)
                         {
                             float et = loopStart + e.time;
                             if (et > from && et <= now)
