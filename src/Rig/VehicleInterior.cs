@@ -2916,6 +2916,7 @@ namespace RavenfieldVR.Rig
             _cannon = null;
             _feedLid = null;
             _shotAt = _rammedAt = _hitAt = -10f; // (a seat changed straight after a shot: the new breech twitched)
+            _lastHealth = -1f; // (and the health a hit is judged from: entering a vehicle hurt since, or another one, flickered a hit; interior scout)
             _zoomKnob = null;
             _rangeButton = null;
             _hatch = null;
