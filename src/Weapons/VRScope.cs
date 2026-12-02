@@ -832,7 +832,7 @@ namespace RavenfieldVR.Weapons
         private static void GiveBackTexture(RenderTexture t)
         {
             // (Not kept with the lenses turned off: three spares at 2048 held some 200 MB for the session; optics scout, 2026-11-12.)
-            if (SpareTextures.Count < 3 && VRConfig.VRScopes.Value)
+            if (SpareTextures.Count < 3 && VRConfig.VRScopes.Value && t.width == VRConfig.ScopeResolution.Value) // (nor one of a size no lens takes now: the setting lowered, three large ones stayed until the next scope; scope scout)
             {
                 SpareTextures.Add(t);
                 return;
