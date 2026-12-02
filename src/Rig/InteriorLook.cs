@@ -31,7 +31,9 @@ namespace RavenfieldVR.Rig
                     float u = (float)x / n, v = (float)y / n;
                     float blotch = Tiled(u, v, 3f, 11.3f);
                     float mottle = Tiled(u, v, 17f, 47.1f);
-                    float streak = Mathf.Clamp01(Tiled(u * 0.25f, v, 24f, 3.7f) * 1.6f - 0.75f); // (long down the v direction)
+                    // (Long down the v direction: 6 cells across, 24 down. A quarter of u into 24 cells ended a quarter of the way through its
+                    // tiling, and each of the texture's repeats on the walls met the next along a hard line; hull scout, 2026-12-02.)
+                    float streak = Mathf.Clamp01(Tiled(u, v, 6f, 24f, 3.7f) * 1.6f - 0.75f);
                     float k = 0.86f + 0.12f * blotch + 0.05f * mottle - 0.22f * streak;
                     k = Mathf.Clamp(k, 0.55f, 1f);
                     px[y * n + x] = new Color(k, k * 0.99f, k * 0.96f);
@@ -44,12 +46,15 @@ namespace RavenfieldVR.Rig
         }
 
         /// <summary>Perlin noise that tiles over the unit square at <paramref name="freq"/> cells (blended from the four wrapped corners).</summary>
-        private static float Tiled(float u, float v, float freq, float seed)
+        private static float Tiled(float u, float v, float freq, float seed) => Tiled(u, v, freq, freq, seed);
+
+        /// <summary>As above with its own number of cells across (<paramref name="fu"/>) and down (<paramref name="fv"/>).</summary>
+        private static float Tiled(float u, float v, float fu, float fv, float seed)
         {
-            float a = Mathf.PerlinNoise(u * freq + seed, v * freq + seed);
-            float b = Mathf.PerlinNoise((u - 1f) * freq + seed, v * freq + seed);
-            float c = Mathf.PerlinNoise(u * freq + seed, (v - 1f) * freq + seed);
-            float d = Mathf.PerlinNoise((u - 1f) * freq + seed, (v - 1f) * freq + seed);
+            float a = Mathf.PerlinNoise(u * fu + seed, v * fv + seed);
+            float b = Mathf.PerlinNoise((u - 1f) * fu + seed, v * fv + seed);
+            float c = Mathf.PerlinNoise(u * fu + seed, (v - 1f) * fv + seed);
+            float d = Mathf.PerlinNoise((u - 1f) * fu + seed, (v - 1f) * fv + seed);
             return Mathf.Lerp(Mathf.Lerp(a, b, u), Mathf.Lerp(c, d, u), v);
         }
 

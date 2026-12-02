@@ -78,10 +78,13 @@ namespace RavenfieldVR.Rig
             }
             // The three biggest parts' boxes together (the hull, the turret...): a gunner's eyes sit in the turret, over the hull's box,
             // and the Leopards' gunners got no inside in the full check.
+            // (Not a lower detail's copy of a part: the hull at LOD 1 took a second of the three places, and the turret, the gunner's box,
+            // dropped out; hull scout, 2026-12-02.)
+            HashSet<Renderer> lower = LowerDetail(v);
             var parts = new List<Renderer>();
             foreach (Renderer r in v.GetComponentsInChildren<Renderer>())
             {
-                if (r != null && Hull(r))
+                if (r != null && Hull(r) && !lower.Contains(r))
                 {
                     parts.Add(r);
                 }
@@ -110,25 +113,9 @@ namespace RavenfieldVR.Rig
         private Material _steel, _paint;
         private Color _tint = new Color(0.35f, 0.37f, 0.33f);
 
-        private void Build(Vehicle v)
+        /// <summary>The vehicle's renderers of a lower detail level than its first (the same parts again, drawn far off).</summary>
+        private static HashSet<Renderer> LowerDetail(Vehicle v)
         {
-            Renderer biggest = null;
-            float size = 0f;
-            foreach (Renderer r in v.GetComponentsInChildren<Renderer>())
-            {
-                if (r != null && r.sharedMaterial != null && r.bounds.size.sqrMagnitude > size && r.sharedMaterial.HasProperty("_Color"))
-                {
-                    size = r.bounds.size.sqrMagnitude;
-                    biggest = r;
-                }
-            }
-            if (biggest != null)
-            {
-                Color c = biggest.sharedMaterial.color;
-                float g = c.grayscale;
-                _tint = Color.Lerp(c, new Color(g, g, g), 0.5f);
-                _tint.a = 1f;
-            }
             var lowerDetail = new HashSet<Renderer>();
             foreach (LODGroup g in v.GetComponentsInChildren<LODGroup>(true))
             {
@@ -144,6 +131,30 @@ namespace RavenfieldVR.Rig
                     }
                 }
             }
+            return lowerDetail;
+        }
+
+        private void Build(Vehicle v)
+        {
+            Renderer biggest = null;
+            float size = 0f;
+            foreach (Renderer r in v.GetComponentsInChildren<Renderer>())
+            {
+                // (A hull part: a wreck's model switched off, a hitbox's mesh or a particle's box gave the whole inside its colour; hull scout.)
+                if (r != null && Hull(r) && r.sharedMaterial != null && r.bounds.size.sqrMagnitude > size && r.sharedMaterial.HasProperty("_Color"))
+                {
+                    size = r.bounds.size.sqrMagnitude;
+                    biggest = r;
+                }
+            }
+            if (biggest != null)
+            {
+                Color c = biggest.sharedMaterial.color;
+                float g = c.grayscale;
+                _tint = Color.Lerp(c, new Color(g, g, g), 0.5f);
+                _tint.a = 1f;
+            }
+            HashSet<Renderer> lowerDetail = LowerDetail(v);
             // (Once per vehicle: its parts' shaders, shown or not, to tell a hull's own from a water mask's.)
             var shaders = new Dictionary<string, int>();
             foreach (Renderer r in v.GetComponentsInChildren<Renderer>(true))
