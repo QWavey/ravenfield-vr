@@ -2625,7 +2625,10 @@ namespace RavenfieldVR.Weapons
                 int scopeMode = Weapon.GetSightModeIndex();
                 // Another magnified mode: its lens on its own line. And back from one to a mode without a line of its own: built for the
                 // line it left, the lens kept that mode's magnification (lens scout, 2026-11-08).
-                if (scopeMode != _scopeMode && (HasOwnLine(Rig, scopeMode) || HasOwnLine(Rig, _scopeMode)))
+                // (Only into a magnified mode: to the red dot or the irons the lens is hidden, and each switch built a lens (a camera, a mesh, its
+                // materials) for nothing; scope scout, 2026-12-02. The mode left stays set, so the way back builds the right one.)
+                bool magnifiedNow = Rig.Data.Sights == null || Rig.Data.Sights.Length < 2 || Weapon.GetAimFov() < 40f;
+                if (magnifiedNow && scopeMode != _scopeMode && (HasOwnLine(Rig, scopeMode) || HasOwnLine(Rig, _scopeMode)))
                 {
                     _scope.Destroy();
                     _scope = null; // (a rebuild that throws leaves no destroyed lens to draw: it threw every frame, the rest of this pass skipped)
@@ -2634,7 +2637,7 @@ namespace RavenfieldVR.Weapons
                 }
                 // With several sight modes the lens shows only in a magnified one: switched to the red dot or the irons, its
                 // dark disc stayed over them for as long as the weapon was held.
-                bool magnified = Rig.Data.Sights == null || Rig.Data.Sights.Length < 2 || Weapon.GetAimFov() < 40f;
+                bool magnified = magnifiedNow;
                 _scope?.SetShown(magnified); // (none if its rebuild could not make one)
                 if (magnified)
                 {
