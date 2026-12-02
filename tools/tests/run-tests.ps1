@@ -58,6 +58,12 @@ if ($LASTEXITCODE -ne 0) { $code = 1 }
 # The multiplayer's layers without the game: wire format, reliable channel, session, UDP over loopback (tools/tests/NetTests.cs).
 & (Join-Path $PSScriptRoot 'net-tests.ps1')
 if ($LASTEXITCODE -ne 0) { $code = 1 }
+# Weapon placement on the body: every exported weapon at every holster spot and carried by another player, on the game's soldier,
+# none over the head, in the ground or off the body (tools/sandbox/app/bodyview.py; skipped without the sandbox's weapon export).
+if (Test-Path (Join-Path $Root 'reports/sandbox/data/weapons')) {
+    python (Join-Path $Root 'tools/sandbox/app/bodyview.py') --check-all | Select-Object -Last 1
+    if ($LASTEXITCODE -ne 0) { $code = 1 }
+}
 # The picture tool's restore after a killed run, on temporary copies (tools/tests/vrshots_restore_test.py).
 python -I (Join-Path $PSScriptRoot 'vrshots_restore_test.py')
 if ($LASTEXITCODE -ne 0) { $code = 1 }

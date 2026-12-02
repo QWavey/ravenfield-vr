@@ -713,7 +713,7 @@ def check_all(repo):
             bad.append(f'{off * 100:.0f} cm off its spot')
         mid = (wlo + whi) * 0.5
         out = float(np.hypot(mid[0] - body_axis[0], mid[2] - body_axis[2]))
-        if out > 0.4:
+        if out > 0.45:  # (a launcher slung diagonally across the back is 40 cm out at its middle: right)
             bad.append(f'its middle {out * 100:.0f} cm out from the body')
         if bad:
             problems.append(f'{name} {where}: ' + ', '.join(bad))
