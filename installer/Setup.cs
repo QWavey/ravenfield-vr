@@ -165,11 +165,18 @@ namespace RavenfieldVR.Setup
                         try
                         {
                             SteamLaunchOption.Remove(write);
-                            SteamPlayEntry.Remove(write);
                         }
                         catch (Exception e) when (e is FormatException || e is InvalidDataException || e is IOException || e is UnauthorizedAccessException)
                         {
                             write("Could not change Steam's Play options: " + e.Message);
+                        }
+                        try
+                        {
+                            SteamPlayEntry.Remove(write); // (on its own: a launch option it could not read skipped the Play entry's removal)
+                        }
+                        catch (Exception e) when (e is FormatException || e is InvalidDataException || e is IOException || e is UnauthorizedAccessException)
+                        {
+                            write("Could not change Steam's Play entry: " + e.Message);
                         }
                     }
                     installer.Uninstall(game, Flag("--keep-settings"));

@@ -71,7 +71,23 @@ namespace RavenfieldVR.Setup
         /// <summary>Takes the launcher back out of the launch options; the user's own options stay.</summary>
         public static int Remove(Action<string> log)
         {
-            int changed = LocalConfigs().Count(file => RemoveFromFile(file, log));
+            // (Each account on its own, as Apply: one broken or locked settings file ended the count and the accounts after it kept the
+            // launcher in their options; installer scout, 2026-12-02.)
+            int changed = 0;
+            foreach (string file in LocalConfigs())
+            {
+                try
+                {
+                    if (RemoveFromFile(file, log))
+                    {
+                        changed++;
+                    }
+                }
+                catch (Exception e)
+                {
+                    log("Steam's settings in " + file + " could not be changed (" + e.GetType().Name + ": " + e.Message + "); the others are.");
+                }
+            }
             if (changed > 0)
             {
                 log($"Removed the launcher from Ravenfield's launch options ({changed} Steam account(s)).");
