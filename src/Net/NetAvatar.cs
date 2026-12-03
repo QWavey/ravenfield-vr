@@ -168,6 +168,7 @@ namespace RavenfieldVR.Net
         internal static void Clear()
         {
             BoneCache.Clear();
+            BoneMissed.Clear();
             // Every player's gun given back, his hands' targets let go and his copies (a second weapon, a magazine) destroyed, as Forget
             // does: a match restart or a return to the menu with the soldiers kept left his gun where it was last put and a second
             // weapon hanging in the air (the user, 2026-12-02: weapons on other players floating; avatar scout).
@@ -762,20 +763,32 @@ namespace RavenfieldVR.Net
                 if (BoneCache.Count > 128)
                 {
                     BoneCache.Clear(); // (soldiers come and go: a bound, not a cleanup per death)
+                    BoneMissed.Clear();
                 }
                 bones = new Transform[(int)HumanBodyBones.LastBone];
                 BoneCache[animator] = bones;
+                BoneMissed[animator] = new float[(int)HumanBodyBones.LastBone];
             }
-            Transform t = bones[(int)bone];
+            int at = (int)bone;
+            Transform t = bones[at];
             if (t == null)
             {
+                // A bone the rig has not (no toes, no third finger joints) asked again once a second, not every call (net scout).
+                float[] missed = BoneMissed[animator];
+                float now = Time.unscaledTime;
+                if (missed[at] > now)
+                {
+                    return null;
+                }
                 t = animator.GetBoneTransform(bone);
-                bones[(int)bone] = t;
+                bones[at] = t;
+                missed[at] = t == null ? now + 1f : 0f;
             }
             return t;
         }
 
         private static readonly Dictionary<Animator, Transform[]> BoneCache = new Dictionary<Animator, Transform[]>();
+        private static readonly Dictionary<Animator, float[]> BoneMissed = new Dictionary<Animator, float[]>();
 
         private static void Curl(Animator animator, int first, float amount)
         {
