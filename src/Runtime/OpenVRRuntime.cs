@@ -267,6 +267,11 @@ namespace RavenfieldVR.Runtime
                     }
                     Log.Info($"SteamVR did not take this as {shortcut} ({asShortcut}): the mod's own manifest instead.");
                 }
+                else
+                {
+                    // (Said, so the play log tells why a second library entry may show: read after the next play; OpenVR scout.)
+                    Log.Info("SteamVR knows no Steam library item starting the launcher (steam.app.*): the mod's own manifest instead.");
+                }
                 string dir = System.IO.Path.Combine(VRPlugin.PluginDir, "input");
                 System.IO.Directory.CreateDirectory(dir);
                 string manifest = System.IO.Path.Combine(dir, "ravenfieldvr.vrmanifest");
@@ -300,7 +305,7 @@ namespace RavenfieldVR.Runtime
                 CVRApplications apps = OpenVR.Applications;
                 uint count = apps.GetApplicationCount();
                 var key = new System.Text.StringBuilder(256);
-                var path = new System.Text.StringBuilder(1024);
+                var path = new System.Text.StringBuilder(4096); // (a long library path did not fit 1024 and was passed over in silence)
                 for (uint i = 0; i < count && i < 4096; i++)
                 {
                     key.Length = 0;

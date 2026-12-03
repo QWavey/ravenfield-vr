@@ -3821,6 +3821,21 @@ namespace RavenfieldVR.Tests
                 Check(SteamLibraryShortcut.RemoveFromFile(file) && System.IO.File.ReadAllBytes(file).SequenceEqual(original),
                     "Library item: the renamed one taken out, the file as it was (float, wide string and int64 values kept)");
 
+                // Two of ours (an older install's beside this one's): one left, brought up to date, the list numbered from 0.
+                SteamLibraryShortcut.ApplyToFile(file, launcher);
+                var twice = SteamLibraryShortcut.Read(System.IO.File.ReadAllBytes(file));
+                var items = twice.Child("shortcuts");
+                var copyBytes = new System.IO.MemoryStream();
+                items.Children.Add(SteamLibraryShortcut.Read(System.IO.File.ReadAllBytes(file)).Child("shortcuts").Children[1]);
+                items.Children[items.Children.Count - 1].Name = "5";
+                SteamLibraryShortcut.WriteForTest(file, twice);
+                Check(SteamLibraryShortcut.ApplyToFile(file, launcher), "Library item: a doubled item is a change to make");
+                var once = SteamLibraryShortcut.Read(System.IO.File.ReadAllBytes(file)).Child("shortcuts");
+                Check(once.Children.Count == 2 && once.Children[0].Name == "0" && once.Children[1].Name == "1",
+                    "Library item: two of ours made one, the list numbered from 0");
+                Check(!SteamLibraryShortcut.ApplyToFile(file, launcher), "Library item: after that, nothing to change");
+                SteamLibraryShortcut.RemoveFromFile(file);
+
                 string none = System.IO.Path.Combine(dir, "new", "shortcuts.vdf");
                 System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(none));
                 Check(SteamLibraryShortcut.ApplyToFile(none, launcher) && SteamLibraryShortcut.IsPresent(none), "Library item: an account with no shortcuts.vdf yet gets one");

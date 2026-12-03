@@ -1666,7 +1666,10 @@ namespace RavenfieldVR.Weapons
                     Bounds b = sampler.GunSpaceBoundsWhere(t, gunIdle, x => false);
                     float size = b.size.magnitude;
                     bool bone = !t.GetComponentsInChildren<Renderer>(true).Any();
-                    if (bone || size >= 0.01f && size <= 0.3f && size > namedSize)
+                    // (An empty helper node only where no drawn one is named: it won over the real bolt mesh, and the bolt stayed shut while
+                    // the node moved; pump scout.)
+                    bool namedIsBone = named != null && !named.GetComponentsInChildren<Renderer>(true).Any();
+                    if (bone ? named == null : size >= 0.01f && size <= 0.3f && (named == null || namedIsBone || size > namedSize))
                     {
                         named = t;
                         namedSize = bone ? 0.011f : size;
@@ -1674,7 +1677,7 @@ namespace RavenfieldVR.Weapons
                     continue;
                 }
                 if (sampler.HasReload && sampler.ReloadTrajectory != null && i < sampler.ReloadTrajectory.Length && sampler.ReloadTrajectory[i] != null
-                    && sampler.ReloadMax[i] >= 0.02f && sampler.ReloadMax[i] <= 0.2f)
+                    && sampler.ReloadMax[i] >= 0.02f && sampler.ReloadMax[i] <= 0.2f && !MovedPumpNot.IsMatch(t.name)) // (not a cover or gate the reload swings back; pump scout)
                 {
                     float back = 0f, aside = 0f;
                     Vector3 rest = sampler.RelIdle[i].position;
@@ -1710,6 +1713,7 @@ namespace RavenfieldVR.Weapons
             d.SlideMethod += $" + its bolt '{bolt.name}' moving with the pump";
         }
 
+        private static readonly Regex MovedPumpNot = new Regex(@"cover|gate|cap|plug|eject|loader|tube|barrel|receiver|door|flap", RegexOptions.IgnoreCase);
         private static readonly Regex BoltPumpName = new Regex(@"breech|bolt[ _-]?carrier|carrier|枪栓", RegexOptions.IgnoreCase);
         private static readonly Regex BoltPumpNot = new Regex(
             @"shell|round|bullet|ammo|mag|弹|hand|finger|arm|trigger|hammer|safety|sight|scope|optic|stock|grip|sling|lod[1-9]", RegexOptions.IgnoreCase);

@@ -115,7 +115,10 @@ namespace RavenfieldVR.Setup
             {
                 wanted.Child("appid").Number = mine.Child("appid").Number; // (compared as kept: the id is Steam's once made)
             }
-            if (mine != null && SameAs(mine, wanted))
+            // (Two of ours, an older install's or one added by hand with -vr: the first kept and brought up to date, the others taken out;
+            // only the first was looked at and both stayed in the library; shortcut scout.)
+            bool doubled = list.Children.Count(IsOurs) > 1;
+            if (mine != null && !doubled && SameAs(mine, wanted))
             {
                 return false;
             }
@@ -135,13 +138,17 @@ namespace RavenfieldVR.Setup
                         wanted.Children[wanted.Children.IndexOf(fresh)] = old;
                     }
                 }
-                wanted.Name = mine.Name;
                 list.Children[list.Children.IndexOf(mine)] = wanted;
+                list.Children.RemoveAll(n => !ReferenceEquals(n, wanted) && IsOurs(n));
             }
             else
             {
-                wanted.Name = list.Children.Count.ToString();
                 list.Children.Add(wanted);
+            }
+            // Numbered again from 0, as Steam writes them (a gap, "0" and "2", gave the new one a key already taken; shortcut scout).
+            for (int i = 0; i < list.Children.Count; i++)
+            {
+                list.Children[i].Name = i.ToString();
             }
             Write(file, root);
             return true;
@@ -388,18 +395,28 @@ namespace RavenfieldVR.Setup
             // Beside it and moved in, the old one kept as .bak once (Steam's own data: a cut write must not lose the user's shortcuts).
             string tmp = file + ".rfvr-tmp";
             File.WriteAllBytes(tmp, ms.ToArray());
-            if (File.Exists(file))
+            try
             {
-                string bak = file + ".rfvr-bak";
-                if (!File.Exists(bak))
+                if (File.Exists(file))
                 {
-                    File.Copy(file, bak);
+                    string bak = file + ".rfvr-bak";
+                    if (!File.Exists(bak))
+                    {
+                        File.Copy(file, bak);
+                    }
+                    File.Replace(tmp, file, null);
                 }
-                File.Replace(tmp, file, null);
+                else
+                {
+                    File.Move(tmp, file);
+                }
             }
-            else
+            finally
             {
-                File.Move(tmp, file);
+                if (File.Exists(tmp))
+                {
+                    File.Delete(tmp); // (a failed replace left it beside Steam's file; shortcut scout)
+                }
             }
         }
 
