@@ -3781,6 +3781,9 @@ namespace RavenfieldVR.Tests
                 b.Add(1); Txt("AppName"); Txt("Other Game");
                 b.Add(1); Txt("Exe"); Txt("\"C:\\Games\\Other.exe\"");
                 b.Add(2); Txt("LastPlayTime"); b.AddRange(BitConverter.GetBytes(1790511303));
+                b.Add(3); Txt("Volume"); b.AddRange(BitConverter.GetBytes(0.5f));
+                b.Add(5); Txt("Wide"); b.AddRange(System.Text.Encoding.Unicode.GetBytes("ab")); b.Add(0); b.Add(0);
+                b.Add(10); Txt("Big"); b.AddRange(BitConverter.GetBytes(1234567890123L));
                 b.Add(0); Txt("tags"); b.Add(8);
                 b.Add(8);
                 b.Add(8); b.Add(8);
@@ -3803,6 +3806,20 @@ namespace RavenfieldVR.Tests
                 Check(SteamLibraryShortcut.RemoveFromFile(file), "Library item: taken out");
                 Check(System.IO.File.ReadAllBytes(file).SequenceEqual(original), "Library item: taken out, the file is byte for byte as it was");
                 Check(!SteamLibraryShortcut.RemoveFromFile(file), "Library item: taking it out again changes nothing");
+
+                // Renamed in Steam: still found (no second item), its name and id kept; the path in other letter case is the same item.
+                SteamLibraryShortcut.ApplyToFile(file, launcher);
+                var renamed = SteamLibraryShortcut.Read(System.IO.File.ReadAllBytes(file));
+                var item = renamed.Child("shortcuts").Children[1];
+                long id = item.Child("appid").Number;
+                item.Child("AppName").Text = "My VR Ravenfield";
+                SteamLibraryShortcut.WriteForTest(file, renamed);
+                SteamLibraryShortcut.ApplyToFile(file, launcher.ToLowerInvariant());
+                var after = SteamLibraryShortcut.Read(System.IO.File.ReadAllBytes(file)).Child("shortcuts");
+                Check(after.Children.Count == 2 && after.Children[1].Child("AppName").Text == "My VR Ravenfield" && after.Children[1].Child("appid").Number == id,
+                    "Library item: renamed by the user and the path in lower case, still one item with its name and id");
+                Check(SteamLibraryShortcut.RemoveFromFile(file) && System.IO.File.ReadAllBytes(file).SequenceEqual(original),
+                    "Library item: the renamed one taken out, the file as it was (float, wide string and int64 values kept)");
 
                 string none = System.IO.Path.Combine(dir, "new", "shortcuts.vdf");
                 System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(none));

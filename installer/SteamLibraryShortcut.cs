@@ -41,7 +41,14 @@ namespace RavenfieldVR.Setup
             int changed = 0;
             foreach (string file in Files())
             {
-                changed += ApplyToFile(file, launcher) ? 1 : 0;
+                try
+                {
+                    changed += ApplyToFile(file, launcher) ? 1 : 0;
+                }
+                catch (Exception e) when (e is InvalidDataException || e is IOException || e is UnauthorizedAccessException)
+                {
+                    log("Could not add \"Ravenfield VR\" to " + file + ": " + e.Message); // (the other accounts still get it; installer scout)
+                }
             }
             log(changed > 0 ? "Added \"Ravenfield VR\" to the Steam library (an item of its own, in SteamVR's library too: it stays when Steam restarts)."
                             : "\"Ravenfield VR\" is in the Steam library.");
@@ -53,7 +60,14 @@ namespace RavenfieldVR.Setup
             int changed = 0;
             foreach (string file in Files())
             {
-                changed += RemoveFromFile(file) ? 1 : 0;
+                try
+                {
+                    changed += RemoveFromFile(file) ? 1 : 0;
+                }
+                catch (Exception e) when (e is InvalidDataException || e is IOException || e is UnauthorizedAccessException)
+                {
+                    log("Could not take \"Ravenfield VR\" out of " + file + ": " + e.Message);
+                }
             }
             if (changed > 0)
             {
@@ -73,6 +87,10 @@ namespace RavenfieldVR.Setup
             }
             Node wanted = Entry(launcher, 0);
             Node mine = list.Children.FirstOrDefault(IsOurs);
+            if (mine != null && mine.Child("appid") != null)
+            {
+                wanted.Child("appid").Number = mine.Child("appid").Number; // (compared as kept: the id is Steam's once made)
+            }
             if (mine != null && SameAs(mine, wanted))
             {
                 return false;
@@ -80,7 +98,8 @@ namespace RavenfieldVR.Setup
             if (mine != null)
             {
                 // Its play time and the user's own tags kept; the rest as the setup writes it.
-                foreach (string kept in new[] { "LastPlayTime", "tags" })
+                // (Its name too, where the user renamed it in Steam, and its id: a new id lost its art and category; installer scout.)
+                foreach (string kept in new[] { "LastPlayTime", "tags", "AppName", "appid" })
                 {
                     Node old = mine.Child(kept), fresh = wanted.Child(kept);
                     if (old != null && fresh != null)
@@ -129,8 +148,9 @@ namespace RavenfieldVR.Setup
 
         private static bool IsOurs(Node n)
         {
-            return n.Children != null && n.Child("AppName")?.Text == AppName
-                   && (n.Child("Exe")?.Text ?? "").IndexOf(LauncherFile, StringComparison.OrdinalIgnoreCase) >= 0;
+            // Its launcher, named so or started with -vr (the user may rename it in Steam: matched by name alone, a renamed one was added again).
+            return n.Children != null && (n.Child("Exe")?.Text ?? "").IndexOf(LauncherFile, StringComparison.OrdinalIgnoreCase) >= 0
+                   && (n.Child("AppName")?.Text == AppName || (n.Child("LaunchOptions")?.Text ?? "").IndexOf("-vr", StringComparison.OrdinalIgnoreCase) >= 0);
         }
 
         private static bool SameAs(Node a, Node b)
@@ -138,7 +158,7 @@ namespace RavenfieldVR.Setup
             foreach (string key in new[] { "Exe", "StartDir", "icon", "LaunchOptions", "OpenVR", "IsHidden", "appid" })
             {
                 Node x = a.Child(key), y = b.Child(key);
-                if (x == null || y == null || x.Text != y.Text || x.Number != y.Number)
+                if (x == null || y == null || !string.Equals(x.Text, y.Text, StringComparison.OrdinalIgnoreCase) || x.Number != y.Number)
                 {
                     return false;
                 }
@@ -196,6 +216,7 @@ namespace RavenfieldVR.Setup
             public string Text;
             public long Number;
             public List<Node> Children; // a block's
+            public byte[] Raw; // a value of another type (float, pointer, colour, wide string, int64), kept as it was
 
             public Node Child(string name) => Children?.FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase));
         }
@@ -255,8 +276,39 @@ namespace RavenfieldVR.Setup
                         n.Number = BitConverter.ToInt64(data, at);
                         at += 8;
                         break;
+                    case 3: // float
+                    case 4: // pointer
+                    case 6: // colour
+                        Need(data, at, 4);
+                        n.Raw = new byte[4];
+                        Array.Copy(data, at, n.Raw, 0, 4);
+                        at += 4;
+                        break;
+                    case 10: // int64
+                        Need(data, at, 8);
+                        n.Raw = new byte[8];
+                        Array.Copy(data, at, n.Raw, 0, 8);
+                        at += 8;
+                        break;
+                    case 5: // wide string, two zero bytes at its end
+                    {
+                        int start = at;
+                        while (true)
+                        {
+                            Need(data, at, 2);
+                            bool end = data[at] == 0 && data[at + 1] == 0;
+                            at += 2;
+                            if (end)
+                            {
+                                break;
+                            }
+                        }
+                        n.Raw = new byte[at - start];
+                        Array.Copy(data, start, n.Raw, 0, n.Raw.Length);
+                        break;
+                    }
                     default:
-                        throw new InvalidDataException("shortcuts.vdf has a value of type " + type + ", not known here; left as it is.");
+                        throw new InvalidDataException("shortcuts.vdf has a value of type " + type + ", not known here; left as it is."); // (Steam's own types are all read)
                 }
                 into.Children.Add(n);
             }
@@ -281,6 +333,8 @@ namespace RavenfieldVR.Setup
             at = end + 1;
             return s;
         }
+
+        internal static void WriteForTest(string file, Node root) => Write(file, root);
 
         private static void Write(string file, Node root)
         {
@@ -329,6 +383,12 @@ namespace RavenfieldVR.Setup
                     break;
                 case 7:
                     s.Write(BitConverter.GetBytes(n.Number), 0, 8);
+                    break;
+                default:
+                    if (n.Raw != null)
+                    {
+                        s.Write(n.Raw, 0, n.Raw.Length);
+                    }
                     break;
             }
         }
