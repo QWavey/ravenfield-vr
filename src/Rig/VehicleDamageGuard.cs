@@ -12,10 +12,17 @@ namespace RavenfieldVR.Rig
     [HarmonyPatch(typeof(FpsActorController), nameof(FpsActorController.OnVehicleWasDamaged))]
     internal static class VehicleDamageGuard
     {
+        private static bool _said;
+
         private static Exception Finalizer(Exception __exception)
         {
             if (__exception is NullReferenceException)
             {
+                if (_said)
+                {
+                    return null; // (its message with the stack built once, not at every hit; small UI scout)
+                }
+                _said = true;
                 Log.WarnOnce("vehicle-damaged-nre", "The game's vehicle-was-damaged reaction threw (caught, the hit counts): " + __exception); // (with its stack: the message alone did not say whose; rig scout)
                 return null;
             }

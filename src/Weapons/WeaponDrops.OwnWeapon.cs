@@ -34,89 +34,106 @@ namespace RavenfieldVR.Weapons
             var root = new GameObject("RavenfieldVR Dropped " + w.weaponEntry.name);
             new RigidPose(rig.ToWorld(d.GripPoint), rig.GunBody.rotation * frame).ApplyTo(root.transform);
             var baked = new List<Mesh>();
-            bool magIn = held.Ammo == null || !held.Ammo.UsesDetachableMag || held.Ammo.MagInserted;
-            if (!CopyHeldModel(rig, root.transform, magIn, baked))
+            try
             {
-                UnityEngine.Object.Destroy(root);
-                return null;
-            }
-            int layer = PropPhysics.Layer;
-            foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
-            {
-                t.gameObject.layer = layer >= 0 ? layer : 0;
-            }
-            // The held gun's own physics shape, fitted in exactly this frame (the stand-in's current one: when the
-            // rendered-model fit replaced the meshes' it is the better one), and the magazine when it shows in the gun.
-            GunCollider held_ = GunCollider.Current;
-            ShapeFit.Piece[] pieces = held_ != null && held_.Holds(rig) && held_.Pieces != null ? held_.Pieces : GunCollider.Fit(rig, frame, d.GripPoint);
-            if (magIn && rig.MagazineParts.Length > 0)
-            {
-                var magRenderers = new List<Renderer>();
-                foreach (Transform part in rig.MagazineParts)
+                bool magIn = held.Ammo == null || !held.Ammo.UsesDetachableMag || held.Ammo.MagInserted;
+                if (!CopyHeldModel(rig, root.transform, magIn, baked))
                 {
-                    if (part != null)
+                    UnityEngine.Object.Destroy(root);
+                    return null;
+                }
+                int layer = PropPhysics.Layer;
+                foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+                {
+                    t.gameObject.layer = layer >= 0 ? layer : 0;
+                }
+                // The held gun's own physics shape, fitted in exactly this frame (the stand-in's current one: when the
+                // rendered-model fit replaced the meshes' it is the better one), and the magazine when it shows in the gun.
+                GunCollider held_ = GunCollider.Current;
+                ShapeFit.Piece[] pieces = held_ != null && held_.Holds(rig) && held_.Pieces != null ? held_.Pieces : GunCollider.Fit(rig, frame, d.GripPoint);
+                if (magIn && rig.MagazineParts.Length > 0)
+                {
+                    var magRenderers = new List<Renderer>();
+                    foreach (Transform part in rig.MagazineParts)
                     {
-                        foreach (Renderer r in part.GetComponentsInChildren<Renderer>(false))
+                        if (part != null)
                         {
-                            if (r.enabled && (r is MeshRenderer || r is SkinnedMeshRenderer))
+                            foreach (Renderer r in part.GetComponentsInChildren<Renderer>(false))
                             {
-                                magRenderers.Add(r);
+                                if (r.enabled && (r is MeshRenderer || r is SkinnedMeshRenderer))
+                                {
+                                    magRenderers.Add(r);
+                                }
                             }
                         }
                     }
+                    Matrix4x4 frameFromWorld = Matrix4x4.TRS(rig.ToWorld(d.GripPoint), rig.GunBody.rotation * frame, Vector3.one).inverse;
+                    ShapeFit.Piece[] mag = ShapeFit.Fit("heldmag:" + d.Key, magRenderers, frameFromWorld, 0.015f, 8);
+                    if (mag.Length > 0)
+                    {
+                        var all = new ShapeFit.Piece[pieces.Length + mag.Length];
+                        pieces.CopyTo(all, 0);
+                        mag.CopyTo(all, pieces.Length);
+                        pieces = all;
+                    }
                 }
-                Matrix4x4 frameFromWorld = Matrix4x4.TRS(rig.ToWorld(d.GripPoint), rig.GunBody.rotation * frame, Vector3.one).inverse;
-                ShapeFit.Piece[] mag = ShapeFit.Fit("heldmag:" + d.Key, magRenderers, frameFromWorld, 0.015f, 8);
-                if (mag.Length > 0)
+                List<Collider> colliders = ShapeFit.AddColliders(root, pieces);
+                root.AddComponent<LandingSound>();
+                var body = root.AddComponent<Rigidbody>();
+                body.mass = 3f;
+                body.interpolation = RigidbodyInterpolation.Interpolate;
+                RestingBodies.Add(body); // (no interpolation while it lies still)
+                body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+                body.velocity = velocity;
+                body.angularVelocity = angularVelocity;
+                SetUpBody(body, colliders);
+                RealTimeFlight.Begin(body); // (the hand's speed is real time: in slow motion a gun let go mid-swing fell straight down off the hand)
+                PropPhysics.IgnorePlayer(colliders);
+                OutOfTheGround(root.transform, colliders, WeaponSystem.Instance != null && WeaponSystem.Instance.Rig != null && WeaponSystem.Instance.Rig.Head != null
+                    ? WeaponSystem.Instance.Rig.Head.position : (Vector3?)null);
+                PutDownState(w, out bool magOut, out bool slideBack, out bool slideHome);
+                var drop = new DroppedWeapon
                 {
-                    var all = new ShapeFit.Piece[pieces.Length + mag.Length];
-                    pieces.CopyTo(all, 0);
-                    mag.CopyTo(all, pieces.Length);
-                    pieces = all;
-                }
+                    Go = root,
+                    Colliders = colliders,
+                    Entry = w.weaponEntry,
+                    Ammo = RoundsIn(w),
+                    Spare = Mathf.Max(0, w.spareAmmo),
+                    SubAmmo = SubAmmoOf(w),
+                    Key = held.Rig.Data.Key,
+                    DropTime = Time.time,
+                    OwnerSlot = slot,
+                    ReturnAt = Time.time + Mathf.Max(1f, VRConfig.WeaponReturnSeconds.Value),
+                    OwnedMeshes = baked,
+                    Semi = FireSelector.IsSemiByPlayer(w),
+                    PlayerOwned = true,
+                    MagOut = magOut,
+                    SlideBack = slideBack,
+                    SlideHome = slideHome,
+                    EmptyChamber = EmptyChamberOf(w)
+                };
+                BeltStateOf(w, out drop.CoverOpen, out drop.BeltUnlaid, out drop.BeltLifted);
+                ChamberStateOf(w, out drop.SpentCases, out drop.ActionOpen);
+                BoltStateOf(w, drop);
+                drop.Reach = ReachOf(root.transform, colliders);
+                PropPhysics.IgnoreBodiesNear(colliders, root.transform.position, 1.5f, drop.IgnoredBodies);
+                _drops.Add(drop);
+                return drop;
             }
-            List<Collider> colliders = ShapeFit.AddColliders(root, pieces);
-            root.AddComponent<LandingSound>();
-            var body = root.AddComponent<Rigidbody>();
-            body.mass = 3f;
-            body.interpolation = RigidbodyInterpolation.Interpolate;
-            RestingBodies.Add(body); // (no interpolation while it lies still)
-            body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-            body.velocity = velocity;
-            body.angularVelocity = angularVelocity;
-            SetUpBody(body, colliders);
-            RealTimeFlight.Begin(body); // (the hand's speed is real time: in slow motion a gun let go mid-swing fell straight down off the hand)
-            PropPhysics.IgnorePlayer(colliders);
-            OutOfTheGround(root.transform, colliders, WeaponSystem.Instance != null && WeaponSystem.Instance.Rig != null && WeaponSystem.Instance.Rig.Head != null
-                ? WeaponSystem.Instance.Rig.Head.position : (Vector3?)null);
-            PutDownState(w, out bool magOut, out bool slideBack, out bool slideHome);
-            var drop = new DroppedWeapon
+            catch
             {
-                Go = root,
-                Colliders = colliders,
-                Entry = w.weaponEntry,
-                Ammo = RoundsIn(w),
-                Spare = Mathf.Max(0, w.spareAmmo),
-                SubAmmo = SubAmmoOf(w),
-                Key = held.Rig.Data.Key,
-                DropTime = Time.time,
-                OwnerSlot = slot,
-                ReturnAt = Time.time + Mathf.Max(1f, VRConfig.WeaponReturnSeconds.Value),
-                OwnedMeshes = baked,
-                Semi = FireSelector.IsSemiByPlayer(w),
-                PlayerOwned = true,
-                MagOut = magOut,
-                SlideBack = slideBack,
-                SlideHome = slideHome,
-                EmptyChamber = EmptyChamberOf(w)
-            };
-            BeltStateOf(w, out drop.CoverOpen, out drop.BeltUnlaid, out drop.BeltLifted);
-            ChamberStateOf(w, out drop.SpentCases, out drop.ActionOpen);
-            BoltStateOf(w, drop);
-            drop.Reach = ReachOf(root.transform, colliders);
-            PropPhysics.IgnoreBodiesNear(colliders, root.transform.position, 1.5f, drop.IgnoredBodies);
-            _drops.Add(drop);
-            return drop;
+                // (A throw half way, in the shape fit or a component: the copy and its baked meshes stayed in the scene, tracked by
+                // nothing; drops scout.)
+                UnityEngine.Object.Destroy(root);
+                foreach (Mesh m in baked)
+                {
+                    if (m != null)
+                    {
+                        UnityEngine.Object.Destroy(m);
+                    }
+                }
+                throw;
+            }
         }
 
         /// <summary>Copies the weapon's visible meshes (no arms, nothing the mod added except its moving bolt piece) under <paramref name="root"/>.</summary>

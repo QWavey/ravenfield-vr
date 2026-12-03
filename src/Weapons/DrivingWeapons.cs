@@ -73,11 +73,17 @@ namespace RavenfieldVR.Weapons
 
         public static void PutAway(Actor actor)
         {
-            if (actor != null && actor.activeWeapon != null && !actor.activeWeapon.IsMountedWeapon())
+            try
             {
-                actor.HolsterActiveWeapon();
+                if (actor != null && actor.activeWeapon != null && !actor.activeWeapon.IsMountedWeapon())
+                {
+                    actor.HolsterActiveWeapon();
+                }
             }
-            Armed = false;
+            finally
+            {
+                Armed = false; // (also when the holster threw: kept, the driver's seat went on allowing personal weapons; driving scout)
+            }
             if (actor != null && actor.IsSeated() && actor.seat != null && actor.seat.HasAnyMountedWeapons() && actor.seat.weapons != null)
             {
                 // (Its first weapon there is: a mod's seat can leave its first slot empty, and the horn or gun after it never came back; driving scout.)

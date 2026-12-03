@@ -154,12 +154,19 @@ namespace RavenfieldVR.Rig
                 try
                 {
                     _mud = new MudSplash(Camera.transform);
-                    _underwater = new UnderwaterVeil(Camera.transform);
                 }
                 catch (System.Exception e)
                 {
                     // A look, not a function: VR starts without it rather than not at all.
                     Log.Exception("Explosion dirt could not be set up; playing without it", e);
+                }
+                try
+                {
+                    _underwater = new UnderwaterVeil(Camera.transform); // (its own: a dirt set-up that threw took the underwater veil with it; small UI scout)
+                }
+                catch (System.Exception e)
+                {
+                    Log.Exception("The underwater veil could not be set up; playing without it", e);
                 }
                 _cockpit = new CockpitControls(this);
                 _turretGrip = new TurretGrip(this);

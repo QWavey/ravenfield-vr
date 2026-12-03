@@ -48,7 +48,7 @@ namespace RavenfieldVR.Rig
         {
             Actor me = Util.GameContext.PlayerActor;
             // (Not in a seat made for it: a submarine's crew sits dry, as the game's own immersion reads it.)
-            bool under = me != null && !me.dead && !(me.IsSeated() && me.seat.allowUnderwater) && WaterLevel.IsInWater(_head.position);
+            bool under = me != null && !me.dead && !(me.IsSeated() && me.seat != null && me.seat.allowUnderwater) && WaterLevel.IsInWater(_head.position);
             _alpha = Mathf.MoveTowards(_alpha, under ? Most : 0f, 5f * Time.unscaledDeltaTime);
             bool visible = _alpha > 0.005f;
             if (_renderer.enabled != visible)
