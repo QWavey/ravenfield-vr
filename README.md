@@ -1,4 +1,6 @@
-# Ravenfield VR
+<p align="center"><img src="docs/images/banner.jpg" alt="Ravenfield VR" width="100%"></p>
+
+# <img src="docs/images/icon.png" alt="" width="40" align="top"> Ravenfield VR
 
 A VR mod for Ravenfield (Steam, Unity 2020.3 build) that runs through SteamVR. Built and tuned for a Quest 3 on SteamVR (Steam Link, Air Link / Link cable, or Virtual Desktop in SteamVR mode); Index, Vive and Reverb G2 controllers have default bindings too.
 
@@ -293,3 +295,5 @@ No .NET SDK needed:
 - Ravenscript mods that draw their own screen-space UI get the same head-locked HUD treatment as the game's HUD.
 - Weapons without any animator get their parts by name only; a few of those keep an estimated handle position.
 - Materials a mod ships with a shader the graphics card cannot run (magenta) are swapped for the game's own version of that shader, or a plain one, so they may look a little different from what the modder intended.
+
+<sub>Banner and icon: the headset is "Meta Quest 3" by Elin (ElinHohler on Sketchfab), CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/), rendered on Ravenfield's soldier. Ravenfield is © SteelRaven7.</sub>
