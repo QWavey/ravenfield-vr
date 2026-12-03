@@ -2282,8 +2282,9 @@ namespace RavenfieldVR.Rig
         /// </summary>
         private void Rounds()
         {
-            Weapon gun = _cannon ?? (_seat != null ? Gun(_seat) : null); // (a cannon's rack counts its shells with the machine gun drawn too)
-            if (gun == null || _rounds.Count == 0)
+            // (A cannon's rack counts its shells with the machine gun drawn too. Unity's null, not ??: a destroyed cannon stopped the rack; cabin scout.)
+            Weapon gun = _cannon != null ? _cannon : _seat != null ? Gun(_seat) : null;
+            if (gun == null || gun.configuration == null || _rounds.Count == 0)
             {
                 return;
             }

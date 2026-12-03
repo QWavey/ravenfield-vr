@@ -1260,6 +1260,7 @@ namespace RavenfieldVR.Weapons
         /// </summary>
         internal static void ClearShapes()
         {
+            LoadingBuilds.Clear(); // (the old content's entries: built on after a reload, each failing; drops scout)
             foreach (GameObject template in Templates.Values)
             {
                 if (template != null)
