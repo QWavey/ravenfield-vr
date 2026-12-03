@@ -215,6 +215,10 @@ namespace RavenfieldVR.Weapons
             }
             if (prop.Go == null || prop.HeldBy != null)
             {
+                if (prop.Go == null && prop.HeldBy == null)
+                {
+                    prop.Despawn(); // (its object gone at the latch: its rounds back, not lost; wells scout)
+                }
                 _almostSeated = null;
                 return;
             }
@@ -284,6 +288,10 @@ namespace RavenfieldVR.Weapons
                 }
                 prop.OnRail = false;
                 prop.Drop(Vector3.zero, Vector3.zero);
+            }
+            else if (prop != null && prop.Go == null && prop.HeldBy == null)
+            {
+                prop.Despawn(); // (wells scout)
             }
         }
 

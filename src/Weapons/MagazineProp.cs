@@ -1174,7 +1174,12 @@ namespace RavenfieldVR.Weapons
             {
                 if (!PropPhysics.BackToward(Go.transform, _colliders, head.position, b, deep ? 1f : 0.8f) && !deep) // (at most a metre: an arm's length)
                 {
-                    PropPhysics.UpOnto(Go.transform, _colliders, b, 1f); // (the way from the eyes blocked near them: straight up onto the ground)
+                    // (The way from the eyes blocked near them: straight up onto the ground; from deeper under a bank than a metre, up to
+                    // three, as NothingUnder looks: it fell through; magazine scout.)
+                    if (!PropPhysics.UpOnto(Go.transform, _colliders, b, 1f))
+                    {
+                        PropPhysics.UpOnto(Go.transform, _colliders, b, 3f);
+                    }
                 }
             }
         }

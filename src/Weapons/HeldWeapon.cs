@@ -725,6 +725,10 @@ namespace RavenfieldVR.Weapons
             }
             float k = want / (float)shortSide;
             int w = Mathf.Min(2048, Mathf.RoundToInt(rt.width * k)), h = Mathf.Min(2048, Mathf.RoundToInt(rt.height * k));
+            if (w <= rt.width && h <= rt.height)
+            {
+                return; // (at the 2048 cap already: over 2048 asked, it was made again at every draw; held-weapon scout)
+            }
             bool created = rt.IsCreated();
             if (created)
             {

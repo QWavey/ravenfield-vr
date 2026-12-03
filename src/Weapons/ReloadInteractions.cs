@@ -1717,6 +1717,10 @@ namespace RavenfieldVR.Weapons
                 // (Not one a scene change already destroyed: dropping it threw and skipped everything below; bug hunt 251.6.)
                 palmed.Drop(off.ThrowVelocity(), off.AngularVelocity);
             }
+            else if (palmed != null && palmed.HeldBy == null)
+            {
+                palmed.Despawn(); // (its object gone: its rounds back, as DropPalmed does; wells scout)
+            }
             if (_racking)
             {
                 EndRack(off, chamber: _rackedBack);

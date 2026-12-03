@@ -122,6 +122,8 @@ namespace RavenfieldVR.Weapons
         public bool Open;
         /// <summary>How far along its stroke a bolt, pump or lever was left open by hand (0: all the way, a gun put down open).</summary>
         public float BoltLeftAt;
+        /// <summary>A round put by hand into the open action (ChamberByHand): the action is back already, closing it keeps that round.</summary>
+        public bool ChamberedOpen;
         /// <summary>Bolt / pump / lever left open by hand (manual actions do not spring shut).</summary>
         public bool BoltOpen
         {
@@ -584,6 +586,7 @@ namespace RavenfieldVR.Weapons
         /// <returns>True if a live round was ejected.</returns>
         public bool RackBack()
         {
+            ChamberedOpen = false;
             SpentInChamber = false;
             bool ejected = Chambered;
             if (ejected)
@@ -613,6 +616,7 @@ namespace RavenfieldVR.Weapons
         /// <returns>True if a round was chambered.</returns>
         public bool RackForward(bool home = false)
         {
+            ChamberedOpen = false;
             SlideLocked = false;
             bool hasRound = UsesChamber && FeedReady && MagRounds > 0;
             if (hasRound && !Chambered)
@@ -666,6 +670,7 @@ namespace RavenfieldVR.Weapons
                 return false;
             }
             Chambered = true;
+            ChamberedOpen = true;
             Sync();
             return true;
         }

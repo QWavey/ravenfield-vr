@@ -239,7 +239,9 @@ namespace RavenfieldVR.Weapons
             // (Nor with a live round still in: a pump or bolt pulled part way and put away is drawn fully open, its round not yet
             // thrown out, and counted as already back it never was; a pull past the line always empties the chamber (RackBack), so
             // open past it with a round in comes only from that, and the round goes out as the hand takes it; round-5 scout.)
-            _rackedBack = Ammo.SlideLocked || Ammo.BoltOpen && !Ammo.SpentInChamber && !Ammo.Chambered;
+            // (And a round put by hand into the open action: counted as not back, the hand's first frame on the pump pulled it out again
+            // and it was lost; shell scout.)
+            _rackedBack = Ammo.SlideLocked || Ammo.BoltOpen && (!Ammo.SpentInChamber && !Ammo.Chambered || Ammo.ChamberedOpen && Ammo.Chambered);
             _rackMoved = false;
             _strokeOut = false;
             // A bolt action shut at home is turned up first; an open one is up already.
@@ -402,7 +404,7 @@ namespace RavenfieldVR.Weapons
                 off.Haptic(0.03f, 120f, 0.25f + 0.3f * hard);
                 _sys.Rig.Dominant.Haptic(0.03f, 120f, 0.35f * hard);
             }
-            else if (HandDriven && !_rackedBack && _strokeOut && fraction <= 0.1f)
+            else if (HandDriven && !_rackedBack && (_strokeOut || Ammo.BoltOpen) && fraction <= 0.1f) // (or left open by a short pull: it stayed open and the trigger clicked; shell scout)
             {
                 // Pushed home short of the line, its case or round still in: it shuts with a click, not in silence. Nothing is fed.
                 _strokeOut = false;

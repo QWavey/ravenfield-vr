@@ -52,6 +52,10 @@ namespace RavenfieldVR.Rig
             bool can = rig != null && rig.Mode == RigMode.OnFoot && player != null && player.actor != null && !player.actor.dead
                        && !player.actor.IsSeated() && player.controller != null && player.IsMovementEnabled() && VRConfig.ClimbByHand.Value
                        && !GameContext.GameMenuOpen && !GameManager.IsPaused();
+            if (player == null || player.actor == null || player.actor.dead || player.actor.IsSeated())
+            {
+                Carry = Vector3.zero; // (a fling's slide ends with a death or a seat: it slid the body on for a second; climb scout)
+            }
             for (int i = 0; i < 2; i++)
             {
                 VRHand hand = rig != null ? rig.Hands[i] : null;
@@ -169,6 +173,10 @@ namespace RavenfieldVR.Rig
                 return;
             }
             pull /= n;
+            if (float.IsNaN(pull.sqrMagnitude) || float.IsInfinity(pull.sqrMagnitude) || float.IsNaN(handSpeed.sqrMagnitude) || float.IsInfinity(handSpeed.sqrMagnitude))
+            {
+                return; // (a broken tracking sample: no NaN into the body's Move or the fling's speed, held for good; climb scout)
+            }
             // (The body's speed is the opposite of the hands' against it, their mean, eased once a frame: a frame's jitter is not a swing.)
             _pullVelocity = Vector3.Lerp(_pullVelocity, -handSpeed / n, 1f - Mathf.Exp(-12f * dt));
             if (pull.sqrMagnitude > MaxStep * MaxStep)
