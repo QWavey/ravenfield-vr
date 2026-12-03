@@ -230,6 +230,7 @@ namespace RavenfieldVR.Weapons
             {
                 VRInput.Consume(DigitalAction.MagRelease, dom.Side);
                 _almostSeated = null;
+                _atDetent = false; // (as ReleaseProp: the next magazine's first push had the latch's threshold; reload scout)
                 prop.OnRail = false;
                 prop.Drop(Vector3.ClampMagnitude(dom.ThrowVelocity(), 4f) - insert * 0.6f, Vector3.zero); // (smoothed, as FinishEject's: a tracking spike threw it; scout)
                 return;
@@ -295,6 +296,10 @@ namespace RavenfieldVR.Weapons
             }
             if (_ejecting.Go == null || _ejecting.HeldBy != null)
             {
+                if (_ejecting.Go == null && _ejecting.HeldBy == null)
+                {
+                    _ejecting.Despawn(); // (its object gone with a scene change: its rounds back to the reserve, not lost; reload scout)
+                }
                 _ejecting = null;
                 return;
             }
@@ -846,6 +851,13 @@ namespace RavenfieldVR.Weapons
 
             if (_pullingIn == prop)
             {
+                if (prop.Kind == PropKind.Magazine)
+                {
+                    // (A slam in the last three quarters of a pistol well's push counts too: measured only before the spring took it, the slide
+                    // could not drop from a slapped pistol magazine; reload scout.)
+                    _railInSpeed = Mathf.Max(_railInSpeed, Vector3.Dot(off.BodyThrowVelocity() - _sys.Rig.Dominant.BodyThrowVelocity(),
+                                                                      SeatPose.TransformDirection(prop.InsertDirLocal)));
+                }
                 // Started straight into a well inside the grip: the rail takes it home (see below), whatever the hand does.
                 // A damped spring (about a third of a second, at most 0.6 m/s), not a constant 0.9 m/s: the hand turning
                 // from holding it into pushing it home (PushPalm) was over in a tenth of a second and never seen.

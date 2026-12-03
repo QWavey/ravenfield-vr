@@ -2908,6 +2908,7 @@ namespace RavenfieldVR.Rig
 
         private void Clear()
         {
+            System.Array.Clear(_pressed, 0, _pressed.Length); // (a button held while leaving: the next seat's first press was missed; vehicle scout)
             GraphicsPresets.InCabin(false);
             CabinFar = float.PositiveInfinity;
             CockpitPin.ClearAll(this, _rig.Hands);

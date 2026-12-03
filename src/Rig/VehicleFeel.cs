@@ -218,7 +218,7 @@ namespace RavenfieldVR.Rig
         private static void Readout(VRRig rig, Actor actor, Vehicle v)
         {
             bool pilot = rig != null && v != null && !v.dead && actor != null && actor.seat != null && actor.seat.IsDriverSeat()
-                         && (v is Helicopter || v is Airplane || v is Plane) && !GameContext.GameMenuOpen;
+                         && (v is Helicopter || v is Airplane || v is Plane) && !GameContext.GameMenuOpen && !GameManager.IsPaused(); // (not drawn over the paused dashboard)
             if (!pilot)
             {
                 if (_readout != null && _readout.gameObject.activeSelf)
@@ -260,7 +260,7 @@ namespace RavenfieldVR.Rig
             int height = -1;
             // (The nearest hit that is not the aircraft itself: its gear or rotor read "0 m"; scout.)
             float nearest = float.MaxValue;
-            int hits = Physics.RaycastNonAlloc(v.transform.position, Vector3.down, Hits, 2000f, ~(1 << 12), QueryTriggerInteraction.Ignore);
+            int hits = Physics.RaycastNonAlloc(v.transform.position, Vector3.down, Hits, 2000f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore); // (vehicles too, as the rangefinder: over a tank it read the ground under it; vehicle scout)
             for (int i = 0; i < hits; i++)
             {
                 if (Hits[i].collider != null && Hits[i].collider.GetComponentInParent<Vehicle>() != v && Hits[i].distance < nearest)

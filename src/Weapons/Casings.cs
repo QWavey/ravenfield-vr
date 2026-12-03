@@ -297,7 +297,21 @@ namespace RavenfieldVR.Weapons
             Vector3 sized = Vector3.Scale(mesh.bounds.size, bestScale);
             int axis = sized.x >= sized.y && sized.x >= sized.z ? 0 : sized.y >= sized.z ? 1 : 2;
             Vector3 along = Vector3.zero;
-            along[axis] = mesh.isReadable ? TipSign(mesh, axis) : BulletSubMesh(mesh, axis, out float sign) >= 0 ? sign : 1f;
+            if (mesh.isReadable)
+            {
+                along[axis] = TipSign(mesh, axis);
+            }
+            else if (BulletSubMesh(mesh, axis, out float sign) >= 0)
+            {
+                along[axis] = sign;
+            }
+            else
+            {
+                // One piece that cannot be read: a round in a magazine or a chamber points its bullet at the muzzle (it was a coin toss).
+                Vector3 unit = Vector3.zero;
+                unit[axis] = 1f;
+                along[axis] = Vector3.Dot(best.transform.TransformDirection(unit), rig.AimWorld) >= 0f ? 1f : -1f;
+            }
             Log.InfoOnce("ownround:" + key, $"Rounds thrown by {key}: its own '{best.name}' ({bestLength * 100f:0.0} cm, "
                 + (mesh.isReadable ? "readable" : "not readable, " + mesh.subMeshCount + " submesh(es)") + "), its cases the same with the bullet off.");
             return new OwnShell
