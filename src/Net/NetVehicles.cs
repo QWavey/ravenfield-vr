@@ -925,6 +925,12 @@ namespace RavenfieldVR.Net
                     // Two players sitting down in one seat at the same moment, each on his own PC before the other's word came: both
                     // stayed, each seated on his own PC (vehicle scout, 2026-11-12). The host decides: a player's claim on a seat another
                     // player already has in the host's game is refused, and that PC puts its player out.
+                    if (session.IsHost && actor == 0)
+                    {
+                        // (His earlier claims end with this word, a getting up or another seat: kept, a seat he left at once was refused to
+                        // the next for a second; review.)
+                        ForgetClaimsOf(sender);
+                    }
                     if (session.IsHost && actor == 0 && seat != 255 && ById.TryGetValue(vehicle, out Shared claimed) && claimed.V != null
                         && seat < claimed.V.seats.Count)
                     {
@@ -1385,6 +1391,23 @@ namespace RavenfieldVR.Net
 
         /// <summary>The host's last seat claims (vehicle * 256 + seat: the claiming PC and when), to refuse a second claim in the same moment.</summary>
         private static readonly Dictionary<int, KeyValuePair<byte, float>> SeatClaims = new Dictionary<int, KeyValuePair<byte, float>>();
+        private static readonly List<int> ClaimScratch = new List<int>();
+
+        private static void ForgetClaimsOf(byte pc)
+        {
+            ClaimScratch.Clear();
+            foreach (KeyValuePair<int, KeyValuePair<byte, float>> c in SeatClaims)
+            {
+                if (c.Value.Key == pc)
+                {
+                    ClaimScratch.Add(c.Key);
+                }
+            }
+            foreach (int k in ClaimScratch)
+            {
+                SeatClaims.Remove(k);
+            }
+        }
 
         /// <summary>The match or the session over: everything forgotten; a copy left in a match that goes on alone moves by its own physics again.</summary>
         internal static void Clear()

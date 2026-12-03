@@ -397,6 +397,8 @@ namespace RavenfieldVR.Weapons
                 return;
             }
             loaded.Owner = mag.Owner;
+            loaded.PouchRounds = mag.PouchRounds; // (and which of them came from the pouch: lost, they went to a reserve; review)
+            mag.PouchRounds = 0;
             mag.Rounds = 0; // (its rounds are the new one's)
             mag.Destroy(); // frees the hand
             loaded.Attach(hand);

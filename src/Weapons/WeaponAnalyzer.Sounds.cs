@@ -24,7 +24,7 @@ namespace RavenfieldVR.Weapons
         private static readonly Regex MagIn = new Regex(Holder + @"(in|insert|attach|load|tap|hit)(?![a-z])|vstavka|插入|插弹匣|安弹匣|按弹匣", RegexOptions.IgnoreCase);
         private static readonly Regex Slide = new Regex(@"bolt|slide|(?<!dis|re)charg|(?<!pea)cock|(^|[^a-z])(rack|pull)|chamber|pump|break[ _-]?(open|close)|dosyl|拉栓|枪栓|上膛|空挂|拉开", RegexOptions.IgnoreCase);
         private static readonly Regex Other = new Regex(
-            @"inspect|tuck|holster|select|switch|(^|[^a-z])(ads|aim|look|draw|raise|fire|drop)($|[^a-z])|(?<![a-z])get[ _-]?mag|mag[ _-]?take|检视|切换|切出|步话机|握护木|折叠镜",
+            @"inspect|tuck|holster|select|switch|(^|[^a-z])(ads|aim|look|draw|raise|fire|drop)($|[^a-z])|(?<![a-z])get[ _-]?mag|(?-i:Get)[ _-]?mag|mag[ _-]?take|检视|切换|切出|步话机|握护木|折叠镜",
             RegexOptions.IgnoreCase);
         private static readonly Regex ClosingWord = new Regex(@"forward|close|release|home|pump[ _-]?in|(^|[^a-z])go($|[^a-z])|关闭|释放|复位", RegexOptions.IgnoreCase);
         private static readonly Regex Showing = new Regex(@"inspect|检视", RegexOptions.IgnoreCase);
@@ -37,8 +37,8 @@ namespace RavenfieldVR.Weapons
         private static readonly Regex SelectorWord = new Regex(@"select|切换单发|切换连发", RegexOptions.IgnoreCase);
         private static readonly Regex DryFireWord = new Regex(@"dry[ _-]?fire|empty[ _-]?click", RegexOptions.IgnoreCase);
         private static readonly Regex KnockWord = new Regex(@"(mag|box)[ _-]?(kick|knock|konck|peng|hip)", RegexOptions.IgnoreCase);
-        private static readonly Regex GrabWord = new Regex(@"(?<![a-z])(ar|hand)_grab|握护木", RegexOptions.IgnoreCase);
-        private static readonly Regex TakeMagWord = new Regex(@"(?<![a-z])get[ _-]?mag|mag[ _-]?take|mag[a-z ]* and get", RegexOptions.IgnoreCase);
+        private static readonly Regex GrabWord = new Regex(@"(?<![a-z])ar_grab|hand_grab|握护木", RegexOptions.IgnoreCase);
+        private static readonly Regex TakeMagWord = new Regex(@"(?<![a-z])get[ _-]?mag|(?-i:Get)[ _-]?mag|mag[ _-]?take|mag[a-z ]* and get", RegexOptions.IgnoreCase);
 
         internal static CueName Of(string name)
         {

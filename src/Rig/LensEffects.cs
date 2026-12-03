@@ -578,6 +578,10 @@ namespace RavenfieldVR.Rig
 
         public void Destroy()
         {
+            if (_stop)
+            {
+                return; // (torn down already: its events are closed, a second Set threw; review)
+            }
             _ok = false; // (a Present after the teardown touched the destroyed quads and textures: an exception a frame; lens scout)
             _stop = true;
             _wake.Set();
@@ -590,10 +594,13 @@ namespace RavenfieldVR.Rig
             bool joined = true;
             try
             {
-                joined &= _thread == null || !_thread.IsAlive || _thread.Join(150);
+                // (One deadline for all four: one after the other a busy worker held a VR restart up to 0.6 s; review.)
+                var deadline = System.Diagnostics.Stopwatch.StartNew();
+                int Left() => Math.Max(0, 150 - (int)deadline.ElapsedMilliseconds);
+                joined &= _thread == null || !_thread.IsAlive || _thread.Join(Left());
                 for (int b = 1; b < Bands; b++)
                 {
-                    joined &= _bandThreads[b] == null || !_bandThreads[b].IsAlive || _bandThreads[b].Join(150);
+                    joined &= _bandThreads[b] == null || !_bandThreads[b].IsAlive || _bandThreads[b].Join(Left());
                 }
                 if (joined)
                 {

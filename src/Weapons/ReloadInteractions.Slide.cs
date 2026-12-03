@@ -177,7 +177,7 @@ namespace RavenfieldVR.Weapons
                 {
                     off.Haptic(0.006f, 200f, 0.15f);
                 }
-                // (Eased: no jump back on a twitch. Halved every 1/20 s, not every frame: at 45 fps it fell twice as slowly; slide scout.)
+                // (Eased: no jump back on a twitch. Halved every 11 ms (a frame at 90 fps, as before), by the clock: at 45 fps it fell twice as slowly; slide scout.)
                 _held.BoltTurn = Mathf.Max(_held.BoltTurn * Mathf.Pow(0.5f, Mathf.Min(Time.unscaledDeltaTime, 0.05f) / 0.011f), turn);
                 _held.SlideOffset = 0f;
                 if (turn >= 0.9f)

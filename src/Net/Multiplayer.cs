@@ -276,9 +276,12 @@ namespace RavenfieldVR.Net
                 catch (System.Exception e)
                 {
                     // (Thrown into Steam's callback: the lobby stayed listed with no game behind it; panel scout.)
-                    transport?.Dispose();
+                    if (Session == null)
+                    {
+                        transport?.Dispose(); // (not yet the session's: End below closes it once Begin took it)
+                    }
                     _lobbies?.LeaveStale(lobby);
-                    Say("Not hosted: " + e.Message);
+                    End("Not hosted: " + e.Message); // (a throw after Begin left Session set on a dead session; review)
                     return;
                 }
                 _nextDescribe = 0f;
@@ -331,7 +334,6 @@ namespace RavenfieldVR.Net
             }
             End("Joining ...");
             OwnJoin();
-            Invitations.RemoveAll(i => i.Lobby == lobby); // (joined from the overlay, its invitation stayed in the list for a rejoin of a gone game; panel scout)
             _rejoinLobby = lobby;
             _rejoinAddress = null;
             _busy = true;
@@ -366,11 +368,15 @@ namespace RavenfieldVR.Net
                 }
                 catch (System.Exception e)
                 {
-                    transport?.Dispose();
+                    if (Session == null)
+                    {
+                        transport?.Dispose();
+                    }
                     _lobbies?.LeaveStale(lobby); // (panel scout)
-                    Say("Not joined: " + e.Message);
+                    End("Not joined: " + e.Message);
                     return;
                 }
+                Invitations.RemoveAll(i => i.Lobby == lobby); // (joined from the overlay, its invitation stayed in the list for a rejoin of a gone game; only once joined; panel scout, review)
                 Say("Joining the host ...");
             });
         }

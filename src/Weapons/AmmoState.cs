@@ -441,6 +441,7 @@ namespace RavenfieldVR.Weapons
                 return;
             }
             Chambered = false;
+            ChamberedOpen = false; // (fired: the next round is the gun's own feed, not a hand-put one; review)
             // A bolt or pump left for the hand to work keeps its case. With assisted reloading a bolt gun is cycled by its
             // fire animation: it was never chambered again here, so from the second shot on every shot's round was put
             // back (endless ammo).
