@@ -28,6 +28,9 @@ namespace RavenfieldVR.Rig
         private const float Reach = 0.17f;
         /// <summary>The pivot of a gun taken by hand, from the head: further is a turret aimed from a sight (a tank's, a gunship's).</summary>
         private const float ArmsLength = 1.7f; // (a ZU-23's seated gunner: its pivot 1.3 to 1.6 m from the eyes)
+        /// <summary>Kept while held up to this far (stood up or leant in a seat, past 1.7 m the gun dropped to the head's aim mid-hold; turret scout).</summary>
+        private const float HeldReach = 2.3f;
+        private static bool _heldNow;
         /// <summary>Under this from the pivot (across a turning axis), the hands do not swing that way: the hand's own turn does.</summary>
         private const float ShortArm = 0.2f; // (closer, 20 cm of hand swung a gun 96 degrees: twitchy)
         private const float TrackingGrace = 0.2f;
@@ -101,7 +104,7 @@ namespace RavenfieldVR.Rig
             }
             Transform pivot = Pivot(w);
             VRRig rig = VRRig.Instance;
-            if (pivot == null || rig == null || rig.Head == null || Vector3.Distance(pivot.position, rig.Head.position) > ArmsLength)
+            if (pivot == null || rig == null || rig.Head == null || Vector3.Distance(pivot.position, rig.Head.position) > (_heldNow ? HeldReach : ArmsLength))
             {
                 return false;
             }
@@ -195,6 +198,7 @@ namespace RavenfieldVR.Rig
             Actor actor = GameContext.PlayerActor;
             Seat seat = actor != null && !actor.dead && actor.IsSeated() ? actor.seat : null;
             Weapon gun = null;
+            _heldNow = _holding[0] || _holding[1];
             if (seat != null && !Grabbable(seat, out gun))
             {
                 seat = null;

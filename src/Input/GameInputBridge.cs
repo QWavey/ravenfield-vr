@@ -269,6 +269,8 @@ namespace RavenfieldVR.Input
                 CancelModePress();
                 ForgetPush();
                 SprintActive = false; // the next life does not start sprinting
+                CrouchToggled = false; // nor crouched or prone (kept, the toggles laid the new soldier down; input scout)
+                ProneToggled = false;
                 return;
             }
 

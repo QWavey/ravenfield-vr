@@ -1971,13 +1971,6 @@ namespace RavenfieldVR.Weapons
             return PropPhysics.SurfaceUnder(Rig.ToWorld(foot) + Vector3.up * 0.03f, bipod ? 0.19f : 0.13f); // (a bipod's foot is read folded where a mod's key unfolds it: legs of 15 cm)
         }
 
-        /// <summary>
-        /// How hard one shot kicks, in kick units (1: about 1.4 cm back and 3.4 degrees of climb before the hand factors):
-        /// the most of the flat game's kick, the round's own push (its damage, muzzle speed and pellets stand in for calibre
-        /// and load) and a floor for the kind of gun. Many mods leave the flat kick near nothing and shake the view with the
-        /// fire animation instead, which VR does not play: their pistols and sniper rifles hardly moved in the hand.
-        /// <paramref name="climbShare"/>: how much of it is muzzle flip (1 as before; a pistol more, a bolt rifle less).
-        /// </summary>
         private static readonly Dictionary<GameObject, Projectile> Projectiles = new Dictionary<GameObject, Projectile>();
 
         /// <summary>A projectile prefab's Projectile, looked up once a prefab (it was asked at every shot; perf scout).</summary>
@@ -1999,6 +1992,13 @@ namespace RavenfieldVR.Weapons
             return p;
         }
 
+        /// <summary>
+        /// How hard one shot kicks, in kick units (1: about 1.4 cm back and 3.4 degrees of climb before the hand factors):
+        /// the most of the flat game's kick, the round's own push (its damage, muzzle speed and pellets stand in for calibre
+        /// and load) and a floor for the kind of gun. Many mods leave the flat kick near nothing and shake the view with the
+        /// fire animation instead, which VR does not play: their pistols and sniper rifles hardly moved in the hand.
+        /// <paramref name="climbShare"/>: how much of it is muzzle flip (1 as before; a pistol more, a bolt rifle less).
+        /// </summary>
         internal static float ShotKick(Weapon.Configuration c, WeaponRigData d, WeaponClass kind, out float climbShare)
         {
             float flat = Mathf.Clamp(c.kickback, 0f, 10f);
