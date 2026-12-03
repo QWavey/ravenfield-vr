@@ -154,6 +154,7 @@ def main():
     ap.add_argument("--probe", action="store_true", help="render the headset alone from six sides")
     ap.add_argument("--fit", nargs=6, type=float, default=None, metavar=("dx", "dy", "dz", "scale", "yaw", "pitch"))
     ap.add_argument("--size", type=int, default=512)
+    ap.add_argument("--zoom-out", type=float, default=1.0, help="a wider view at the same head size (size grows with it)")
     ap.add_argument("--out", default=os.path.join(HERE, "options", "eagle3d.png"))
     a = ap.parse_args()
     q = quest(a.quest)
@@ -185,7 +186,8 @@ def main():
         meshes.append(q)
     head = np.array([0.0, 1.60, -0.05])
     eye = head + np.array([0.0, 0.04, -2.2])
-    im = render(meshes, a.size, eye, head, fov=13)
+    fov = math.degrees(2 * math.atan(math.tan(math.radians(13) / 2) * a.zoom_out))
+    im = render(meshes, round(a.size * a.zoom_out), eye, head, fov=fov)
     im.save(a.out)
     print("wrote", a.out)
 

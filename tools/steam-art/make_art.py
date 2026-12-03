@@ -88,9 +88,7 @@ def main():
     brass = frame(19, V8)  # the canyon, rifle up, brass flying (the user's pick "D" from options.py)
     canyon = frame(45)   # the rifle shouldered in the canyon
 
-    hero = cover(brass, 3840, 1240, 0.5, 0.6)
-    hero = shade(ImageEnhance.Contrast(hero).enhance(1.05), bottom=0.4, left=0.35)  # (Steam lays the logo over its lower left)
-    hero.save(os.path.join(OUT, "hero.png"), optimize=True)
+    # (the banner, hero.png, is the launcher icon's picture now: tools/steam-art/hero_eagle.py makes it)
 
     lg = logo(240)
     lg.save(os.path.join(OUT, "logo.png"), optimize=True)
