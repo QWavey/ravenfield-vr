@@ -85,7 +85,8 @@ namespace RavenfieldVR.Weapons
         {
             OwnShells.Clear();
             OwnRounds.Clear();
-            NoneFound.Clear();
+            NoneFoundRound.Clear();
+            NoneFoundShell.Clear();
             CaseFailed.Clear();
             OwnCases.Clear(); // (their cut meshes not destroyed: a case lying on the ground still draws one; small, one a gun)
         }
@@ -148,28 +149,30 @@ namespace RavenfieldVR.Weapons
         /// A gun where no own round (or shell) was found: looked for again after 15 s, four times at most. Kept as none for good, one look made
         /// while its parts were not drawn yet (the warm-up, a magazine out) gave the made round for the whole session (round scout).
         /// </summary>
-        private static readonly Dictionary<string, KeyValuePair<float, int>> NoneFound = new Dictionary<string, KeyValuePair<float, int>>();
+        private static readonly Dictionary<string, KeyValuePair<float, int>> NoneFoundRound = new Dictionary<string, KeyValuePair<float, int>>();
+        private static readonly Dictionary<string, KeyValuePair<float, int>> NoneFoundShell = new Dictionary<string, KeyValuePair<float, int>>();
 
         private static readonly HashSet<string> CaseFailed = new HashSet<string>();
 
-        private static bool LookAgain(string key)
+        // (Two tables keyed by the gun's own key: a "r:"/"s:" prefix built a string at every shot of a gun with no own round; perf scout.)
+        private static bool LookAgain(Dictionary<string, KeyValuePair<float, int>> noneFound, string key)
         {
-            if (!NoneFound.TryGetValue(key, out KeyValuePair<float, int> last))
+            if (!noneFound.TryGetValue(key, out KeyValuePair<float, int> last))
             {
                 return true;
             }
             return last.Value < 4 && Time.unscaledTime - last.Key >= 15f;
         }
 
-        private static void Found(string key, OwnShell own)
+        private static void Found(Dictionary<string, KeyValuePair<float, int>> noneFound, string key, OwnShell own)
         {
             if (own != null)
             {
-                NoneFound.Remove(key);
+                noneFound.Remove(key);
                 return;
             }
-            NoneFound.TryGetValue(key, out KeyValuePair<float, int> last);
-            NoneFound[key] = new KeyValuePair<float, int>(Time.unscaledTime, last.Value + 1);
+            noneFound.TryGetValue(key, out KeyValuePair<float, int> last);
+            noneFound[key] = new KeyValuePair<float, int>(Time.unscaledTime, last.Value + 1);
         }
 
         /// <summary>A single round's name, as the analyzer's.</summary>
@@ -189,16 +192,16 @@ namespace RavenfieldVR.Weapons
             // (None cached: kept where the round was found and only its case could not be made (no use cutting it again every shot), else
             // looked for again a few times.)
             if (cache.TryGetValue(key, out OwnShell known)
-                && (known != null ? known.Mesh != null : !LookAgain("r:" + key) || !live && CaseFailed.Contains(key)))
+                && (known != null ? known.Mesh != null : !LookAgain(NoneFoundRound, key) || !live && CaseFailed.Contains(key)))
             {
                 return known;
             }
             OwnShell round = null;
-            if (!OwnRounds.TryGetValue(key, out round) || round != null && round.Mesh == null || round == null && LookAgain("r:" + key))
+            if (!OwnRounds.TryGetValue(key, out round) || round != null && round.Mesh == null || round == null && LookAgain(NoneFoundRound, key))
             {
                 round = FindOwnRound(rig, key);
                 OwnRounds[key] = round;
-                Found("r:" + key, round);
+                Found(NoneFoundRound, key, round);
             }
             if (live)
             {
@@ -574,7 +577,7 @@ namespace RavenfieldVR.Weapons
             }
             bool fromPart = rig.Magazine != null && WeaponAnalyzer.ShellSized(rig.Data.AnalysedMagBounds); // (the analysed box, as KindOf: a copy's box classed it a shell gun and missed its own shell; round scout)
             string key = rig.Data.Key ?? "#" + (rig.Magazine != null ? rig.Magazine : rig.GunBody).GetInstanceID(); // (no key: its own part's; scout)
-            if (OwnShells.TryGetValue(key, out OwnShell known) && (known != null ? known.Mesh != null : !LookAgain("s:" + key)))
+            if (OwnShells.TryGetValue(key, out OwnShell known) && (known != null ? known.Mesh != null : !LookAgain(NoneFoundShell, key)))
             {
                 return known; // (made again when a content reload destroyed its mesh; none found looked for again a few times)
             }
@@ -654,7 +657,7 @@ namespace RavenfieldVR.Weapons
                 };
             }
             OwnShells[key] = own;
-            Found("s:" + key, own);
+            Found(NoneFoundShell, key, own);
             Log.InfoOnce("ownshell:" + key, own != null
                 ? $"Shells thrown by {key}: its own ('{best.name}', {bestMesh.bounds.size[own.Axis] * own.Scale[own.Axis] * 100f:0.0} cm long{(fromPart ? "" : ", found on the gun by its name")})."
                 : $"Shells thrown by {key}: the made 12-gauge shell (no shell part or piece named as a shell of a shell's size).");

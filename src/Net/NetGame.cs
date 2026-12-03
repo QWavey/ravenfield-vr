@@ -154,6 +154,7 @@ namespace RavenfieldVR.Net
         private static readonly Dictionary<int, Remote> Remotes = new Dictionary<int, Remote>();
         private static readonly Dictionary<Actor, Remote> ByActor = new Dictionary<Actor, Remote>();
         private static readonly Dictionary<Actor, Own> Owned = new Dictionary<Actor, Own>();
+        private static readonly List<Actor> GoneScratch = new List<Actor>();
         private static readonly Dictionary<ushort, Actor> OwnedById = new Dictionary<ushort, Actor>();
         private static readonly List<Actor> Scratch = new List<Actor>();
         private static readonly NetWriter Out = new NetWriter(1400);
@@ -2845,11 +2846,20 @@ namespace RavenfieldVR.Net
             // Soldiers of mine that are gone from the game (a list rebuilt by the match): forgotten.
             if (Owned.Count > Scratch.Count + 8)
             {
-                foreach (Actor gone in Owned.Keys.Where(k => k == null).ToArray())
+                GoneScratch.Clear(); // (a kept list: Where().ToArray() made two arrays a tick while the count stayed over; net perf scout)
+                foreach (Actor k in Owned.Keys)
+                {
+                    if (k == null)
+                    {
+                        GoneScratch.Add(k);
+                    }
+                }
+                foreach (Actor gone in GoneScratch)
                 {
                     OwnedById.Remove(Owned[gone].Id);
                     Owned.Remove(gone);
                 }
+                GoneScratch.Clear();
             }
         }
 

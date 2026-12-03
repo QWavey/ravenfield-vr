@@ -868,6 +868,7 @@ namespace RavenfieldVR.Weapons
                 {
                     anim.ResetTrigger(Weapon.FIRE_PARAMETER_HASH);
                     // (Said once a gun: a dust cover its fire clip swings stays shut with it; the user, 2026-11-28, Tasks 415.)
+                    if (!state.Rig.SaidFireCancel && (state.Rig.SaidFireCancel = true))
                     Log.InfoOnce("fire-cancel:" + state.Rig.Key, $"{state.Rig.Key}: its fire animation is cancelled at each shot (worked by hand); parts it moves, a dust cover too, stay as they are.");
                 }
                 Held.Sounds.PlayShotCues();

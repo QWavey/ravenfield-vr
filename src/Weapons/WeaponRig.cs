@@ -120,6 +120,8 @@ namespace RavenfieldVR.Weapons
         public readonly List<Vector3> SlideCompanionRest = new List<Vector3>();
         /// <summary>The companion is a pump gun's bolt in its receiver (BoltBehindPump): moved with the pump, never a knob or a grab place.</summary>
         public bool PumpBoltCompanion;
+        /// <summary>Log lines said once a gun on the shot path (a key built at every shot before; perf scout). Not saved.</summary>
+        [System.NonSerialized] internal bool SaidFireCancel, SaidRested, SaidBraced;
 
         // How each part was found, for the self-test report: motion, visibility, name, bones or virtual.
         public string MagMethod = "virtual";

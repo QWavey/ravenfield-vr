@@ -1870,11 +1870,13 @@ namespace RavenfieldVR.Weapons
             if (_recoilRested)
             {
                 strength = Mathf.Min(strength, VRConfig.RecoilStrength.Value) * RestedKick;
+                if (!fd.SaidRested && (fd.SaidRested = true))
                 Log.InfoOnce("rested:" + fd.Key, $"{fd.Key}: fired laid on something solid, the kick halved ({(fd.BipodFoot.sqrMagnitude > 0f ? "on its bipod" : "under the support hand")}).");
             }
             if (sub == null && !Supported && Braced())
             {
                 strength *= BracedKick;
+                if (!fd.SaidBraced && (fd.SaidBraced = true))
                 Log.InfoOnce("braced:" + fd.Key, $"{fd.Key}: fired from a seat with the free hand braced on the vehicle, the kick {BracedKick * 100f:0}%.");
             }
             float kick = ShotKick(c, fd, kind, out float climbShare);
