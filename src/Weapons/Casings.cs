@@ -634,7 +634,18 @@ namespace RavenfieldVR.Weapons
                 Vector3 sized = Vector3.Scale(bestMesh.bounds.size, bestScale);
                 int axis = sized.x >= sized.y && sized.x >= sized.z ? 0 : sized.y >= sized.z ? 1 : 2;
                 Vector3 along = Vector3.zero;
-                along[axis] = 1f;
+                // Its mouth (the crimp, the narrower end) as the front, as a round's bullet: +axis was a coin toss, and half the guns threw
+                // their shells base first (round scout). Unreadable: the end toward the muzzle, as a shell lies in a tube.
+                if (bestMesh.isReadable)
+                {
+                    along[axis] = TipSign(bestMesh, axis);
+                }
+                else
+                {
+                    Vector3 unit = Vector3.zero;
+                    unit[axis] = 1f;
+                    along[axis] = Vector3.Dot(best.transform.TransformDirection(unit), rig.AimWorld) >= 0f ? 1f : -1f;
+                }
                 own = new OwnShell
                 {
                     Mesh = bestMesh, Materials = best.sharedMaterials,
