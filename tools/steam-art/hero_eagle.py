@@ -14,18 +14,20 @@ sys.path.insert(0, HERE)
 import icons  # noqa: E402
 
 W, H = 3840, 1240
-TOP, BOTTOM = (70, 30, 24), (16, 8, 8)  # icons.d4's own background
+TOP, BOTTOM = (34, 52, 120), (6, 9, 24)  # blue shades (the icon's are red), the same top-to-bottom fade
+GLOW = (90, 140, 255, 140)
 FIT = ["0", "1.598", "-0.135", "1.22", "180", "-2"]  # the icon's headset fit
 
 
 def square_art():
-    """icons.d4 (the rounds) without its rounded tile, at 1024."""
-    base = icons.base
-    icons.base = lambda top, bottom, radius=0.2, border=None: base(top, bottom, 0.0, border)
-    try:
-        return icons.d4()
-    finally:
-        icons.base = base
+    """icons.d4 (the rounds) in the banner's blue, without its rounded tile, at 1024."""
+    im = icons.base(TOP, BOTTOM, radius=0.0)
+    icons.glow(im, lambda d, c: d.ellipse((250, 300, 774, 860), fill=c), GLOW, 80)
+    d = ImageDraw.Draw(im)
+    icons.cartridge(d, 0.30, 0.56, 0.62, rot=math.radians(-18))
+    icons.cartridge(d, 0.70, 0.56, 0.62, rot=math.radians(18))
+    icons.cartridge(d, 0.50, 0.52, 0.70)
+    return im
 
 
 def main():
