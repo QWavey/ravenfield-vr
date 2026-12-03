@@ -25,12 +25,20 @@ namespace RavenfieldVR.Core
             Log.Init(Logger);
             VRConfig.Bind(Config);
             Log.Info($"{PluginInfo.Name} {PluginInfo.Version} loading (Unity {Application.unityVersion}).");
+            // A test run says so at once (vrshots keeps the player's own last session log, not a test's, even one killed early).
+            string[] testArgs = System.Environment.GetCommandLineArgs().Where(a => a.StartsWith("-rfvr-", System.StringComparison.OrdinalIgnoreCase)).ToArray();
+            if (testArgs.Length > 0)
+            {
+                Log.Info("Test run: " + string.Join(" ", testArgs));
+            }
 
             string installProblem = InstallCheck.Run(Paths.GameRootPath);
             bool wantVR = VRConfig.EnableVR.Value;
+            string startProblem = null;
             if (installProblem != null)
             {
                 Log.Error(installProblem);
+                startProblem = wantVR ? installProblem : null; // (VR off by the player's own choice: no notice; round-6 scout)
                 wantVR = false;
             }
 
@@ -46,6 +54,8 @@ namespace RavenfieldVR.Core
                 Log.Exception("Harmony patching failed, VR disabled", e);
                 _harmony.UnpatchSelf();
                 wantVR = false;
+                startProblem = "VR is off: the mod could not hook into this version of the game (" + e.GetType().Name
+                               + "; a game update?). Update Ravenfield VR. Playing flat.";
             }
 
             var host = new GameObject("RavenfieldVR");
@@ -53,8 +63,13 @@ namespace RavenfieldVR.Core
             host.hideFlags = HideFlags.DontSave;
             VRManager manager = host.AddComponent<VRManager>();
             manager.RequestVR = wantVR;
-            AutoTest.Install();
-            Rig.IntroStage.Install(manager);
+            manager.StartProblem = startProblem;
+            // (Each optional part in its own guard: one throwing skipped every one after it, the intro stage and the perf flag; core scout.)
+            Log.Guard("SplitGames.Early", Local.SplitGames.Early); // (a game started straight into splitscreen: full screen, "Loading" from now)
+            Log.Guard("FlatMultiplayerWindow", () => host.AddComponent<UI.FlatMultiplayerWindow>()); // (F8 without a headset: Tasks 383.8)
+            Log.Guard("WorkshopFetch", () => WorkshopFetch.InstallIfAsked(host));
+            Log.Guard("AutoTest.Install", AutoTest.Install);
+            Log.Guard("IntroStage.Install", () => Rig.IntroStage.Install(manager));
             PerfProbe.Enabled |= System.Environment.GetCommandLineArgs().Any(a => a.Equals("-rfvr-perf", System.StringComparison.OrdinalIgnoreCase));
         }
 

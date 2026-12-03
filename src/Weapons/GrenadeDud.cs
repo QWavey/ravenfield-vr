@@ -14,7 +14,9 @@ namespace RavenfieldVR.Weapons
     internal sealed class GrenadeDud
     {
         private static readonly List<GrenadeDud> Alive = new List<GrenadeDud>();
-        private static readonly Regex ArmBone = new Regex(@"hand|arm(?!ature|or)|wrist|finger|palm|thumb|elbow|shoulder|clavicle", RegexOptions.IgnoreCase);
+        // The grenade hand's arm test: its own copy (plain "hand", "arm") took a "Handle" or "Arming" lever bone for an arm, and a
+        // grenade skinned to one lost that mesh from its dud copy (75 such names in 39 of the 288 exported weapons; improve round).
+        private static Regex ArmBone => ThrowableHandler.ArmName;
 
         private readonly GameObject _go;
         private readonly List<Collider> _colliders;
@@ -44,6 +46,19 @@ namespace RavenfieldVR.Weapons
         public static GrenadeDud Spawn(WeaponRig rig, Weapon weapon, Vector3 position, Quaternion rotation, Vector3 velocity, Vector3 angularVelocity)
         {
             var root = new GameObject("RavenfieldVR Dud " + weapon.name);
+            try
+            {
+                return Build(root, rig, weapon, position, velocity, angularVelocity);
+            }
+            catch
+            {
+                Object.Destroy(root); // (a throw part way left the half-made dud in the world, counted nowhere; weapons scout)
+                throw;
+            }
+        }
+
+        private static GrenadeDud Build(GameObject root, WeaponRig rig, Weapon weapon, Vector3 position, Vector3 velocity, Vector3 angularVelocity)
+        {
             Transform gun = rig != null && rig.GunBody != null ? rig.GunBody : weapon.transform;
             root.transform.SetPositionAndRotation(gun.position, gun.rotation);
             Bounds bounds = CopyModel(rig, weapon, root.transform, out bool any);
@@ -62,19 +77,22 @@ namespace RavenfieldVR.Weapons
             }
             // The grenade's own shape: its body, lever and ring as convex pieces of its mesh.
             ShapeFit.Piece[] shape = any
-                ? ShapeFit.Fit("dud:" + weapon.name, root.GetComponentsInChildren<Renderer>(true), root.transform.worldToLocalMatrix, 0.012f, 6)
+                ? ShapeFit.Fit("dud:" + WeaponAnalyzer.KeyOf(weapon), root.GetComponentsInChildren<Renderer>(true), root.transform.worldToLocalMatrix, 0.012f, 6)
                 : new ShapeFit.Piece[0];
             if (shape.Length == 0)
             {
                 shape = new[] { ShapeFit.BoxPiece(bounds.center, Vector3.Max(bounds.size, new Vector3(0.03f, 0.03f, 0.03f))) };
             }
             List<Collider> colliders = ShapeFit.AddColliders(root, shape);
+            root.AddComponent<LandingSound>().Pitch = 1.05f;
             var body = root.AddComponent<Rigidbody>();
             body.mass = 0.45f;
             body.interpolation = RigidbodyInterpolation.Interpolate;
+            RestingBodies.Add(body); // (no interpolation while it lies still)
             body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
             body.velocity = velocity;
             body.angularVelocity = angularVelocity;
+            RealTimeFlight.Begin(body); // (thrown hard in slow motion it dropped at the feet)
             PropPhysics.IgnorePlayer(colliders);
             foreach (Collider c in colliders)
             {
@@ -121,9 +139,13 @@ namespace RavenfieldVR.Weapons
                 var part = new GameObject(r.name);
                 part.transform.SetParent(root, false);
                 part.transform.localPosition = root.InverseTransformPoint(r.transform.position);
-                part.transform.localRotation = Quaternion.Inverse(root.rotation) * r.transform.rotation;
+                part.transform.localRotation = Runtime.RigidPose.Conjugate(root.rotation) * r.transform.rotation;
                 part.transform.localScale = scale;
                 part.AddComponent<MeshFilter>().sharedMesh = mesh;
+                if (r is SkinnedMeshRenderer)
+                {
+                    part.AddComponent<OwnedMesh>().Mesh = mesh; // baked for this dud: it goes with it (one leaked per throw)
+                }
                 var mr = part.AddComponent<MeshRenderer>();
                 mr.sharedMaterials = Util.MaterialFix.Fix(r.sharedMaterials);
                 mr.shadowCastingMode = ShadowCastingMode.On;
@@ -179,10 +201,16 @@ namespace RavenfieldVR.Weapons
             Object.DestroyImmediate(body.GetComponent<Collider>());
             body.transform.SetParent(root, false);
             body.transform.localScale = new Vector3(0.055f, 0.04f, 0.055f);
-            Shader s = Shader.Find("Standard") ?? Shader.Find("Legacy Shaders/Diffuse");
-            body.GetComponent<Renderer>().sharedMaterial = new Material(s) { color = new Color(0.27f, 0.3f, 0.21f) };
+            if (_procedural == null)
+            {
+                Shader s = Shader.Find("Standard") ?? Shader.Find("Legacy Shaders/Diffuse");
+                _procedural = new Material(s) { name = "RavenfieldVR dud", color = new Color(0.27f, 0.3f, 0.21f) };
+            }
+            body.GetComponent<Renderer>().sharedMaterial = _procedural; // one for all (a new one per dud was never freed)
             return new Bounds(Vector3.zero, new Vector3(0.055f, 0.08f, 0.055f));
         }
+
+        private static Material _procedural;
 
         private float DistanceTo(Vector3 point)
         {
@@ -219,7 +247,11 @@ namespace RavenfieldVR.Weapons
         /// <summary>Puts the grenade back with <paramref name="actor"/>'s matching weapon; false when there is no room.</summary>
         public bool Refund(Actor actor)
         {
-            Weapon target = _source != null && _source.user == actor ? _source : null;
+            if (!Alive.Contains(this))
+            {
+                return false; // (refunded already: a second call on a destroyed dud credited it again; dud scout)
+            }
+            Weapon target = _source != null && actor != null && _source.user == actor ? _source : null; // (no player: null == null credited a weapon nobody holds; dud scout)
             if (target == null && actor != null && actor.weapons != null)
             {
                 foreach (Weapon w in actor.weapons)
@@ -354,7 +386,7 @@ namespace RavenfieldVR.Weapons
                 var part = new GameObject(r.name) { layer = go.layer };
                 part.transform.SetParent(go.transform, false);
                 part.transform.localPosition = go.transform.InverseTransformPoint(r.transform.position);
-                part.transform.localRotation = Quaternion.Inverse(go.transform.rotation) * r.transform.rotation;
+                part.transform.localRotation = Runtime.RigidPose.Conjugate(go.transform.rotation) * r.transform.rotation;
                 part.transform.localScale = r.transform.lossyScale;
                 part.AddComponent<MeshFilter>().sharedMesh = mf.sharedMesh;
                 var mr = part.AddComponent<MeshRenderer>();
@@ -381,9 +413,11 @@ namespace RavenfieldVR.Weapons
             var body = ring.AddComponent<Rigidbody>();
             body.mass = 0.01f;
             body.interpolation = RigidbodyInterpolation.Interpolate;
+            RestingBodies.Add(body); // (no interpolation while it lies still)
             body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
             body.velocity = velocity;
             body.angularVelocity = Random.insideUnitSphere * 8f;
+            RealTimeFlight.Begin(body); // (the hand's speed is real time: in slow motion the ring hung in the air; dud scout)
             PropPhysics.IgnorePlayer(c);
             Object.Destroy(ring, 8f);
         }

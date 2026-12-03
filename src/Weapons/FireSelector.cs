@@ -26,29 +26,101 @@ namespace RavenfieldVR.Weapons
 
         public static bool IsSemiByPlayer(Weapon w) => w != null && SemiByPlayer.Contains(w);
 
+        /// <summary>
+        /// A weapon picked up again (a new instance of the same entry) gets the player's semi mode back. Set on the
+        /// configuration directly: SetSingleFire on a weapon that has not run Start yet took its volume for the authored one.
+        /// </summary>
+        public static void RestoreSemi(Weapon w)
+        {
+            SemiByPlayer.RemoveWhere(IsGone); // (the dropped instance this one replaces: one dead weapon a drop or swap, kept to a toggle)
+            if (w == null || w.configuration == null || !w.configuration.auto)
+            {
+                return;
+            }
+            w.configuration.auto = false;
+            SemiByPlayer.Add(w);
+        }
+
+        private static readonly System.Predicate<Weapon> IsGone = x => x == null;
+
         /// <summary>True when the weapon has both modes (it was authored automatic).</summary>
-        public static bool HasModes(Weapon w) => w != null && (w.configuration.auto || SemiByPlayer.Contains(w));
+        public static bool HasModes(Weapon w) => w != null && w.configuration != null && (w.configuration.auto || SemiByPlayer.Contains(w));
 
         /// <returns>The new mode ("SEMI" / "AUTO"), or null when the weapon only has one mode.</returns>
         public static string Toggle(Weapon w)
         {
-            SemiByPlayer.RemoveWhere(x => x == null);
-            if (w == null)
+            SemiByPlayer.RemoveWhere(IsGone);
+            if (w == null || w.configuration == null)
             {
                 return null;
             }
             if (w.configuration.auto)
             {
-                w.SetSingleFire();
+                try
+                {
+                    w.SetSingleFire();
+                }
+                catch (System.Exception e)
+                {
+                    // (As the way back: the mode alone. Thrown out of here, every press on this gun failed and it never went semi; selector scout.)
+                    w.configuration.auto = false;
+                    Core.Log.ExceptionOnce("FireSelector.ToggleSemi", e);
+                }
                 SemiByPlayer.Add(w);
+                MoveLever(w, SwitchSemi);
                 return "SEMI";
             }
-            if (SemiByPlayer.Remove(w))
+            if (SemiByPlayer.Contains(w))
             {
-                w.SetAutoFire();
+                try
+                {
+                    w.SetAutoFire();
+                }
+                catch (System.Exception e)
+                {
+                    // (As Clear: the mode alone. Taken off the list first, a switch that threw left the gun semi for the match; selector scout.)
+                    w.configuration.auto = true;
+                    Core.Log.ExceptionOnce("FireSelector.Toggle", e);
+                }
+                SemiByPlayer.Remove(w);
+                MoveLever(w, SwitchAuto);
                 return "AUTO";
             }
             return null;
+        }
+
+        private static readonly int SwitchSemi = Animator.StringToHash("switchsemi"), SwitchAuto = Animator.StringToHash("switchauto");
+
+        /// <summary>A gun drawn again in semi: the animator starts over on its authored lever, which read auto on a gun firing single shots.</summary>
+        internal static void ShowLever(Weapon w)
+        {
+            if (w != null && SemiByPlayer.Contains(w))
+            {
+                MoveLever(w, SwitchSemi);
+            }
+        }
+
+        /// <summary>
+        /// The gun's own selector lever, where its animator has the triggers for it: the XM8's, the MG3's and the QBZ-95's clips move it and
+        /// no script of theirs ever plays them, so it stayed on auto (read from the bundles, 2026-11-06). A gun with a fire-mode script of its
+        /// own never comes here.
+        /// </summary>
+        private static void MoveLever(Weapon w, int trigger)
+        {
+            Animator animator = w.animator;
+            if (animator == null || !animator.isActiveAndEnabled)
+            {
+                return;
+            }
+            foreach (AnimatorControllerParameter p in animator.parameters)
+            {
+                if (p.nameHash == trigger && p.type == AnimatorControllerParameterType.Trigger)
+                {
+                    animator.ResetTrigger(trigger == SwitchSemi ? SwitchAuto : SwitchSemi); // (one still waiting, in a state with no way out: it took the lever the wrong way later)
+                    animator.SetTrigger(trigger);
+                    return;
+                }
+            }
         }
 
         /// <summary>
@@ -57,12 +129,22 @@ namespace RavenfieldVR.Weapons
         /// </summary>
         public static void OnShot(Weapon w)
         {
-            if (!SemiByPlayer.Contains(w) || w.audioMode != Weapon.AudioMode.Looped)
+            // (Also semi by the weapon's own script, the MW MP9's fire-mode key: only the mod's selector was cut to a shot, and its
+            // automatic loop ran on for several shots on every semi one; the user, 2026-11-14.)
+            // (No configuration, nothing to cut by: a modded weapon without one threw at the cooldown below; review, 2026-11-28.)
+            if (w == null || w.configuration == null || !(SemiByPlayer.Contains(w) || !w.configuration.auto) || w.audioMode != Weapon.AudioMode.Looped)
             {
                 return;
             }
             AudioSource src = w.audio;
             if (src == null || src.clip == null || !src.isPlaying)
+            {
+                return;
+            }
+            // A gun semi by its own design plays its clip once (the game spawns it with the loop off): that is its own single shot, tail
+            // and all, and it was cut to 0.3 s (the user, 2026-11-28: "M1 Garand shooting sounds are cut off"). Cut only a loop that plays
+            // on: a gun the player switched to semi, or one semi by its script with the loop still on.
+            if (!src.loop && !SemiByPlayer.Contains(w))
             {
                 return;
             }
@@ -105,7 +187,11 @@ namespace RavenfieldVR.Weapons
             }
         }
 
-        /// <summary>Weapons are being torn down (death, respawn, level change).</summary>
+        /// <summary>
+        /// The mod's weapons are being torn down (level change, VR stopped). A weapon still alive goes back to the automatic
+        /// fire it was authored with: forgotten while still set to semi, it was semi-only from then on (VR stopped mid-match:
+        /// the flat game has no selector, and a VR restart no longer counted it automatic; bug hunt, 2026-10-23).
+        /// </summary>
         public static void Clear()
         {
             foreach (CutShot c in Cuts)
@@ -116,6 +202,22 @@ namespace RavenfieldVR.Weapons
                 }
             }
             Cuts.Clear();
+            foreach (Weapon w in SemiByPlayer)
+            {
+                if (w == null || w.configuration == null)
+                {
+                    continue;
+                }
+                try
+                {
+                    w.SetAutoFire(); // as Toggle: the loop and the volume too
+                }
+                catch (System.Exception e)
+                {
+                    w.configuration.auto = true; // (no audio source, or one gone: the mode alone)
+                    Core.Log.ExceptionOnce("FireSelector.Clear", e);
+                }
+            }
             SemiByPlayer.Clear();
         }
     }

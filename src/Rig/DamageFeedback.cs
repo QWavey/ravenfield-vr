@@ -7,106 +7,80 @@ namespace RavenfieldVR.Rig
 {
     /// <summary>
     /// Getting hit, the VR way. The game shows damage as a flat full-screen vignette and a rotating arrow on a screen
-    /// canvas, which in the headset is a red picture hanging in front of you. In VR those are hidden and instead a ring
-    /// around the edge of your view (head-locked, a little in front of the eyes) flashes red, brightest on the side the
-    /// shot came from (top = in front, bottom = behind, as the game's arrow points), and both controllers buzz with the
-    /// hit's strength. Below half health a faint red edge stays.
+    /// canvas, which in the headset is a red picture hanging in front of you. In VR those are hidden; instead, as approved
+    /// (Tasks 209 F, G; drawn by <see cref="LensEffects"/>): a red glow on the side the hit came from, in both eyes and
+    /// stronger in the nearer one, for half a second, with a short buzz in the hand on that side; and at low health a red
+    /// edge pulsing with a heartbeat while the colour drains from the view (a grey veil). All of it gone when healed.
     /// </summary>
     public sealed class DamageFeedback
     {
         public static DamageFeedback Instance { get; private set; }
 
         private const float Distance = 0.26f;
-        private const int Segments = 48;
-        // View-cone angles (from the centre of view) of the ring's inner (clear), middle (full) and outer edge.
-        private static readonly float[] RingAngles = { 34f, 52f, 80f };
-        private static readonly float[] RingAlpha = { 0f, 1f, 1f };
 
-        private readonly GameObject _go;
-        private readonly Mesh _mesh;
-        private readonly MeshRenderer _renderer;
-        private readonly Color32[] _colors;
-        private readonly float[] _vertexAngle;
-        private readonly float[] _vertexRing;
-
-        private float _flash;        // overall red, decays
-        private float _flashPeak;
-        private float _flashFrom;
-        private float _flashStart = -10f;
-        private float _flashDuration = 1.2f;
-        private float _hitAngle;     // degrees, 0 = in front (top of the view), 90 = left
-        private float _direction;    // strength of the directional cue, decays
-        private bool _balanceOnly;
         private float _lowHealth;
+        private float _vignetteAt = -10f, _directionAt = -10f;
+        /// <summary>The grey veil that drains the colour from the view at low health (Tasks 209 G).</summary>
+        private readonly GameObject _veil;
+        private readonly Material _veilMaterial;
+        private float _beatPhase;
 
         public DamageFeedback(Transform head)
         {
             Instance = this;
-            _go = new GameObject("Damage Feedback") { layer = 5 };
-            _go.transform.SetParent(head, false);
-            _go.transform.localPosition = Vector3.zero;
-
-            int rings = RingAngles.Length;
-            var verts = new Vector3[rings * Segments];
-            _colors = new Color32[verts.Length];
-            _vertexAngle = new float[verts.Length];
-            _vertexRing = new float[verts.Length];
-            for (int r = 0; r < rings; r++)
-            {
-                float radius = Distance * Mathf.Tan(RingAngles[r] * Mathf.Deg2Rad);
-                for (int i = 0; i < Segments; i++)
-                {
-                    // Angle around the view, counter-clockwise from the top (the game's indicator convention).
-                    float a = i * 360f / Segments;
-                    float rad = a * Mathf.Deg2Rad;
-                    int v = r * Segments + i;
-                    verts[v] = new Vector3(-Mathf.Sin(rad) * radius, Mathf.Cos(rad) * radius, Distance);
-                    _vertexAngle[v] = a;
-                    _vertexRing[v] = RingAlpha[r];
-                }
-            }
-            var tris = new int[(rings - 1) * Segments * 6];
-            int t = 0;
-            for (int r = 0; r < rings - 1; r++)
-            {
-                for (int i = 0; i < Segments; i++)
-                {
-                    int a = r * Segments + i, b = r * Segments + (i + 1) % Segments;
-                    int c = a + Segments, d = b + Segments;
-                    tris[t++] = a; tris[t++] = c; tris[t++] = b;
-                    tris[t++] = b; tris[t++] = c; tris[t++] = d;
-                }
-            }
-            _mesh = new Mesh { name = "RavenfieldVR Damage Ring", vertices = verts, triangles = tris, colors32 = _colors };
-            _mesh.bounds = new Bounds(Vector3.forward * Distance, Vector3.one * 10f);
-            _mesh.MarkDynamic();
-            _go.AddComponent<MeshFilter>().sharedMesh = _mesh;
-            var mat = new Material(Shader.Find("Sprites/Default")) { renderQueue = 4001, color = Color.white };
-            _renderer = _go.AddComponent<MeshRenderer>();
-            _renderer.sharedMaterial = mat;
-            _renderer.shadowCastingMode = ShadowCastingMode.Off;
-            _renderer.receiveShadows = false;
-            _renderer.enabled = false;
+            // A grey veil over the whole view: mixed toward grey, the world loses its colour.
+            _veil = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            _veil.name = "Low Health Veil";
+            Object.Destroy(_veil.GetComponent<Collider>());
+            _veil.layer = 5;
+            _veil.transform.SetParent(head, false);
+            _veil.transform.localPosition = new Vector3(0f, 0f, Distance + 0.01f);
+            // To 60 degrees out from the middle, so both eyes are covered to the view's edge (2.4 stopped at 46-52 degrees).
+            _veil.transform.localScale = new Vector3(3.6f, 3.6f, 1f) * Distance;
+            _veilMaterial = new Material(Shader.Find("Sprites/Default")) { renderQueue = 4000, color = new Color(0.32f, 0.32f, 0.33f, 0f) };
+            var vr = _veil.GetComponent<MeshRenderer>();
+            vr.sharedMaterial = _veilMaterial;
+            vr.shadowCastingMode = ShadowCastingMode.Off;
+            vr.receiveShadows = false;
+            _veil.SetActive(false);
         }
 
-        /// <summary>The game's damage vignette: how hard (0..1, more the lower your health) and for how long.</summary>
+        /// <summary>Autotest: the share of health to show (-1: the player's own).</summary>
+        internal static float TestHealthShare = -1f;
+
+        /// <summary>
+        /// Set while the game handles damage that came from no direction (a damage zone, a script): its arrow then points
+        /// "right" (atan2 of nothing), and the glow and the buzz would go to the right.
+        /// </summary>
+        internal static bool NoDirection;
+
+        /// <summary>The game's damage vignette (a hit).</summary>
         public void OnVignette(float intensity, float duration)
         {
-            _flashPeak = Mathf.Max(_flash, Mathf.Clamp01(intensity));
-            _flashFrom = _flash;
-            _flashStart = Time.unscaledTime;
-            _flashDuration = Mathf.Clamp(duration * 0.25f, 0.6f, 1.8f);
+            _vignetteAt = Time.unscaledTime;
         }
+
+        private Input.Hand _directionHand;
+        private float _directionBuzzAt = -10f;
 
         /// <summary>The game's hit-direction arrow: angle in the view (0 in front, 90 to the left).</summary>
         public void OnHitDirection(float angle, bool balanceOnly)
         {
-            _hitAngle = angle;
-            _direction = 1f;
-            _balanceOnly = balanceOnly;
-            if (!balanceOnly && _flash < 0.35f)
+            _directionAt = Time.unscaledTime;
+            if (NoDirection)
             {
-                OnVignette(0.35f, 2f); // a hit the game did not vignette (in a vehicle) still flashes a little
+                LensEffects.Instance?.Hit(180f, balanceOnly); // from no side: glows from below, no hand buzzes alone
+                return;
+            }
+            LensEffects.Instance?.Hit(angle, balanceOnly);
+            // A short buzz in the hand on the side it came from (angle 90 = from the left).
+            float side = -Mathf.Sin(angle * Mathf.Deg2Rad);
+            VRRig rig = VRRig.Instance;
+            if (rig != null && !balanceOnly && Mathf.Abs(side) > 0.3f)
+            {
+                _directionHand = side > 0f ? Input.Hand.Right : Input.Hand.Left;
+                _directionBuzzAt = Time.unscaledTime;
+                rig.Hand(_directionHand).Haptic(0.07f, 70f, Mathf.Clamp01(0.4f + Mathf.Abs(side) * 0.5f));
             }
         }
 
@@ -120,9 +94,16 @@ namespace RavenfieldVR.Rig
             VRRig rig = VRRig.Instance;
             if (rig != null)
             {
+                // Just after a hit from one side, that hand keeps its own buzz and the other gets a softer one: the even buzz
+                // on both laid over it and the side could not be felt (85-agent review).
+                bool sided = Time.unscaledTime - _directionBuzzAt < 0.15f;
                 foreach (VRHand h in rig.Hands)
                 {
-                    h.Haptic(0.06f + amp * 0.08f, 55f, amp);
+                    if (sided && h.Side == _directionHand)
+                    {
+                        continue;
+                    }
+                    h.Haptic(0.06f + amp * 0.08f, 55f, sided ? amp * 0.5f : amp);
                 }
             }
         }
@@ -130,39 +111,52 @@ namespace RavenfieldVR.Rig
         public void Update()
         {
             float now = Time.unscaledTime;
-            float age = now - _flashStart;
-            // Snaps in within a few hundredths of a second, fades over the duration.
-            _flash = age < 0.05f ? Mathf.Lerp(_flashFrom, _flashPeak, age / 0.05f) : _flashPeak * Mathf.Clamp01(1f - (age - 0.05f) / _flashDuration);
-            _direction = Mathf.MoveTowards(_direction, 0f, Time.unscaledDeltaTime / 1.5f);
-
+            // A vignette the game showed without its arrow (none known for the player: Actor.Damage shows both): from below.
+            if (now - _vignetteAt > 0.1f && _vignetteAt > _directionAt + 0.25f)
+            {
+                _vignetteAt = -10f;
+                LensEffects.Instance?.Hit(180f, false);
+            }
             Actor actor = Util.GameContext.PlayerActor;
             float healthShare = actor != null && !actor.dead && actor.maxHealth > 0f ? actor.health / actor.maxHealth : 1f;
-            _lowHealth = Mathf.MoveTowards(_lowHealth, Mathf.Clamp01((0.5f - healthShare) * 2f) * 0.45f, Time.unscaledDeltaTime);
-
-            bool visible = (_flash > 0.01f || _direction > 0.01f || _lowHealth > 0.01f) && actor != null && !actor.dead;
-            if (_renderer.enabled != visible)
+            if (TestHealthShare >= 0f)
             {
-                _renderer.enabled = visible;
+                healthShare = TestHealthShare;
             }
-            if (!visible)
+            // (Held in a pause: the veil beat on behind the menu.)
+            float dt = GameManager.IsPaused() ? 0f : Time.unscaledDeltaTime;
+            // Below half health, fully at a quarter; eased in and out over a second or two.
+            _lowHealth = Mathf.MoveTowards(_lowHealth, Mathf.Clamp01((0.5f - healthShare) * 4f), dt);
+            // The heartbeat: a double beat, faster the lower the health (70 to 110 a minute).
+            _beatPhase = (_beatPhase + dt * Mathf.Lerp(70f, 110f, _lowHealth) / 60f) % 1f;
+            float beat = Mathf.Exp(-Mathf.Pow((_beatPhase - 0.08f) / 0.05f, 2f)) + 0.6f * Mathf.Exp(-Mathf.Pow((_beatPhase - 0.3f) / 0.05f, 2f));
+            bool alive = actor != null && !actor.dead;
+            if (!alive)
             {
-                return;
+                _lowHealth = 0f; // (dead counts as full health, so it eased out over a second: the red edge came back on the new body; effects scout)
             }
-            Color tint = _balanceOnly && _flash < 0.05f ? new Color(1f, 0.85f, 0.2f) : new Color(0.75f, 0.02f, 0.02f);
-            for (int v = 0; v < _colors.Length; v++)
+            // screen_effects.py G at the beat's peak, a little under it between beats.
+            LensEffects.Instance?.SetLowHealth(alive ? _lowHealth * (0.6f + 0.4f * Mathf.Clamp01(beat)) : 0f);
+            bool veil = _lowHealth > 0.01f && alive;
+            if (_veil.activeSelf != veil)
             {
-                float toward = Mathf.Max(0f, Mathf.Cos((_vertexAngle[v] - _hitAngle) * Mathf.Deg2Rad));
-                float a = _vertexRing[v] * Mathf.Clamp01(_flash * 0.75f + _lowHealth + _direction * toward * toward * 0.85f);
-                _colors[v] = new Color(tint.r, tint.g, tint.b, a);
+                _veil.SetActive(veil);
             }
-            _mesh.colors32 = _colors;
+            if (veil)
+            {
+                _veilMaterial.color = new Color(0.32f, 0.32f, 0.33f, 0.3f * _lowHealth * (0.9f + 0.1f * beat));
+            }
         }
 
         public void Destroy()
         {
-            if (_go != null)
+            if (_veil != null)
             {
-                Object.Destroy(_go);
+                Object.Destroy(_veil);
+            }
+            if (_veilMaterial != null)
+            {
+                Object.Destroy(_veilMaterial); // not the veil's own: each VR restart left one behind (rig hunt, 2026-10-21)
             }
             if (Instance == this)
             {
@@ -199,7 +193,14 @@ namespace RavenfieldVR.Rig
         {
             if (VRManager.Active)
             {
-                DamageFeedback.Instance?.OnVignette(intensity, duration);
+                try
+                {
+                    DamageFeedback.Instance?.OnVignette(intensity, duration);
+                }
+                catch (System.Exception e)
+                {
+                    Log.ExceptionOnce("DamageUI.ShowVignette (VR)", e);
+                }
             }
         }
     }
@@ -211,7 +212,14 @@ namespace RavenfieldVR.Rig
         {
             if (VRManager.Active)
             {
-                DamageFeedback.Instance?.OnHitDirection(angle, onlyBalanceDamage);
+                try
+                {
+                    DamageFeedback.Instance?.OnHitDirection(angle, onlyBalanceDamage);
+                }
+                catch (System.Exception e)
+                {
+                    Log.ExceptionOnce("DamageUI.ShowDamageIndicator (VR)", e);
+                }
             }
         }
     }
@@ -219,11 +227,25 @@ namespace RavenfieldVR.Rig
     [HarmonyPatch(typeof(FpsActorController), nameof(FpsActorController.ReceivedDamage))]
     internal static class PlayerDamagePatch
     {
+        private static void Prefix(Vector3 direction)
+        {
+            DamageFeedback.NoDirection = direction.sqrMagnitude < 1e-6f;
+        }
+
         private static void Postfix(float damage)
         {
+            DamageFeedback.NoDirection = false; // the arrow (inside the game's handler) has been shown
             if (VRManager.Active)
             {
-                DamageFeedback.Instance?.OnDamage(damage);
+                try
+                {
+                    DamageFeedback.Instance?.OnDamage(damage);
+                }
+                catch (System.Exception e)
+                {
+                    // Inside the game's own damage handling: a feedback error must not cut it short.
+                    Log.ExceptionOnce("FpsActorController.ReceivedDamage (VR)", e);
+                }
             }
         }
     }

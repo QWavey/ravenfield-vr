@@ -42,7 +42,21 @@ namespace RavenfieldVR.Input
             public int ChangeFrame;
             public float ReleaseAt = float.MaxValue;
             public ScriptedBehaviour Target;
+            /// <summary>
+            /// The tap is for one script. Kept apart from <see cref="Target"/>: a destroyed target reads as null to Unity, and
+            /// its tap then went to every script listening to the key for the rest of its 80 ms (bug hunt, 2026-10-22).
+            /// </summary>
+            public bool Targeted;
             public bool WasDown;
+            /// <summary>A tap cut into a hold (Shift while sprinting): the hold is still on under the tap (see Tap).</summary>
+            public bool HeldUnderTap;
+            /// <summary>A hold begun while the tap ran (a sprint started within its 80 ms): it takes over when the tap runs out.</summary>
+            public bool PressAfterTap;
+            /// <summary>
+            /// The scripts that already had their press in this tap's run, an earlier tap's target among them (a second tap in the
+            /// window retargets it): none of them is pressed again when a hold takes over (round-6 scout).
+            /// </summary>
+            public readonly List<int> PressedIds = new List<int>();
             /// <summary>Script instance id -> the frame it first saw the edge in.</summary>
             public readonly Dictionary<int, int> DownDelivered = new Dictionary<int, int>();
             public readonly Dictionary<int, int> UpDelivered = new Dictionary<int, int>();
@@ -70,6 +84,7 @@ namespace RavenfieldVR.Input
         private static readonly Dictionary<string, VirtualKey> Virtual = new Dictionary<string, VirtualKey>();
         private static readonly Dictionary<int, Dictionary<string, ScriptKey>> Seen = new Dictionary<int, Dictionary<string, ScriptKey>>();
         private static float _lastPrune;
+        private static readonly List<int> DeadScripts = new List<int>(); // (made once: a new list every 5 s before)
 
         /// <summary>Only in VR: flat play keeps the game's input untouched.</summary>
         public static bool Enabled;
@@ -80,11 +95,31 @@ namespace RavenfieldVR.Input
         public static void Tap(string key, ScriptedBehaviour target = null)
         {
             VirtualKey v = Get(key);
+            // A tap that cuts into a hold (a sprint's Shift) must not end that hold when it runs out: Update lets the hold
+            // carry on, so Shift is not pressed again for every script (2026-10-19). A tap already in flight keeps the
+            // hold it found.
+            if (v.ReleaseAt == float.MaxValue)
+            {
+                v.HeldUnderTap = v.Down;
+                v.PressAfterTap = false;
+                v.PressedIds.Clear();
+            }
+            else
+            {
+                foreach (KeyValuePair<int, int> kv in v.DownDelivered)
+                {
+                    if (kv.Value >= 0 && !v.PressedIds.Contains(kv.Key))
+                    {
+                        v.PressedIds.Add(kv.Key); // (had its press from the tap this one cuts into)
+                    }
+                }
+            }
             v.Down = true;
             v.WasDown = true;
             v.ChangeFrame = Time.frameCount;
             v.ReleaseAt = Time.unscaledTime + TapSeconds;
             v.Target = target;
+            v.Targeted = !ReferenceEquals(target, null);
             v.DownDelivered.Clear();
             v.UpDelivered.Clear();
         }
@@ -104,15 +139,28 @@ namespace RavenfieldVR.Input
             {
                 return;
             }
-            if (!held && v.ReleaseAt != float.MaxValue)
+            if (v.ReleaseAt != float.MaxValue)
             {
-                return; // a tap is in flight; let it run out instead of cutting it short
+                // A tap is in flight: let it run out, for the one script it was meant for. Taken over by a hold (sprinting),
+                // it went to every script and stayed down for the whole sprint. The hold takes over once it has run out.
+                // A sprint that ends under the tap is over: the key goes up when the tap runs out (2026-10-19).
+                if (!held)
+                {
+                    v.HeldUnderTap = false;
+                    v.PressAfterTap = false;
+                }
+                else if (!v.HeldUnderTap)
+                {
+                    v.PressAfterTap = true; // (see Update: pressed then for all but the tap's own script)
+                }
+                return;
             }
             v.Down = held;
             v.WasDown |= held;
             v.ChangeFrame = Time.frameCount;
             v.ReleaseAt = float.MaxValue;
             v.Target = null;
+            v.Targeted = false;
             v.DownDelivered.Clear();
             v.UpDelivered.Clear();
         }
@@ -134,6 +182,44 @@ namespace RavenfieldVR.Input
             {
                 if (v.Down && now >= v.ReleaseAt)
                 {
+                    if (v.HeldUnderTap)
+                    {
+                        // The hold the tap cut into is still on: it carries on for every script with no press or release
+                        // edge. Releasing here let SetHeld press Shift again, which reached every script as a new press
+                        // (2026-10-19). The edge is aged out so that no script reads the old press as a new one.
+                        v.HeldUnderTap = false;
+                        v.Target = null;
+                        v.Targeted = false;
+                        v.ReleaseAt = float.MaxValue;
+                        v.ChangeFrame = Time.frameCount - EdgeFrames - 1;
+                        continue;
+                    }
+                    if (v.PressAfterTap)
+                    {
+                        // A hold begun under the tap takes over with no release between. The tap's own script had its press:
+                        // released here and pressed again by SetHeld, it saw a second press and toggled twice (a fire mode on
+                        // Left Shift; round-4 scout). The others see the hold's press now; after a tap for every script, none
+                        // does (they had theirs).
+                        v.PressAfterTap = false;
+                        int tapFor = v.Targeted && !ReferenceEquals(v.Target, null) ? v.Target.GetInstanceID() : 0;
+                        bool targeted = v.Targeted;
+                        v.Target = null;
+                        v.Targeted = false;
+                        v.ReleaseAt = float.MaxValue;
+                        v.ChangeFrame = targeted ? Time.frameCount : Time.frameCount - EdgeFrames - 1;
+                        v.DownDelivered.Clear();
+                        v.UpDelivered.Clear();
+                        if (tapFor != 0)
+                        {
+                            v.DownDelivered[tapFor] = -1; // (delivered in no frame: Deliver answers false for it)
+                        }
+                        foreach (int id in v.PressedIds)
+                        {
+                            v.DownDelivered[id] = -1;
+                        }
+                        v.PressedIds.Clear();
+                        continue;
+                    }
                     v.Down = false;
                     v.ReleaseAt = float.MaxValue;
                     v.ChangeFrame = Time.frameCount;
@@ -143,7 +229,8 @@ namespace RavenfieldVR.Input
             if (now - _lastPrune > 5f)
             {
                 _lastPrune = now;
-                var dead = new List<int>();
+                List<int> dead = DeadScripts;
+                dead.Clear();
                 foreach (KeyValuePair<int, Dictionary<string, ScriptKey>> kv in Seen)
                 {
                     foreach (ScriptKey k in kv.Value.Values)
@@ -168,11 +255,26 @@ namespace RavenfieldVR.Input
             Seen.Clear();
         }
 
+        /// <summary>
+        /// The script asking. In a script's own coroutine <c>ResolveCurrent</c> has no answer (the game's own resolver asks the coroutine last): a key
+        /// polled there was never seen, not listed, and a tap meant for that script could not find it.
+        /// </summary>
+        private static ScriptedBehaviour Caller()
+        {
+            ScriptedBehaviour script = ScriptedBehaviour.ResolveCurrent();
+            if (script != null)
+            {
+                return script;
+            }
+            LuaCoroutine running = LuaCoroutine.invokingCoroutine;
+            return running != null ? running.scriptedBehaviour : null;
+        }
+
         /// <param name="key">Canonical key name.</param>
         /// <param name="kind">0 held, 1 went down, 2 went up.</param>
         internal static bool Query(string key, int kind)
         {
-            ScriptedBehaviour script = ScriptedBehaviour.ResolveCurrent();
+            ScriptedBehaviour script = Caller();
             if (script != null)
             {
                 Observe(script, key);
@@ -181,9 +283,10 @@ namespace RavenfieldVR.Input
             {
                 return false;
             }
-            if (v.Target != null && v.Target != script)
+            if (v.Targeted && !ReferenceEquals(v.Target, script))
             {
-                return false;
+                // Not the script the tap was for: it still sees the hold the tap cut into (no edge), as it did before the tap.
+                return kind == 0 && v.HeldUnderTap;
             }
             int id = script != null ? script.GetInstanceID() : 0;
             bool fresh = Time.frameCount - v.ChangeFrame <= EdgeFrames;
@@ -235,13 +338,20 @@ namespace RavenfieldVR.Input
         {
             new Rule(ScriptKeyPurpose.FireMode, "Fire mode", @"fire ?mode|firemode|isauto|semi|burst|switchauto|modechange|weaponmode|selector"),
             new Rule(ScriptKeyPurpose.Bipod, "Bipod", @"bipod"),
+            // Laser before Magnifier: a laser's script is often named after its sight ("Laser Sight", "LaserSight"), and
+            // "sight" is a magnifier word. Checked the other way round, the laser's toggle is taken for the magnifier, so the
+            // aim press taps the laser and the scope's magnifier does not flip (reported 2026-10-19: a scope that did not
+            // work on a gun with a laser). 镭射 and 激光 are laser in Chinese mod names.
+            new Rule(ScriptKeyPurpose.Laser, "Laser", @"laser|镭射|激光"),
             new Rule(ScriptKeyPurpose.Magnifier, "Magnifier", @"magnif|zoom|scope|sight"),
-            new Rule(ScriptKeyPurpose.Laser, "Laser", @"laser"),
-            new Rule(ScriptKeyPurpose.Light, "Flashlight", @"flash ?light|torch|light"),
+            // "flash$": a behaviour named for its flash at the end ("KLVFlash", the MK18 R3's light: H turns the animator's
+            // light on and off) is a light; only at the very end (no multiline), so a muzzle flash in the code read after a key
+            // check is not taken for one (scan of the workshop's weapon scripts, improve round, 2026-10-22).
+            new Rule(ScriptKeyPurpose.Light, "Flashlight", @"flash ?light|torch|light|flash$"),
             new Rule(ScriptKeyPurpose.Suppressor, "Suppressor", @"suppress|silenc"),
             new Rule(ScriptKeyPurpose.Inspect, "Inspect", @"inspect"),
             new Rule(ScriptKeyPurpose.Skin, "Skin", @"skin|camo"),
-            new Rule(ScriptKeyPurpose.Sprint, "Sprint", @"sprint|dash"),
+            new Rule(ScriptKeyPurpose.Sprint, "Sprint", @"sprint|dash(?!board)"),
             new Rule(ScriptKeyPurpose.Hud, "HUD", @"hud|feed|killcam|minimap|overlay|scoreboard|crosshair|damageindicator"),
         };
 
@@ -249,36 +359,87 @@ namespace RavenfieldVR.Input
         private static void Classify(ScriptKey k)
         {
             string behaviour = k.Script.behaviour ?? k.Script.name ?? "";
-            string context = behaviour;
+            string around = "";
             try
             {
                 string source = k.Script.source != null ? k.Script.source.text : null;
                 if (!string.IsNullOrEmpty(source))
                 {
                     string code = CodeNameOf(k.Key);
-                    int at = code != null ? source.IndexOf("KeyCode." + code, StringComparison.OrdinalIgnoreCase) : -1;
-                    context += " " + (at >= 0 ? source.Substring(at, Math.Min(500, source.Length - at)) : source.Substring(0, Math.Min(1500, source.Length)));
+                    // The whole name ("KeyCode.E" is not "KeyCode.Escape"), else the key named in quotes (GetKeyDown("x")):
+                    // a prefix match read the purpose from unrelated code, and a quoted key from the top of the file.
+                    int at = -1;
+                    Match m = code != null ? Regex.Match(source, @"KeyCode\." + Regex.Escape(code) + @"\b", RegexOptions.IgnoreCase) : Match.Empty;
+                    if (!m.Success)
+                    {
+                        m = Regex.Match(source, "[\"']" + Regex.Escape(k.Key) + "[\"']", RegexOptions.IgnoreCase);
+                    }
+                    at = m.Success ? m.Index : -1;
+                    around = at >= 0 ? source.Substring(at, Math.Min(500, source.Length - at)) : source.Substring(0, Math.Min(1500, source.Length));
                 }
             }
             catch (Exception)
             {
                 // Source not readable: the behaviour name alone decides.
             }
-            // The behaviour name is the strongest hint; the code around the check is next.
-            foreach (string text in new[] { behaviour, context })
+            // The behaviour name is the strongest hint: the first rule, in order, whose words it has.
+            Rule rule = FirstRule(behaviour);
+            // Then the code around the check. The word nearest the check decides, not the first rule in order: a laser toggle
+            // whose code also mentions a sight further on is still a laser, and an unrelated word later on is not read.
+            if (rule == null)
             {
-                foreach (Rule rule in Rules)
-                {
-                    if (rule.Words.IsMatch(text))
-                    {
-                        k.Purpose = rule.Purpose;
-                        k.Label = rule.Label;
-                        return;
-                    }
-                }
+                rule = NearestRule(around);
+            }
+            if (rule != null)
+            {
+                k.Purpose = rule.Purpose;
+                k.Label = rule.Label;
+                return;
             }
             k.Purpose = ScriptKeyPurpose.Other;
             k.Label = Regex.Replace(behaviour, "(?<=[a-z])(?=[A-Z])", " ");
+        }
+
+        private static Rule FirstRule(string text)
+        {
+            foreach (Rule rule in Rules)
+            {
+                if (rule.Words.IsMatch(text))
+                {
+                    // A name with a laser word and a strong magnifier word ("Laser Scope", "LaserZoom") is the magnifier: only
+                    // "sight" is weak (a "Laser Sight" is a laser). Laser first took them all, and the magnifier's flip went to
+                    // the laser (review, 2026-10-20).
+                    if (rule.Purpose == ScriptKeyPurpose.Laser && StrongMagnifierWords.IsMatch(text))
+                    {
+                        return Array.Find(Rules, r => r.Purpose == ScriptKeyPurpose.Magnifier) ?? rule;
+                    }
+                    return rule;
+                }
+            }
+            return null;
+        }
+
+        private static readonly Regex StrongMagnifierWords = new Regex(@"magnif|zoom|scope", RegexOptions.IgnoreCase);
+
+        /// <summary>The rule whose word appears first in the text (ties go to the rule listed first); null when none matches.</summary>
+        private static Rule NearestRule(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return null;
+            }
+            Rule best = null;
+            int bestAt = int.MaxValue;
+            foreach (Rule rule in Rules)
+            {
+                Match m = rule.Words.Match(text);
+                if (m.Success && m.Index < bestAt)
+                {
+                    best = rule;
+                    bestAt = m.Index;
+                }
+            }
+            return best;
         }
 
         /// <summary>Keys polled recently by scripts on this weapon (and its sub-weapons).</summary>
@@ -300,7 +461,7 @@ namespace RavenfieldVR.Input
                     }
                 }
             }
-            list.Sort((a, b) => a.Purpose != b.Purpose ? a.Purpose.CompareTo(b.Purpose) : string.CompareOrdinal(a.Key, b.Key));
+            list.Sort((a, b) => a.Purpose != b.Purpose ? ((int)a.Purpose).CompareTo((int)b.Purpose) : string.CompareOrdinal(a.Key, b.Key));
             return list;
         }
 
@@ -318,20 +479,33 @@ namespace RavenfieldVR.Input
                     }
                 }
             }
-            list.Sort((a, b) => a.Purpose != b.Purpose ? a.Purpose.CompareTo(b.Purpose) : string.CompareOrdinal(a.Label, b.Label));
+            list.Sort((a, b) => a.Purpose != b.Purpose ? ((int)a.Purpose).CompareTo((int)b.Purpose) : string.CompareOrdinal(a.Label, b.Label));
             return list;
         }
 
+        /// <summary>
+        /// The weapon's key of this purpose (the first by name, as <see cref="KeysOn"/> sorts them), without the list and the sort
+        /// KeysOn makes: the input bridge and the reload ask it twice a second for the gun in hand (allocation hunt, 2026-10-24).
+        /// </summary>
         public static ScriptKey Find(Weapon weapon, ScriptKeyPurpose purpose)
         {
-            foreach (ScriptKey k in KeysOn(weapon))
+            if (weapon == null)
             {
-                if (k.Purpose == purpose)
+                return null;
+            }
+            Transform root = weapon.transform;
+            ScriptKey best = null;
+            foreach (Dictionary<string, ScriptKey> keys in Seen.Values)
+            {
+                foreach (ScriptKey k in keys.Values)
                 {
-                    return k;
+                    if (k.Purpose == purpose && k.Alive && k.Script.transform.IsChildOf(root) && (best == null || string.CompareOrdinal(k.Key, best.Key) < 0))
+                    {
+                        best = k;
+                    }
                 }
             }
-            return null;
+            return best;
         }
 
         // ---- key names -----------------------------------------------------------------------------------
@@ -369,7 +543,8 @@ namespace RavenfieldVR.Input
 
         private static string CodeNameOf(string key) => CodeNames.TryGetValue(key, out string code) ? code : null;
 
-        private static readonly Dictionary<KeyCode, string> NameCache = new Dictionary<KeyCode, string>();
+        // By key code (every KeyCode is under 512): a lookup on each key a script polls, every frame, with no enum hashing.
+        private static readonly string[] NameCache = new string[512];
         private static readonly Dictionary<string, string> RawNameCache = new Dictionary<string, string>();
         private static readonly string[] MouseNames = { "mouse 0", "mouse 1", "mouse 2", "mouse 3", "mouse 4", "mouse 5", "mouse 6" };
 
@@ -379,12 +554,12 @@ namespace RavenfieldVR.Input
         /// <summary>The name Input.GetKey(string) uses for this key code (cached: polled by scripts every frame).</summary>
         public static string Name(KeyCode code)
         {
-            if (!NameCache.TryGetValue(code, out string name))
+            int i = (int)code;
+            if (i < 0 || i >= NameCache.Length)
             {
-                name = BuildName(code);
-                NameCache[code] = name;
+                return BuildName(code);
             }
-            return name;
+            return NameCache[i] ??= BuildName(code);
         }
 
         private static string BuildName(KeyCode code)
@@ -425,7 +600,7 @@ namespace RavenfieldVR.Input
             if (!RawNameCache.TryGetValue(unityName, out string name))
             {
                 name = unityName.Trim().ToLowerInvariant();
-                if (RawNameCache.Count < 512)
+                if (RawNameCache.Count < 8192) // (past 512 every poll of a new name allocated each frame; input scout)
                 {
                     RawNameCache[unityName] = name;
                 }

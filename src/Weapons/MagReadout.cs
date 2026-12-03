@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using RavenfieldVR.Core;
 using RavenfieldVR.Rig;
+using RavenfieldVR.UI;
 using UnityEngine;
 
 namespace RavenfieldVR.Weapons
@@ -19,6 +20,7 @@ namespace RavenfieldVR.Weapons
         private readonly WeaponSystem _sys;
         private GameObject _go;
         private TextMesh _text;
+        private TextPlate _plate;
         private MagazineProp _target;
         private float _alpha;
         private string _shown;
@@ -52,6 +54,11 @@ namespace RavenfieldVR.Weapons
             mr.sharedMaterial = _font.material;
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             mr.receiveShadows = false;
+            // The same dark backing as the wrist display and the gun's counter: the count reads against the ground and sky.
+            _plate = new TextPlate(_text, _font.material, 0.8f, 0.006f);
+            _color = Color.clear; // a new text and plate: all set again
+            _plateAlpha = -1f;
+            _fitFrames = 2;
         }
 
         public void BeforeRender()
@@ -84,6 +91,7 @@ namespace RavenfieldVR.Weapons
             if (!_go.activeSelf)
             {
                 _go.SetActive(true);
+                _fitFrames = 2;
             }
             Vector3 tip = _target.TipWorld;
             Vector3 up = _target.InsertDirWorld;
@@ -95,16 +103,36 @@ namespace RavenfieldVR.Weapons
             {
                 _text.text = label;
                 _shown = label;
+                _fitFrames = 2; // the plate round the new text (laid out by the next frame)
             }
             if (!_loggedShown)
             {
                 _loggedShown = true;
                 Log.Info($"Magazine readout shown: {label} at {at:F2}, {Vector3.Distance(at, head.position):0.00} m from the eye.");
             }
-            Color c = _target.Rounds > 0 ? new Color(0.95f, 0.96f, 0.9f) : new Color(0.95f, 0.32f, 0.26f);
+            Color c = _target.Rounds > 0 ? new Color(0.95f, 0.96f, 0.9f) : new Color(1f, 0.42f, 0.36f);
             c.a = _alpha * 0.95f;
-            _text.color = c;
+            // Each only on a change: set every frame, the text mesh was built again and the plate measured every frame.
+            if (c != _color)
+            {
+                _color = c;
+                _text.color = c;
+            }
+            if (_fitFrames > 0)
+            {
+                _fitFrames--;
+                _plate.Fit();
+            }
+            if (_alpha != _plateAlpha)
+            {
+                _plateAlpha = _alpha;
+                _plate.SetAlpha(_alpha);
+            }
         }
+
+        private Color _color = Color.clear;
+        private float _plateAlpha = -1f;
+        private int _fitFrames = 2;
 
         /// <summary>The magazine you are looking at: near, in the middle of the view, its top turned toward you.</summary>
         private static MagazineProp Find(Transform head)
@@ -153,6 +181,8 @@ namespace RavenfieldVR.Weapons
 
         public void Destroy()
         {
+            _plate?.Destroy();
+            _plate = null;
             if (_go != null)
             {
                 Object.Destroy(_go);

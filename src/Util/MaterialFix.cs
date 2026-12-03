@@ -56,6 +56,12 @@ namespace RavenfieldVR.Util
             return done;
         }
 
+        /// <summary>
+        /// Forgets the repaired copies (a reload of the content: the old bundles' materials are left loaded, not destroyed, and each
+        /// entry pinned a superseded source and its copy for good). Copies on live renderers stay alive through them.
+        /// </summary>
+        internal static void ClearCache() => Fixed.Clear();
+
         /// <summary>The array with broken entries repaired, or the same array when nothing needed it.</summary>
         public static Material[] Fix(Material[] materials)
         {
@@ -66,13 +72,14 @@ namespace RavenfieldVR.Util
             Material[] result = materials;
             for (int i = 0; i < materials.Length; i++)
             {
-                if (IsBroken(materials[i]))
+                Material repaired = IsBroken(materials[i]) ? Fix(materials[i]) : materials[i];
+                if (!ReferenceEquals(repaired, materials[i])) // (unrepairable, it stays as it was and is not counted as repaired)
                 {
                     if (ReferenceEquals(result, materials))
                     {
                         result = (Material[])materials.Clone();
                     }
-                    result[i] = Fix(materials[i]);
+                    result[i] = repaired;
                 }
             }
             return result;
@@ -124,6 +131,10 @@ namespace RavenfieldVR.Util
             if (_gunmetal == null)
             {
                 Shader s = Usable("Standard") ?? Usable("Legacy Shaders/Diffuse");
+                if (s == null)
+                {
+                    return null; // (no usable shader: the slot stays empty, as it was; new Material(null) threw for every one)
+                }
                 _gunmetal = new Material(s) { name = "RavenfieldVR gunmetal", color = new Color(0.16f, 0.16f, 0.17f) };
                 if (_gunmetal.HasProperty("_Metallic"))
                 {

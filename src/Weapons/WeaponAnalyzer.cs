@@ -15,30 +15,113 @@ namespace RavenfieldVR.Weapons
     /// arm rig puts the hands and the sights, and when in the reload the mod plays its sounds. Names are only
     /// tie-breakers and fallbacks; every part has a virtual stand-in so nothing ever fails outright.
     /// </summary>
-    public static class WeaponAnalyzer
+    public static partial class WeaponAnalyzer
     {
         private static readonly Dictionary<string, WeaponRigData> Cache = new Dictionary<string, WeaponRigData>();
+        /// <summary>Keys whose analysis could not be set up (the geometric fallback is kept): analysed again at the next scene.</summary>
+        private static readonly HashSet<string> Failed = new HashSet<string>();
+
+        /// <summary>How many times each weapon's analysis threw this session (a few retries, then its fallback is kept).</summary>
+        private static readonly Dictionary<string, int> FailCounts = new Dictionary<string, int>();
+        private const int MaxTries = 3;
 
         private static readonly Regex ArmName = new Regex(
-            @"(^|[^a-z])(arm(?!ature|or|our)|forearm|upperarm|hand(?!guard|le|stop)|wrist|finger|thumb|index|middle|ring|pinky|pinkie|little|clavicle|shoulder|elbow|palm|knuckle)",
+            @"(^|[^a-z])(arm(?!ature|or|our)|forearm(?![\s_.-]*(grip|wood|guard))|upperarm|hand(?!guard|le|stop|[\s_.-]*(grip|rest|rail))|wrist|finger|thumb(?![\s_.-]*(hole|rest))|index|middle|ring|pinky|pinkie|little|clavicle|shoulder(?![\s_.-]*(stock|pad|rest))|elbow|palm|knuckle)",
             RegexOptions.IgnoreCase);
         // Mod authors name parts in many languages: English, German, French, Spanish, Russian (Cyrillic and
         // transliterated) and Chinese (characters and pinyin abbreviations such as DX = 弹匣, QJ = 枪机).
         private static readonly Regex MagName = new Regex(
             @"(^|[^a-z])(mag(azine?)?s?($|[^a-z])|clip|drum|shell|rocket|round|ammo|cartridge|belt|cargador|chargeur|patron|lenta|zidan|danxia)|(^|[^a-z])dx($|[^a-z])"
+            // A machine gun's ammunition box (弹箱: the PKM's "PKM d弹箱" scored as an unnamed part against its belt).
+            // (Not a bare "box": modelling tools name every primitive "Box001".)
+            + @"|ammo[ _]?(box|can)|box[ _]?mag|弹箱"
             + @"|магазин|патрон|лента|弹匣|弹夹|弹鼓|弹链|子弹|弹药|弹壳",
             RegexOptions.IgnoreCase);
+        /// <summary>
+        /// A launcher's round by its name: a missile, warhead or projectile (导弹, 火箭, 战斗部, ракета). Launchers only: on any
+        /// other gun a "MissileTube" or "Projectile_FX" part was taken for its magazine by the name fallback (review 253.9).
+        /// </summary>
+        private static readonly Regex LauncherRoundName = new Regex(@"rocket|missile|warhead|projectile|ракета|导弹|火箭|战斗部|弹药|弹头|炮弹", RegexOptions.IgnoreCase); // (弹药, 弹头, 炮弹: ammunition, warhead, shell; the Panzerfaust 3's warhead is 弹药)
+        /// <summary>
+        /// A launcher's parts that its tube swap moves and are never its rocket: a safety, a cap or lid, a sling, a carry handle
+        /// (保险, 桶盖, 提把; the AT-1K's controller unit with its safety was taken for its rocket). Launchers only: on any other
+        /// gun a "Mag_Cap" lost its magazine name (review 253.7).
+        /// </summary>
+        private static readonly Regex LauncherNotRound = new Regex(
+            @"safety|(^|[^a-z])(end ?)?caps?($|[^a-z])|(^|[^a-z])lid($|[^a-z])|sling|carry ?handle|保险|桶盖|提把"
+            // Nor its stock (枪托): the Panzerfaust 3's was taken for its rocket, and a stock came out of the pouch to load (2026-10-20).
+            + @"|(^|[^a-z])(stock|butt)($|[^a-z])|枪托", RegexOptions.IgnoreCase);
         /// <summary>
         /// Parts named after the magazine that are not the magazine: its release button or catch, the well it sits in, a
         /// pouch or a spare. Taking one of them for the magazine leaves the real one in the gun when it is ejected.
         /// </summary>
         private static readonly Regex NotMagName = new Regex(
-            @"release|catch|button|latch|(^|[^a-z])well|magwell|housing|lever|pouch|holder|spare|switch|bolt ?stop|stopper|indicator|弹匣释放|卡笋"
-            // Optics: a magnifier's "Mag 2x" glass is not a magazine.
-            + @"|glass|lens|scope|sight|optic|reticle|magnif|zoom|(^|[^a-z0-9])\d+(\.\d+)?x($|[^a-z])|倍镜|瞄",
+            @"release|catch|button|latch|controll?er|控制器|(^|[^a-z])well|magwell|housing|lever|pouch|holder|spare|switch|bolt ?stop|stopper|indicator|弹匣释放|卡笋"
+            // A laser or light module is no magazine either: it is never named as one, so it must not be scored as one by size.
+            + @"|laser|镭射|激光|flash ?light|torch"
+            // Optics: a magnifier's "Mag 2x" glass is not a magazine; a calibre is not a magnification ("mag_9x19",
+            // "7.62x39 mag" were taken for optics and their magazines lost).
+            + @"|glass|lens|scope|sight|optic|reticle|magnif|zoom|(^|[^a-z0-9.])(?!(\d+\.\d+|9|10)x(1[7-9]|[2-9]\d|1\d\d)(?!\d))\d+(\.\d+)?x($|[^a-z])|倍镜|瞄",
             RegexOptions.IgnoreCase);
 
+        private static float Longest(Bounds b) => Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
+
+        /// <summary>Rifles loaded with an en-bloc clip, by name.</summary>
+        private static readonly Regex EnBlocName = new Regex(@"garand|garret(?!t)|(^|[^a-z])m1 ?rifle", RegexOptions.IgnoreCase);
+
         private static bool IsMagName(string name) => MagName.IsMatch(name) && !NotMagName.IsMatch(name);
+
+        /// <summary>
+        /// Named as ammunition (a magazine, a round, a shell) and not as an arm: an arm mesh so named is the reload's fresh magazine
+        /// on the flat view's hand, not the arm ("Arms_Mag" is both, and stays an arm).
+        /// </summary>
+        internal static bool NamedAsAmmunition(string name) => (IsMagName(name) || RoundName.IsMatch(name)) && !ArmMeshName.IsMatch(name);
+
+        /// <summary>Named with a magazine or round word at all, an arm's word too or not ("Arms_Mag").</summary>
+        internal static bool NamesAmmunition(string name) => IsMagName(name) || RoundName.IsMatch(name);
+
+        /// <summary>A magazine (or on a launcher, its rocket) by its name: the launcher words count only on a launcher.</summary>
+        private static bool IsMagName(string name, bool launcher) =>
+            (MagName.IsMatch(name) || launcher && LauncherRoundName.IsMatch(name)) && !IsNotMag(name, launcher);
+
+        /// <summary>Named after the magazine but not it (on a launcher also its safety, caps, lid, sling, carry handle).</summary>
+        private static bool IsNotMag(string name, bool launcher) => NotMagName.IsMatch(name) || launcher && LauncherNotRound.IsMatch(name);
+
+        /// <summary>A single round, case or shell (never a slide, bolt or handle).</summary>
+        private static readonly Regex RoundName = new Regex(
+            @"(^|[^a-z])(bullets?|rounds?|cartridges?|casings?|shells?|zidan)($|[^a-z])|子弹|弹壳|弹头", RegexOptions.IgnoreCase);
+
+        private static readonly Regex TriggerName = new Regex(@"trigger|abzug|g[aâ]chette|gatillo|спуск|扳机", RegexOptions.IgnoreCase);
+        private static readonly Regex BarrelName = new Regex(@"barrel|lauf|canon|ca[nñ]on|ствол|枪管", RegexOptions.IgnoreCase);
+
+        private static readonly Regex OpticName = new Regex(
+            @"glass|lens|scope|sight|optic|reticle|magnif|zoom|(^|[^a-z])(clu|cmd ?unit|command ?unit)($|[^a-z])|倍镜|瞄", RegexOptions.IgnoreCase);
+
+        /// <summary>
+        /// Shows at rest: the part itself is active and not scaled away, and (when it carries meshes) at least one of them is.
+        /// Reload helpers that only appear during the reload animation are not.
+        /// </summary>
+        private static bool ShownAtIdle(Transform t, PoseSampler sampler)
+        {
+            if (!sampler.IdleVisible(t))
+            {
+                return false;
+            }
+            bool anyRenderer = false;
+            foreach (Renderer r in t.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r is ParticleSystemRenderer || r is LineRenderer || r is TrailRenderer)
+                {
+                    continue;
+                }
+                anyRenderer = true;
+                if (r.enabled && r.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly && sampler.IdleVisible(r.transform))
+                {
+                    return true;
+                }
+            }
+            return !anyRenderer; // a bone of the skinned gun mesh
+        }
 
         private static readonly Regex SlideName = new Regex(
             @"slide|bolt|charg|handle|carrier|pump|forend|fore-end|lever|breech|chamber|cocking|verschluss|schlitten|culasse|corredera|cerrojo|zatvor"
@@ -49,14 +132,35 @@ namespace RavenfieldVR.Weapons
         private static readonly Regex CameraName = new Regex(
             @"camera|(^|[\s_.])cam([\s_.\d]|$)|shake|sway|sight ?bone|aim ?(point|bone|target|helper)|tracker|(^|[\s_.])ik([\s_.]|$)|locator|dummy|helper",
             RegexOptions.IgnoreCase);
-        private static readonly Regex MuzzleName = new Regex(@"muzzle|barrel ?end|flash|firepoint|fire ?point|projectile ?spawn", RegexOptions.IgnoreCase);
+        private static readonly Regex MuzzleName = new Regex(@"muzzle|barrel ?end|flash(?![\s_.-]*(light|lamp))|firepoint|fire ?point|projectile ?spawn", RegexOptions.IgnoreCase);
         private static readonly Regex FingerName = new Regex(@"index|middle|ring|pinky|pinkie|little|finger", RegexOptions.IgnoreCase);
 
         public static string KeyOf(Weapon w, WeaponManager.WeaponEntry entry = null)
         {
             string prefab = w.name.Replace("(Clone)", "").Trim();
             entry = entry ?? w.weaponEntry;
-            return entry != null ? entry.name + "#" + prefab : prefab;
+            string key = entry != null ? entry.name + "#" + prefab : prefab;
+            // A sub weapon (a fire mode or an attachment on its parent's model) also by its place under the topmost weapon:
+            // two subs of one name under one entry shared one analysis (bug hunt 251.19). The path is the same on the prefab
+            // and on its clone.
+            Transform top = null;
+            for (Transform t = w.transform.parent; t != null; t = t.parent)
+            {
+                if (t.GetComponent<Weapon>() != null)
+                {
+                    top = t;
+                }
+            }
+            if (top != null)
+            {
+                var path = new System.Text.StringBuilder();
+                for (Transform t = w.transform; t != null && t != top; t = t.parent)
+                {
+                    path.Insert(0, "/" + t.GetSiblingIndex());
+                }
+                key += path.ToString();
+            }
+            return key;
         }
 
         public static WeaponRigData Get(Weapon w) => Get(w, null);
@@ -68,23 +172,53 @@ namespace RavenfieldVR.Weapons
         public static WeaponRigData Get(Weapon w, WeaponManager.WeaponEntry entry)
         {
             string key = KeyOf(w, entry);
-            if (Cache.TryGetValue(key, out WeaponRigData cached))
+            // (A weapon the sandbox export wants is analysed again once: analysed before by the menu's warm-up, it was
+            // never written.)
+            if (Cache.TryGetValue(key, out WeaponRigData cached) && !(SandboxExport.Wants(key) && !SandboxExport.Exported(key)))
             {
                 return cached;
             }
+            // The weapon's slot (primary, secondary...): a prefab's Weapon.slot is -1 until the game equips it, so the menu's
+            // warm-up (and the sandbox export) analysed every pistol as "not a handgun" and the match used that cached result;
+            // the entry knows it.
+            int slot = w.slot >= 0 ? w.slot : entry != null ? (int)entry.slot : -1;
             WeaponRigData data;
+            bool geometricBefore = _muzzleIsGeometric;
             try
             {
-                data = Analyze(w, key);
+                data = Analyze(w, key, slot);
+                FailCounts.Remove(key); // (analysed cleanly: its earlier throws do not count toward giving up on it; analyzer scout)
+                Failed.Remove(key); // (nor its failed mark: sounds and the parked-parts cache skipped it; analyzer scout)
             }
             catch (Exception e)
             {
+                _muzzleIsGeometric = false; // (the fallback's searches as any weapon's)
                 Log.Exception($"Weapon analysis failed for {key}; using geometric fallback", e);
-                data = Fallback(w, key);
+                data = Fallback(w, key, slot);
                 data.Warnings.Add("analysis threw " + e.GetType().Name + ": " + e.Message);
+                Failed.Add(key);
+                FailCounts[key] = (FailCounts.TryGetValue(key, out int tries) ? tries : 0) + 1;
             }
-            WeaponOverrides.Apply(w, data);
+            _muzzleIsGeometric = geometricBefore; // (an analysis within another's leaves the outer one's as it was)
+            // Each step after the analysis on its own: one that threw left the gun out of the cache, analysed again at every draw (a hitch
+            // each time), and the steps after it undone (analyser scout, 2026-11-24).
+            Log.Guard("weapon overrides " + key, () => WeaponOverrides.Apply(w, data));
+            if (data.ExportGlb != null)
+            {
+                Log.Guard("sandbox export " + key, () => SandboxExport.Write(data, w.transform, w, data.ExportGlb, data.ExportNote));
+                data.ExportGlb = null;
+            }
+            else if (SandboxExport.Wants(key))
+            {
+                SandboxExport.MarkTried(key); // (no model made: not analysed again at every draw for an export that will not come; scout)
+            }
+            Log.Guard("magazine line table " + key, () => MagLineTable.Apply(data)); // after the export: the offline scans measure the analysed line
+            Log.Guard("sandbox poses " + key, () => SandboxPoses.Apply(data)); // hands saved in the sandbox (tools/sandbox) for this weapon
             Cache[key] = data;
+            if (!Failed.Contains(key))
+            {
+                Log.Guard("parked parts " + key, () => ParkedPartsCache.Put(key, w, data.SparePartPaths)); // a prefab's: its first drop next session needs no analysis
+            }
             if (VRConfig.DumpWeaponRigs.Value)
             {
                 Log.Info("Weapon rig " + data.Describe());
@@ -96,9 +230,62 @@ namespace RavenfieldVR.Weapons
             return data;
         }
 
-        public static void ClearCache() => Cache.Clear();
+        public static void ClearCache()
+        {
+            Cache.Clear();
+            Failed.Clear();
+            FailCounts.Clear(); // new content: every weapon gets its tries again
+        }
+
+        /// <summary>The analysis under this key failed and is the fallback (analysed again after <see cref="ForgetFailed"/>).</summary>
+        internal static bool AnalysisFailed(string key) => key != null && Failed.Contains(key);
+
+        /// <summary>
+        /// Drops the analyses whose setup threw, so that the next scene analyses them again: the fallback was kept for the whole
+        /// session before, with no retry (2026-10-19). Called at each scene change (WeaponSystem.OnSceneChanged). After
+        /// <see cref="MaxTries"/> throws the fallback stays: a weapon whose analysis always throws was analysed again in every
+        /// match (a hitch on its first draw or drop each time) and each try left a new rig in the caches keyed by rig.
+        /// </summary>
+        public static void ForgetFailed()
+        {
+            var keep = new List<string>();
+            foreach (string key in Failed)
+            {
+                if (FailCounts.TryGetValue(key, out int tries) && tries >= MaxTries)
+                {
+                    keep.Add(key); // given up on for this session: its fallback stays
+                    continue;
+                }
+                Cache.Remove(key);
+            }
+            Failed.Clear();
+            foreach (string key in keep)
+            {
+                Failed.Add(key);
+            }
+        }
+
+        /// <summary>
+        /// One rule of the analysis: a rule that throws leaves its own result out, and the rules after it still run. The rules
+        /// used to share one try, so a single throw replaced the whole rig with the geometric fallback (2026-10-19).
+        /// </summary>
+        private static void Guarded(WeaponRigData d, string rule, Action step)
+        {
+            try
+            {
+                step();
+            }
+            catch (Exception e)
+            {
+                Log.Exception($"Weapon rule {rule} failed for {d.Key}; the rest of its analysis stands", e);
+                d.Warnings.Add(rule + " threw " + e.GetType().Name + ": " + e.Message);
+            }
+        }
 
         // ---------------------------------------------------------------------------------------------
+
+        /// <summary>The game's infinite magazine (ammo -1), which <see cref="ClassifyAction"/> classes NoAmmo with the tools.</summary>
+        private static bool InfiniteMagazine(Weapon w) => !(w is MeleeWeapon) && w.configuration != null && w.configuration.ammo == -1;
 
         private static ActionType ClassifyAction(Weapon w)
         {
@@ -111,7 +298,7 @@ namespace RavenfieldVR.Weapons
                 return ActionType.Melee;
             }
             Weapon.Configuration c = w.configuration;
-            if (c.ammo <= 0)
+            if (c == null || c.ammo <= 0) // (none: the fallback threw too, and the weapon was analysed again at every draw; analyzer scout)
             {
                 return ActionType.NoAmmo;
             }
@@ -123,11 +310,34 @@ namespace RavenfieldVR.Weapons
             {
                 return ActionType.ShellFed;
             }
-            if (!c.auto && c.cooldown >= 0.45f)
+            if (!AuthoredAuto(w) && c.cooldown >= 0.45f)
             {
                 return ActionType.Manual;
             }
             return ActionType.SelfLoading;
+        }
+
+        /// <summary>
+        /// Reloaded a magazine's worth at a time: self-loading, or an advanced reload that loads half the capacity or more
+        /// per motion (still classed as shell-fed while the magazine is analysed; see ReclassifyAdvancedReload).
+        /// </summary>
+        private static bool MagazineSizedReload(WeaponRigData d, Weapon w)
+        {
+            if (d.Action == ActionType.SelfLoading)
+            {
+                return true;
+            }
+            Weapon.Configuration c = w.configuration;
+            if (d.Action != ActionType.ShellFed || c.projectilesPerShot > 1 || c.allowedReloads == null)
+            {
+                return false;
+            }
+            int chunk = 0;
+            foreach (int r in c.allowedReloads)
+            {
+                chunk = Mathf.Max(chunk, r);
+            }
+            return chunk >= 3 && chunk * 2 >= c.ammo;
         }
 
         /// <summary>
@@ -156,24 +366,39 @@ namespace RavenfieldVR.Weapons
             {
                 return;
             }
-            d.Action = !c.auto && c.cooldown >= 0.45f ? ActionType.Manual : ActionType.SelfLoading;
+            // But not a shotgun's tube whose reload part is a shell (a short tube refilled a few shells a motion): taken for a box gun,
+            // its shells seated by the magazine rule wherever the reload's path came nearest the bore, the "wrong magfeeder", and the
+            // pouch handed out magazines (sweep round 2, full implement 4). Pellets only: a single-stack pistol magazine is
+            // shell-sized too (11 x 3.6 x 2.3 cm), and three rounds at least (a double barrel's two are its break action's).
+            if (c.projectilesPerShot > 1 && c.ammo >= 3 && d.MagazinePath != null && ShellSized(d.MagBounds))
+            {
+                d.Notes += $"a shotgun's tube loaded {chunk} at a time, kept shell-fed (its reload part is a shell) ";
+                return;
+            }
+            d.Action = !AuthoredAuto(w) && c.cooldown >= 0.45f ? ActionType.Manual : ActionType.SelfLoading;
             d.Notes += "magazine-fed advanced reload ";
         }
 
-        private static WeaponRigData Fallback(Weapon w, string key)
+        private static WeaponRigData Fallback(Weapon w, string key, int slot)
         {
-            var d = new WeaponRigData { Key = key, Action = ClassifyAction(w), Notes = "fallback" };
-            d.CyclesByHand = d.Action == ActionType.Manual || d.Action == ActionType.ShellFed && !w.configuration.auto && w.configuration.cooldown >= 0.45f;
+            var d = new WeaponRigData { Key = key, Action = ClassifyAction(w), InfiniteAmmo = InfiniteMagazine(w), Notes = "fallback", Slot = slot,
+                Pellets = w.configuration != null ? w.configuration.projectilesPerShot : 1 };
+            // AuthoredAuto as the full analysis (a gun the player switched to semi is still an automatic one; scout, 2026-10-24).
+            d.CyclesByHand = d.Action == ActionType.Manual || d.Action == ActionType.ShellFed && !AuthoredAuto(w) && w.configuration.cooldown >= 0.45f;
             Transform muzzle = FindMuzzle(w, null, out _);
             Transform root = w.transform;
             d.GunBodyPath = WeaponRig.PathOf(root, muzzle) ?? new int[0];
             d.MuzzlePath = d.GunBodyPath;
             d.AimAxis = Vector3.forward;
             d.Up = Vector3.up;
-            d.IsPistol = w.slot == 1;
+            d.IsPistol = d.Slot == 1;
+            d.Handgun = d.IsPistol;
             d.GripPoint = new Vector3(0f, -0.04f, d.IsPistol ? -0.12f : -0.32f);
             d.SupportPoint = d.GripPoint + new Vector3(0f, 0f, d.IsPistol ? 0.01f : 0.22f);
-            d.HasSupportPoint = true;
+            // As AnalyzeHands estimates a gun with no left-hand bone: a pistol's cup is only a guess, so its support glove settles
+            // onto it (ReloadInteractions' cup anchor); set for every pistol here, the fallback's support glove followed the real
+            // hand freely (bug hunt 2026-10-19, task 288).
+            d.HasSupportPoint = !d.IsPistol;
             FinishVirtualParts(d);
             return d;
         }
@@ -205,10 +430,11 @@ namespace RavenfieldVR.Weapons
             return w.transform;
         }
 
-        private static WeaponRigData Analyze(Weapon w, string key)
+        private static WeaponRigData Analyze(Weapon w, string key, int slot)
         {
             Transform root = w.transform;
-            var d = new WeaponRigData { Key = key, Action = ClassifyAction(w) };
+            var d = new WeaponRigData { Key = key, Action = ClassifyAction(w), InfiniteAmmo = InfiniteMagazine(w), Slot = slot,
+                Pellets = w.configuration != null ? w.configuration.projectilesPerShot : 1 };
 
             Transform[] all = root.GetComponentsInChildren<Transform>(true);
             var index = new Dictionary<Transform, int>(all.Length);
@@ -235,12 +461,69 @@ namespace RavenfieldVR.Weapons
                     named.Add(t);
                 }
             }
+            // A gun part with an arm-like name (a shotgun's forearm, a grip called "Grip_Hand"): a mesh of its own, not on
+            // the arms' skeleton, and no arm-named transform above or below it. Taken for an arm, it was hidden in VR, and
+            // the receiver above it stopped being a candidate for the gun's body and its parts.
+            var armListed = new HashSet<Transform>();
+            if (w.arms != null && w.arms.bones != null)
+            {
+                foreach (Transform b in w.arms.bones)
+                {
+                    if (b != null)
+                    {
+                        armListed.Add(b);
+                    }
+                }
+            }
+            var lone = new List<Transform>();
+            foreach (Transform t in named)
+            {
+                if (LoneArmNamedMesh(t, root, named, armListed))
+                {
+                    lone.Add(t);
+                }
+            }
+            foreach (Transform t in lone)
+            {
+                named.Remove(t);
+                d.Warnings.Add($"'{t.name}' has an arm-like name but is a part of the gun (a mesh of its own, not on the arms)");
+            }
+            // Measured before it is changed (unswept-areas hunt, 2026-10-24): a group with no mesh of its own but gun meshes under
+            // it ('Scope_Rings' holding 'Ring_L') is still taken for an arm by its name, its meshes hidden as the arm's and the
+            // receiver above it made arm-related. Named in the notes so a run shows which guns have one.
+            foreach (Transform t in named)
+            {
+                if (!armListed.Contains(t) && t.GetComponent<MeshFilter>() == null && t.GetComponent<SkinnedMeshRenderer>() == null
+                    && !OnListedArm(t, root, armListed) && t.GetComponentsInChildren<MeshRenderer>(true).Length > 0)
+                {
+                    d.Notes += $"arm-named group '{t.name}' holds meshes and is not on the arms (taken for an arm) ";
+                }
+            }
+            // An unnamed skeleton (Bone, Bone.001...): a bone the gun's own skinned mesh uses is the gun's, even when the
+            // arms mesh lists it too (all of the gun's bones counted as arm bones and the gun mesh was hidden).
+            var gunSkinned = new HashSet<Transform>();
+            if (named.Count == 0)
+            {
+                foreach (SkinnedMeshRenderer s in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                {
+                    if (s != w.arms && s.bones != null && !ArmMeshName.IsMatch(s.name))
+                    {
+                        foreach (Transform b in s.bones)
+                        {
+                            if (b != null)
+                            {
+                                gunSkinned.Add(b);
+                            }
+                        }
+                    }
+                }
+            }
             var armBones = new HashSet<Transform>(named);
             if (w.arms != null && w.arms.bones != null)
             {
                 foreach (Transform b in w.arms.bones)
                 {
-                    if (b != null && b != root && !armBones.Contains(b) && OnArmChain(b, root, named, gunChain))
+                    if (b != null && b != root && !armBones.Contains(b) && !gunSkinned.Contains(b) && OnArmChain(b, root, named, gunChain))
                     {
                         armBones.Add(b);
                     }
@@ -263,7 +546,7 @@ namespace RavenfieldVR.Weapons
             // Some mods point it at the visible gun and keep the muzzle on a separate, still branch: then that subtree is
             // the gun, and the gun's reference body (the still branch would make the whole recoiling gun a moving part).
             Transform tpGun = tpCandidate && HoldsTheOnlyGunModel(w, root, tp, armBones) ? tp : null;
-            if (tpCandidate && tpGun == null)
+            if (tpCandidate && tpGun == null && !HoldsShownGunParts(tp, root))
             {
                 foreach (Transform t in tp.GetComponentsInChildren<Transform>(true))
                 {
@@ -304,6 +587,10 @@ namespace RavenfieldVR.Weapons
                 }
                 if (hide)
                 {
+                    if (NamedAsAmmunition(r.name))
+                    {
+                        d.Notes += $"the arm mesh '{r.name}' is named as ammunition (never drawn on Weapon's arms) ";
+                    }
                     armRenderers.Add(r);
                     int[] path = WeaponRig.PathOf(root, r.transform);
                     if (path != null)
@@ -325,6 +612,7 @@ namespace RavenfieldVR.Weapons
 
             // --- muzzle and gun body: topmost non-arm transform above the muzzle --------------------
             Transform muzzle = FindMuzzle(w, armRelated, out string muzzleMethod);
+            _muzzleIsGeometric = false;
             if (muzzleMethod == "root")
             {
                 Transform geometric = GeometricMuzzleHost(root, armRelated);
@@ -332,8 +620,13 @@ namespace RavenfieldVR.Weapons
                 {
                     muzzle = geometric;
                     muzzleMethod = "geometry";
+                    _muzzleIsGeometric = true; // (the parts under the receiver mesh stay candidates: IsPartCandidate)
                 }
                 d.Warnings.Add("no muzzle configured; barrel direction estimated from the mesh");
+            }
+            else if (muzzleMethod == "name")
+            {
+                d.Warnings.Add($"no muzzle configured; the muzzle is the part named '{muzzle.name}'");
             }
             Transform gunBody = muzzle;
             for (Transform t = muzzle; t != null && t != root; t = t.parent)
@@ -367,8 +660,11 @@ namespace RavenfieldVR.Weapons
             // --- sample the animator on an inert clone ----------------------------------------------
             Animator animator = w.animator != null ? w.animator : root.GetComponent<Animator>();
             bool canSample = animator != null && animator.runtimeAnimatorController != null && animator.transform == root;
-            PoseSampler sampler = SampleFromRigidBody(w, all, index, muzzle, handR, canSample, d.Action, armRenderers, ref gunBody, out bool sampled);
+            PoseSampler sampler = SampleFromRigidBody(w, all, index, muzzle, handR, handL, canSample, d.Action, armRenderers, ref gunBody, out bool sampled);
             d.GunBodyPath = WeaponRig.PathOf(root, gunBody) ?? new int[0];
+            string rigDump = null;
+            byte[] exportGlb = null;
+            string exportNote = null;
             try
             {
                 d.Animated = sampled;
@@ -380,13 +676,17 @@ namespace RavenfieldVR.Weapons
                     {
                         d.Warnings.Add("no animator: parts found by name only");
                     }
+                    else if (animator.transform != root)
+                    {
+                        d.Warnings.Add("the animator is not on this weapon's root (a sub-weapon on its parent's rig): parts found by name only");
+                    }
                 }
 
                 RigidPose gunIdle = sampler.Idle(gunBody);
                 RigidPose muzzleIdle = sampler.Idle(muzzle);
                 if (muzzleMethod == "geometry")
                 {
-                    d.AimAxis = GeometricAxis(root, gunBody, armRelated, sampler, gunIdle);
+                    d.AimAxis = GeometricAxis(root, muzzle, sampler, gunIdle, d.Warnings);
                 }
                 else
                 {
@@ -398,38 +698,94 @@ namespace RavenfieldVR.Weapons
                 }
                 Vector3 up = gunIdle.InverseTransformDirection(sampler.Idle(root).Up);
                 up = Vector3.ProjectOnPlane(up, d.AimAxis);
-                d.Up = up.sqrMagnitude > 1e-4f ? up.normalized : Vector3.ProjectOnPlane(Vector3.up, d.AimAxis).normalized;
+                d.Up = up.sqrMagnitude > 1e-4f ? up.normalized : UpAcrossBore(d.AimAxis, root, sampler, gunIdle, d);
+                d.Up = UprightByModel(d.Up, d.AimAxis, d);
                 d.MuzzlePoint = gunIdle.InverseTransformPoint(muzzleIdle.position);
+                // Guarded as the rules below are: a throw here replaced every result after it with the fallback (analyzer hunt,
+                // 2026-10-21).
+                Guarded(d, "muzzle onto barrel", () => PullMuzzleOntoBarrel(d, root, armRelated, sampler, gunIdle));
                 float rootAngle = Vector3.Angle(gunIdle.TransformDirection(d.AimAxis), sampler.Idle(root).Forward);
                 if (rootAngle > 25f)
                 {
                     d.Warnings.Add($"barrel points {rootAngle:0}° away from the weapon's forward axis (check muzzle orientation)");
                 }
 
-                AnalyzeHands(d, handR, handL, sampler, gunIdle, w);
-                AnalyzeSights(d, sampler);
-                AlignEyeToScopeModel(d, root, armRelated, sampler, w, gunIdle);
-                AnalyzeSightModes(d, sampler, w);
-                Transform slide = AnalyzeSlide(d, all, index, root, gunBody, muzzle, armRelated, gunBones, sampler, gunIdle);
-                AnalyzeMagazine(d, all, index, root, gunBody, muzzle, slide, armRelated, gunBones, sampler, w);
-                MeasureMagazineProtrusion(d, root, gunBody, armRelated, armRenderers, gunBones, sampler);
-                MagKickRule(d, w);
-                ReclassifyAdvancedReload(d, w);
-                DetectHinge(d, all, index, root, gunBody, muzzle, armRelated, gunBones, sampler, w, gunIdle);
-                d.CyclesByHand = d.Action == ActionType.Manual
-                                 || d.Action == ActionType.ShellFed && !w.configuration.auto && w.configuration.cooldown >= 0.45f;
-                if (d.SlidePath == null && d.Animated && sampler.HasReload && (d.Action == ActionType.SelfLoading || d.Action == ActionType.Manual))
+                // Each rule is guarded on its own (2026-10-19): a rule that throws leaves its result out, and the rules after it
+                // still run. The rules used to share this try, so one throw replaced the whole rig with the fallback.
+                Guarded(d, "hands", () => AnalyzeHands(d, handR, handL, sampler, gunIdle, w, all));
+                Guarded(d, "model reach", () => MeasureModelReach(d, root, gunBody, armRenderers, sampler, gunIdle, w));
+                if (handR == null)
                 {
-                    RackStrokeFromHands(d, handR, handL, sampler, index);
+                    Guarded(d, "hands from a twin", () => GripFromTwin(d));
                 }
-                d.GripCurls = FingerCurls(handR, sampler);
-                d.SupportCurls = FingerCurls(handL, sampler);
-                d.ArmRight = ArmChainOf(root, handR, handL, armBones, sampler, gunIdle, d);
-                d.ArmLeft = ArmChainOf(root, handL, handR, armBones, sampler, gunIdle, d);
-                BuildSoundMap(d, sampler, w);
+                Guarded(d, "sights", () => AnalyzeSights(d, sampler));
+                Guarded(d, "eye", () => AlignEyeToScopeModel(d, root, armRelated, sampler, w, gunIdle));
+                Guarded(d, "sight modes", () => AnalyzeSightModes(d, sampler, w));
+                Guarded(d, "sight parts", () => AnalyzeSightParts(d, all, index, root, gunBody, muzzle, armRelated, gunBones, sampler));
+                Transform slide = null;
+                Guarded(d, "slide", () => slide = AnalyzeSlide(d, all, index, root, gunBody, muzzle, armRelated, gunBones, sampler, gunIdle));
+                Guarded(d, "magazine", () => AnalyzeMagazine(d, all, index, root, gunBody, muzzle, slide, armRelated, gunBones, sampler, w));
+                Guarded(d, "magazine axis", () => KeepMagazineAxisInSidePlane(d));
+                Guarded(d, "magazine protrusion", () => MeasureMagazineProtrusion(d, root, gunBody, armRelated, armRenderers, gunBones, sampler));
+                Guarded(d, "advanced reload", () => ReclassifyAdvancedReload(d, w));
+                Guarded(d, "hinge", () => DetectHinge(d, all, index, root, gunBody, muzzle, armRelated, gunBones, sampler, w, gunIdle));
+                Guarded(d, "shells", () => AnalyzeShells(d, all, index, root, armRelated, sampler, gunIdle, w));
+                Guarded(d, "belt", () => FindBeltParts(d, all, index, root, gunBody, muzzle, armRelated, gunBones, sampler, w));
+                Guarded(d, "trigger", () => FindTrigger(d, all, index, root, gunBody, muzzle, armRelated, gunBones, sampler, gunIdle));
+                Guarded(d, "bipod", () => FindBipod(d, all, sampler, gunIdle));
+                d.CyclesByHand = d.Action == ActionType.Manual
+                                 || d.Action == ActionType.ShellFed && !AuthoredAuto(w) && w.configuration != null && w.configuration.cooldown >= 0.45f;
+                if (d.Animated && sampler.HasReload && (d.Action == ActionType.SelfLoading || d.Action == ActionType.Manual))
+                {
+                    Guarded(d, "rack stroke", () => RackStrokeFromHands(d, handR, handL, sampler, index, root, gunIdle, armRenderers));
+                }
+                Guarded(d, "charging handle", () => NamedChargingHandle(d, all, index, root, gunBody, muzzle, armRelated, gunBones, sampler, gunIdle));
+                Guarded(d, "static handle", () => ArStaticHandle(d, all, index, root, gunBody, muzzle, armRelated, gunBones, sampler, gunIdle));
+                Guarded(d, "own handle", () => ArOwnHandleNoSlide(d, all, index, root, gunBody, muzzle, armRelated, gunBones, sampler, gunIdle));
+                Guarded(d, "bolt carrier", () => ArBoltCarrier(d, all, index, root, gunBody, muzzle, armRelated, gunBones, sampler, gunIdle));
+                Guarded(d, "side knob", () => SideKnobByName(d, all, root, sampler, gunIdle));
+                Guarded(d, "outstanding piece", () => RackOnOutstandingPiece(d, root, sampler, gunIdle));
+                Guarded(d, "slide companions", () => FindSlideCompanions(d, all, index, root, gunBody, sampler, gunIdle));
+                Guarded(d, "bolt beside handle", () => BoltBesideHandle(d, root, sampler, gunIdle));
+                Guarded(d, "bolt behind pump", () => BoltBehindPump(d, all, index, root, gunBody, armRelated, sampler, gunIdle));
+                Guarded(d, "reload rounds", () => CollectReloadRounds(d, all, index, root, gunBody, muzzle, armRelated, gunBones, sampler, gunIdle)); // after every part is chosen
+                Guarded(d, "parked ammo", () => ParkedAmmo(d, w, all, root, gunBody, muzzle, armRelated, gunBones, sampler, gunIdle));
+                // Last: only where the hands go. Run right after the hands, the moved grip point changed the rules that measure
+                // from it, and the Panzerfaust 3's rocket became its grip (it did not fire; check-1018d).
+                Guarded(d, "named grips", () => HandsOnNamedGrips(d, all, armRelated, sampler, gunIdle));
+                Guarded(d, "finger curls", () =>
+                {
+                    d.GripCurls = FingerCurls(handR, sampler);
+                    d.SupportCurls = FingerCurls(handL, sampler);
+                });
+                Guarded(d, "arm chains", () =>
+                {
+                    d.ArmRight = ArmChainOf(root, handR, handL, armBones, sampler, gunIdle, d);
+                    d.ArmLeft = ArmChainOf(root, handL, handR, armBones, sampler, gunIdle, d);
+                });
+                Guarded(d, "magazine hold", () => d.MagHold = MagHoldOf(d, root, handL, index, sampler));
+                Guarded(d, "sounds", () => BuildSoundMap(d, sampler, w));
+                if (Core.AutoTest.TestRun && w.configuration != null && w.configuration.scopeAimObject != null)
+                {
+                    // Every gun with a flat 2D scope picture, in a test run: what the pictures hold, to put each gun's own reticle on the mod's
+                    // lens (it draws a plain duplex of its own; user, 2026-11-08: "some guns still get a vanilla scope over their real one").
+                    Guarded(d, "scope picture", () => Log.Info($"{key}: 2D scope picture (aim fov {w.configuration.aimFov:0}): {VRScope.DescribeOverlay(w)}."));
+                }
                 if (WeaponSelfTest.WantsRigDump(key))
                 {
-                    WeaponSelfTest.AppendRigDump(DumpRig(d, all, index, root, gunBody, muzzle, armRelated, gunBones, sampler));
+                    Guarded(d, "rig dump", () => rigDump = DumpRig(d, all, index, root, gunBody, muzzle, armRelated, gunBones, sampler, gunIdle));
+                }
+                if (SandboxExport.Wants(key))
+                {
+                    // The drawn model at rest for the sandbox (tools/sandbox); written with rig.json once every rule has run.
+                    try
+                    {
+                        exportGlb = SandboxExport.BuildGlb(d, root, armRenderers, sampler, gunIdle, out exportNote);
+                    }
+                    catch (Exception e)
+                    {
+                        Log.Warn($"Sandbox export of {key} failed: {e.Message}");
+                    }
                 }
             }
             finally
@@ -437,2086 +793,420 @@ namespace RavenfieldVR.Weapons
                 sampler.Dispose();
             }
 
-            FinishVirtualParts(d);
-            CheckSanity(d, root, gunBody, armRelated);
+            Guarded(d, "virtual parts", () => FinishVirtualParts(d));
+            Guarded(d, "magazine kick", () => MagKickRule(d, w)); // after the virtual magazine's seat is set: before, a virtual magazine was judged at no seat
+            Guarded(d, "charging handle (AR)", () => ArChargingHandle(d, root, gunBody, armRenderers));
+            Guarded(d, "bolt inside", () => BoltInsideOnSurface(d));
+            Guarded(d, "side handle", () => ForwardSideHandle(d));
+            Guarded(d, "sanity", () => CheckSanity(d, root, gunBody, armRelated));
+            // Written in Get, after the weapon's overrides (config gripForward, pitch, slide...): the sandbox holds the gun
+            // where the game does (written here, an overridden gun's sandbox grip was the analysis' and a saved pose undid
+            // the override; sandbox review).
+            d.ExportGlb = exportGlb;
+            d.ExportNote = exportNote;
+            if (rigDump != null)
+            {
+                // Written once every rule has run: with what they chose (the slide, the handle, the rack point, the magazine).
+                WeaponSelfTest.AppendRigDump(rigDump + DumpChoices(d, root));
+            }
             return d;
         }
 
-        // ---- hands & sights ---------------------------------------------------------------------------
-
-        private static void AnalyzeHands(WeaponRigData d, Transform handR, Transform handL, PoseSampler sampler, RigidPose gunIdle, Weapon w)
-        {
-            d.IsPistol = w.slot == 1;
-            if (handR != null)
-            {
-                d.GripPoint = gunIdle.InverseTransformPoint(PalmOf(handR, sampler));
-            }
-            else
-            {
-                d.GripPoint = d.MuzzlePoint - d.AimAxis * (d.IsPistol ? 0.13f : 0.36f) - d.Up * 0.05f;
-                d.Warnings.Add("no right-hand bone: grip position estimated");
-            }
-            if (handL != null)
-            {
-                d.SupportPoint = gunIdle.InverseTransformPoint(PalmOf(handL, sampler));
-                d.HasSupportPoint = true;
-            }
-            else
-            {
-                d.SupportPoint = d.GripPoint + d.AimAxis * (d.IsPistol ? 0.01f : 0.24f);
-                d.HasSupportPoint = !d.IsPistol;
-            }
-            d.HandsMethod = handR != null && handL != null ? "arm rig" : handR != null ? "right hand only" : "estimated";
-            if (Vector3.Dot(d.SupportPoint - d.GripPoint, d.AimAxis) < 0.07f)
-            {
-                d.IsPistol = true; // support hand cups the grip: no foregrip steering
-            }
-        }
-
-        private const float ScopeEyeRelief = 0.08f;
-        private static readonly Regex ScopeName = new Regex(@"scope|optic|telescop|ocular|eyepiece|(^|[^a-z])lens|acog|pso|leupold|nightforce|vortex|kahles|elcan|specter|(^|[^a-z])zf\s?\d", RegexOptions.IgnoreCase);
+        /// <summary>A shotgun's pump (the R870s', the 76 EAGLE's, the ARS M500's bone): the only exported parts so named.</summary>
+        private static readonly Regex PumpName = new Regex(@"pump|fore-?end", RegexOptions.IgnoreCase);
+        /// <summary>A charging handle by its name (an AR's T-handle, a side cocking handle); never a magazine ("chargeur").</summary>
+        private static readonly Regex ChargingName = new Regex(@"(?<!dis)charg|cocking ?handle|拉机柄|拉柄|上膛", RegexOptions.IgnoreCase);
 
         /// <summary>
-        /// Weapons with a 2D scope overlay: in flat play the overlay replaces the view, so the aim animation never had
-        /// to line the scope model up with the camera, and the eye found from it can sit beside or behind the tube.
-        /// The scope model itself says where the eye goes: its rear (ocular) end, on the tube's centre line.
+        /// A charging handle the animations never move, found by its name: the M733's "mk18_拉机柄" sat still while its
+        /// reload slid the bolt, so the hand was given a piece cut out of the receiver at a guessed place (it landed on the
+        /// buffer tube, with a dark knob behind the bolt) and the real handle never moved. The named part is taken as the
+        /// handle: where the hand grabs (its back end, the T), and it comes straight back with the hand, the bolt with it.
         /// </summary>
-        private static void AlignEyeToScopeModel(WeaponRigData d, Transform root, HashSet<Transform> armRelated, PoseSampler sampler, Weapon w, RigidPose gunIdle)
+        private static void NamedChargingHandle(WeaponRigData d, Transform[] all, Dictionary<Transform, int> index, Transform root,
+            Transform gunBody, Transform muzzle, HashSet<Transform> armRelated, HashSet<Transform> gunBones, PoseSampler sampler, RigidPose gunIdle)
         {
-            if (d.Action == ActionType.Melee || d.Action == ActionType.Throwable || d.Action == ActionType.NoAmmo || w.configuration.scopeAimObject == null)
+            // (Machine guns too: their named charging or cocking handle was never taken, and the hand worked the bolt
+            // carrier inside; user, 2026-10-16: "MG charging handles don't work"; 255.I4-2.)
+            if (d.Handgun || d.HandlePath != null || d.Action != ActionType.SelfLoading)
             {
                 return;
             }
-            Weapon clone = root.GetComponent<Weapon>();
-            Transform overlay = clone != null && clone.configuration.scopeAimObject != null ? clone.configuration.scopeAimObject.transform : null;
-            Quaternion frame = Quaternion.LookRotation(d.AimAxis, d.Up);
-            Quaternion inv = Quaternion.Inverse(frame);
-            RigidPose gunInv = gunIdle.Inverse();
-            bool any = false;
-            Vector3 min = Vector3.positiveInfinity, max = Vector3.negativeInfinity;
-            foreach (MeshFilter mf in root.GetComponentsInChildren<MeshFilter>(true))
-            {
-                Transform t = mf.transform;
-                if (mf.sharedMesh == null || mf.GetComponent<MeshRenderer>() == null || armRelated.Contains(t) || overlay != null && t.IsChildOf(overlay))
-                {
-                    continue;
-                }
-                // Its own name or its parent's: a whole model called "..._scoped" must not count as the scope.
-                bool named = ScopeName.IsMatch(t.name) || t.parent != null && t.parent != root && ScopeName.IsMatch(t.parent.name);
-                if (!named)
-                {
-                    continue;
-                }
-                Bounds mb = mf.sharedMesh.bounds;
-                RigidPose idle = sampler.Idle(t);
-                for (int i = 0; i < 8; i++)
-                {
-                    Vector3 corner = mb.center + Vector3.Scale(mb.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
-                    Vector3 gun = gunInv.TransformPoint(idle.TransformPoint(Vector3.Scale(corner, t.lossyScale)));
-                    Vector3 q = inv * (gun - d.MuzzlePoint);
-                    min = Vector3.Min(min, q);
-                    max = Vector3.Max(max, q);
-                    any = true;
-                }
-            }
-            if (!any)
-            {
-                return;
-            }
-            Vector3 size = max - min;
-            var ocularQ = new Vector3((min.x + max.x) * 0.5f, (min.y + max.y) * 0.5f, min.z);
-            // A scope is a slim tube over the bore, behind the muzzle.
-            if (size.z < 0.06f || size.z > 0.6f || size.x > 0.12f || size.y > 0.15f || ocularQ.y < -0.02f || ocularQ.y > 0.15f
-                || Mathf.Abs(ocularQ.x) > 0.06f || max.z > 0.02f)
-            {
-                return;
-            }
-            Vector3 ocular = d.MuzzlePoint + frame * ocularQ;
-            d.ScopeOcular = ocular;
-            // The tube's narrowest width, capped at a typical eyepiece: the objective bell and the rings are wider.
-            d.ScopeRadius = Mathf.Clamp(Mathf.Min(size.x, size.y) * 0.5f * 0.8f, 0.01f, 0.022f);
-            d.HasScopeModel = true;
-            d.EyeDirection = d.AimAxis; // a zeroed scope looks along the bore
-            d.EyePoint = ocular - d.AimAxis * ScopeEyeRelief;
-            d.HasEyePoint = true;
-            d.EyeFromLine = false;
-        }
-
-        /// <summary>
-        /// The eye line of each sight mode, from the gun's aim pose in that mode. A mode whose pose does not line its sight
-        /// up keeps the default line (the mod only changes the zoom there); a mode that narrows the view is magnified.
-        /// </summary>
-        private static void AnalyzeSightModes(WeaponRigData d, PoseSampler sampler, Weapon w)
-        {
-            Weapon.SightMode[] modes = w.configuration.sightModes;
-            if (modes == null || modes.Length < 2 || !d.HasEyePoint)
-            {
-                return;
-            }
-            d.Sights = new SightLine[modes.Length];
-            bool haveEye = TryEyeInRoot(out Vector3 eyeInRoot);
-            for (int i = 0; i < modes.Length; i++)
-            {
-                var line = new SightLine
-                {
-                    EyePoint = d.EyePoint,
-                    EyeDirection = d.EyeDirection,
-                    Name = modes[i].name ?? "",
-                    Fov = modes[i].overrideFov ? modes[i].fov : w.configuration.aimFov,
-                    Magnified = (modes[i].overrideFov ? modes[i].fov : w.configuration.aimFov) > 0.5f && (modes[i].overrideFov ? modes[i].fov : w.configuration.aimFov) < 32f
-                };
-                RigidPose? pose = sampler.AimModes != null && i < sampler.AimModes.Length ? sampler.AimModes[i] : null;
-                if (i > 0 && haveEye && pose.HasValue)
-                {
-                    Vector3 eye = pose.Value.InverseTransformPoint(eyeInRoot);
-                    Vector3 dir = pose.Value.InverseTransformDirection(Vector3.forward).normalized;
-                    float behind = Vector3.Dot(eye - d.MuzzlePoint, d.AimAxis);
-                    float lateral = Vector3.ProjectOnPlane(eye - d.MuzzlePoint, d.AimAxis).magnitude;
-                    // A different line than the default one, and still a plausible sight line over this gun.
-                    bool moved = Vector3.Distance(eye, d.EyePoint) > 0.008f || Vector3.Angle(dir, d.EyeDirection) > 1.5f;
-                    if (moved && behind < -0.05f && behind > -1.6f && lateral < 0.25f && Vector3.Dot(dir, d.AimAxis) > 0.85f)
-                    {
-                        line.EyePoint = d.EyeFromLine ? eye + dir * Vector3.Dot(d.EyePoint - eye, dir) : eye;
-                        line.EyeDirection = dir;
-                        line.Measured = true;
-                    }
-                }
-                d.Sights[i] = line;
-            }
-            int measured = d.Sights.Count(s => s.Measured), magnified = d.Sights.Count(s => s.Magnified);
-            d.Notes += $"{modes.Length} sight modes ({measured} with their own line, {magnified} magnified) ";
-        }
-
-        private static void AnalyzeSights(WeaponRigData d, PoseSampler sampler)
-        {
-            if (d.Action == ActionType.Melee || d.Action == ActionType.Throwable || d.Action == ActionType.NoAmmo)
-            {
-                return; // nothing to aim down
-            }
-            if (!sampler.HasAim || !TryEyeInRoot(out Vector3 eyeInRoot))
-            {
-                return;
-            }
-            RigidPose gunAim = sampler.AimGunBody;
-            Vector3 eye = gunAim.InverseTransformPoint(eyeInRoot);
-            Vector3 dir = gunAim.InverseTransformDirection(Vector3.forward).normalized;
-            float behind = Vector3.Dot(eye - d.MuzzlePoint, d.AimAxis);
-            float lateral = Vector3.ProjectOnPlane(eye - d.MuzzlePoint, d.AimAxis).magnitude;
-            if (behind < -0.12f && behind > -1.6f && lateral < 0.22f && Vector3.Dot(dir, d.AimAxis) > 0.9f)
-            {
-                d.EyePoint = eye;
-                d.EyeDirection = dir;
-                d.HasEyePoint = true;
-            }
-            else if (lateral < 0.08f && Vector3.Dot(dir, d.AimAxis) > 0.996f)
-            {
-                // The sights line up with the bore, only the distance is off (offsets in the mod's rig):
-                // keep the line and put the eye where a shooter's eye goes behind this kind of gun.
-                Vector3 overBore = Vector3.ProjectOnPlane(eye - d.MuzzlePoint, d.AimAxis);
-                float gripAlong = Vector3.Dot(d.GripPoint - d.MuzzlePoint, d.AimAxis);
-                d.EyePoint = d.MuzzlePoint + overBore + d.AimAxis * (gripAlong - (d.IsPistol ? 0.35f : 0.12f));
-                d.EyeDirection = d.AimAxis;
-                d.HasEyePoint = true;
-                d.EyeFromLine = true;
-            }
-            else
-            {
-                d.Warnings.Add($"aim pose does not line the sights up with the barrel (eye {-behind:0.00} m behind the muzzle, "
-                               + $"{lateral:0.00} m off the bore, {Vector3.Angle(dir, d.AimAxis):0}° off axis); aiming falls back to the barrel line");
-            }
-        }
-
-        // ---- slide / bolt / pump ----------------------------------------------------------------------
-
-        private static Transform AnalyzeSlide(WeaponRigData d, Transform[] all, Dictionary<Transform, int> index, Transform root, Transform gunBody,
-            Transform muzzle, HashSet<Transform> armRelated, HashSet<Transform> gunBones, PoseSampler sampler, RigidPose gunIdle)
-        {
-            Transform slide = null;
-            Vector3 slideVec = Vector3.zero;
-            if (d.Animated)
-            {
-                float best = 0f;
-                foreach (Transform t in all)
-                {
-                    if (!IsPartCandidate(t, root, gunBody, muzzle, armRelated, gunBones))
-                    {
-                        continue;
-                    }
-                    int i = index[t];
-                    float m = sampler.FireMax[i];
-                    if (m < 0.004f || m > MaxBoltTravel(d) || !sampler.IdleVisible(t))
-                    {
-                        continue; // still, or a casing / flash that flies off when firing
-                    }
-                    Vector3 v = sampler.FireVec[i];
-                    float along = Mathf.Abs(Vector3.Dot(v.normalized, d.AimAxis));
-                    if (along < 0.6f)
-                    {
-                        continue; // slides and bolts run along the bore
-                    }
-                    float score = m * (0.4f + 0.6f * along) * (SlideName.IsMatch(t.name) ? 1.5f : 1f);
-                    if (score > best)
-                    {
-                        best = score;
-                        slide = t;
-                        slideVec = v;
-                    }
-                }
-                if (slide != null)
-                {
-                    float m0 = sampler.FireMax[index[slide]];
-                    for (Transform p = slide.parent; p != null && p != gunBody && p != root; p = p.parent)
-                    {
-                        if (!index.TryGetValue(p, out int pi) || armRelated.Contains(p) || sampler.FireMax[pi] < m0 * 0.8f)
-                        {
-                            break;
-                        }
-                        slide = p;
-                    }
-                    d.SlideMethod = gunBones.Contains(slide) && !HasOwnRenderer(slide) ? "fire motion (skinned bone)" : "fire motion";
-                }
-            }
-            if (slide == null && d.Animated && sampler.HasReload)
-            {
-                slide = ChargingHandleFromReload(d, all, index, root, gunBody, muzzle, armRelated, gunBones, sampler, out slideVec);
-                if (slide != null)
-                {
-                    d.SlideMethod = "reload motion (charging handle)";
-                }
-            }
-            if (slide == null)
-            {
-                slide = FindByName(all, SlideName, root, gunBody, muzzle, armRelated, gunBones);
-                if (slide != null)
-                {
-                    d.SlideMethod = "name '" + slide.name + "'";
-                    if (sampler.HasReload)
-                    {
-                        Vector3 rest = sampler.RelIdle[index[slide]].position;
-                        float back = 0f;
-                        foreach (Vector3 p in sampler.ReloadTrajectory[index[slide]])
-                        {
-                            back = Mathf.Max(back, Vector3.Dot(p - rest, -d.AimAxis));
-                        }
-                        if (back >= 0.015f && back <= MaxBoltTravel(d))
-                        {
-                            slideVec = -d.AimAxis * back;
-                        }
-                    }
-                }
-            }
-            if (slide == null)
-            {
-                if (d.Action == ActionType.SelfLoading || d.Action == ActionType.Manual)
-                {
-                    d.Warnings.Add("no moving slide/bolt found: racking uses an invisible handle");
-                }
-                return null;
-            }
-
-            d.SlidePath = WeaponRig.PathOf(root, slide);
-            d.SlideRestLocal = sampler.IdleLocalPosition(slide);
-            float travel = slideVec.sqrMagnitude > 0f ? slideVec.magnitude * 1.15f : (d.IsPistol ? 0.035f : 0.07f);
-            travel = Mathf.Clamp(travel, d.IsPistol ? 0.02f : 0.03f, 0.15f);
-            Vector3 dir = slideVec.sqrMagnitude > 0f ? slideVec.normalized : -d.AimAxis;
-            if (Vector3.Dot(dir, -d.AimAxis) < 0.5f)
-            {
-                dir = -d.AimAxis; // keep racking straight back even if the fire clip arcs
-            }
-            d.SlideTravel = dir * travel;
-            Bounds b = sampler.GunSpaceBounds(slide, gunIdle);
-            if (b.size.sqrMagnitude > 1e-6f)
-            {
-                float along = Mathf.Abs(Vector3.Dot(b.extents, new Vector3(Mathf.Abs(d.AimAxis.x), Mathf.Abs(d.AimAxis.y), Mathf.Abs(d.AimAxis.z))));
-                d.RackPoint = b.center - d.AimAxis * along * 0.6f;
-            }
-            else
-            {
-                d.RackPoint = gunIdle.InverseTransformPoint(sampler.Idle(slide).position);
-            }
-            if (d.Action == ActionType.Manual && d.HasSupportPoint && Vector3.Distance(d.RackPoint, d.SupportPoint) < 0.12f)
-            {
-                d.RackPoint = d.SupportPoint; // pump action: rack where the support hand already is
-            }
-
-            // A separate charging handle the reload works (AR style): that is where the hand grabs, the bolt follows.
-            if (d.Animated && sampler.HasReload && !d.SlideMethod.StartsWith("reload motion (charging handle)", StringComparison.Ordinal))
-            {
-                Transform handle = ChargingHandleFromReload(d, all, index, root, gunBody, muzzle, armRelated, gunBones, sampler, out Vector3 handleVec, slide);
-                if (handle != null && Vector3.Distance(sampler.RelIdle[index[handle]].position, d.GripPoint) < 0.45f)
-                {
-                    d.HandlePath = WeaponRig.PathOf(root, handle);
-                    d.HandleRestLocal = sampler.IdleLocalPosition(handle);
-                    d.HandleTravel = handleVec;
-                    Bounds hb = sampler.GunSpaceBounds(handle, gunIdle);
-                    d.RackPoint = hb.size.sqrMagnitude > 1e-6f ? hb.center : gunIdle.InverseTransformPoint(sampler.Idle(handle).position);
-                    d.SlideMethod += " + handle";
-                }
-            }
-
-            // Keyframes: when the slide goes back / home in the reload and fire animations.
-            int si = index[slide];
-            if (sampler.HasReload)
-            {
-                SlideKeyframes(sampler.ReloadTrajectory[si], sampler.RelIdle[si].position, d.SlideTravel.normalized, out d.TSlideBack, out d.TSlideForward);
-            }
-            if (sampler.FireTrajectory != null)
-            {
-                SlideKeyframes(sampler.FireTrajectory[si], sampler.RelIdle[si].position, d.SlideTravel.normalized, out d.TFireSlideBack, out d.TFireSlideForward);
-            }
-            return slide;
-        }
-
-        /// <summary>Every transform of the rig with what the sampler saw it do (for -rfvr-dumprig).</summary>
-        private static string DumpRig(WeaponRigData d, Transform[] all, Dictionary<Transform, int> index, Transform root, Transform gunBody,
-            Transform muzzle, HashSet<Transform> armRelated, HashSet<Transform> gunBones, PoseSampler sampler)
-        {
-            var sb = new System.Text.StringBuilder();
-            sb.AppendLine($"=== {d.Key}  action {d.Action}  aim {d.AimAxis:F2} up {d.Up:F2}  grip {d.GripPoint:F3}  muzzle {d.MuzzlePoint:F3}");
-            sb.AppendLine("    flags: A arm  G gun body  M muzzle  C part candidate  h hidden at idle  b skinned bone");
-            sb.AppendLine("    fire: move cm (along bore) rot deg @axis | reload: move cm, first dir (back, down) rot deg @axis");
-            foreach (Transform t in all)
-            {
-                int i = index[t];
-                int depth = 0;
-                for (Transform p = t; p != root && p != null; p = p.parent)
-                {
-                    depth++;
-                }
-                string flags = (armRelated.Contains(t) ? "A" : "") + (t == gunBody ? "G" : "") + (t == muzzle ? "M" : "")
-                               + (IsPartCandidate(t, root, gunBody, muzzle, armRelated, gunBones) ? "C" : "")
-                               + (sampler.IdleVisible(t) ? "" : "h") + (gunBones.Contains(t) ? "b" : "");
-                string fire = "";
-                if (sampler.FireMax[i] > 0.002f || sampler.FireRotMax[i] > 2f)
-                {
-                    fire = $" | fire {sampler.FireMax[i] * 100f:0.0}cm ({Vector3.Dot(sampler.FireVec[i].normalized, d.AimAxis):0.00}) rot {sampler.FireRotMax[i]:0}@{sampler.FireRotAxis[i]:F1}";
-                }
-                string reload = "";
-                if (sampler.HasReload && (sampler.ReloadMax[i] > 0.005f || sampler.ReloadRotMax[i] > 5f))
-                {
-                    Vector3 fd = sampler.FirstDir[i];
-                    reload = $" | reload {sampler.ReloadMax[i] * 100f:0.0}cm dir({Vector3.Dot(fd, -d.AimAxis):0.0},{Vector3.Dot(fd, -d.Up):0.0}) rot {sampler.ReloadRotMax[i]:0}@{sampler.ReloadRotAxis[i]:F1}";
-                    Vector3 rest = sampler.RelIdle[i].position;
-                    Vector3[] tr = sampler.ReloadTrajectory[i];
-                    float back = 0f, side = 0f;
-                    foreach (Vector3 p in tr)
-                    {
-                        float a = Vector3.Dot(p - rest, -d.AimAxis);
-                        back = Mathf.Max(back, a);
-                        side = Mathf.Max(side, ((p - rest) - -d.AimAxis * a).magnitude);
-                    }
-                    reload += $" back {back * 100f:0.0} side {side * 100f:0.0} end {(tr[tr.Length - 1] - rest).magnitude * 100f:0.0} grip {Vector3.Distance(rest, d.GripPoint) * 100f:0}";
-                }
-                sb.AppendLine($"{new string(' ', 2 + depth * 2)}{t.name} [{flags}]{fire}{reload}");
-            }
-            return sb.ToString();
-        }
-
-        /// <summary>
-        /// The bolt is baked into the receiver, but the mod's reload still shows a hand racking it: a stretch of the
-        /// reload where a hand near the receiver moves straight back along the bore. Its start is the handle, its
-        /// length the travel.
-        /// </summary>
-        private static void RackStrokeFromHands(WeaponRigData d, Transform handR, Transform handL, PoseSampler sampler, Dictionary<Transform, int> index)
-        {
-            float bestLen = 0f;
-            Vector3 bestStart = Vector3.zero;
-            float bestEnd = -1f;
-            int window = Mathf.RoundToInt(0.7f / PoseSampler.Dt);
-            foreach (Transform hand in new[] { handL, handR })
-            {
-                if (hand == null || !index.TryGetValue(hand, out int hi))
-                {
-                    continue;
-                }
-                Vector3[] traj = sampler.ReloadTrajectory[hi];
-                // The grasp sits a little ahead of the wrist bone, toward the fingers.
-                Vector3 graspOffset = PalmOf(hand, sampler) - sampler.RelIdle[hi].position;
-                for (int a = 0; a < traj.Length; a++)
-                {
-                    Vector3 start = traj[a] + graspOffset;
-                    float alongBore = Vector3.Dot(start - d.MuzzlePoint, d.AimAxis);
-                    float offBore = Vector3.ProjectOnPlane(start - d.MuzzlePoint, d.AimAxis).magnitude;
-                    float gripAlong = Vector3.Dot(d.GripPoint - d.MuzzlePoint, d.AimAxis);
-                    // On the receiver: within a hand's width of the bore, from behind the grip to ahead of it.
-                    if (offBore > 0.16f || alongBore > -0.05f || alongBore < gripAlong - 0.25f)
-                    {
-                        continue;
-                    }
-                    // Follow the hand back until it first stops: that is the end of the bolt's travel (afterwards
-                    // the hand lets go and moves away).
-                    for (int b = a + 1; b < traj.Length && b <= a + window; b++)
-                    {
-                        float step = Vector3.Dot(traj[b] - traj[b - 1], -d.AimAxis);
-                        Vector3 move = traj[b] - traj[a];
-                        float back = Vector3.Dot(move, -d.AimAxis);
-                        float side = (move - -d.AimAxis * back).magnitude;
-                        if (side > Mathf.Max(0.012f, back * 0.45f) || step < -0.002f)
-                        {
-                            break;
-                        }
-                        bool stopped = step < 0.0015f && back >= 0.02f;
-                        if (stopped || b == a + window || b == traj.Length - 1)
-                        {
-                            if (back > bestLen)
-                            {
-                                bestLen = back;
-                                bestStart = start;
-                                bestEnd = (b + 1) * PoseSampler.Dt;
-                            }
-                            break;
-                        }
-                    }
-                }
-            }
-            if (bestLen < 0.03f)
-            {
-                return;
-            }
-            d.RackFromHand = true;
-            d.RackPoint = bestStart;
-            // A hand keeps moving a little after the bolt stops: cap at real bolt travel.
-            d.SlideTravel = -d.AimAxis * Mathf.Clamp(bestLen, d.IsPistol ? 0.02f : 0.03f, d.IsPistol ? 0.045f : 0.11f);
-            d.SlideMethod = "reload hand motion (bolt is part of the receiver mesh)";
-            d.TSlideBack = bestEnd;
-            d.Warnings.RemoveAll(w => w.StartsWith("no moving slide/bolt", StringComparison.Ordinal));
-        }
-
-        private static readonly Regex[] FingerPatterns =
-        {
-            new Regex(@"thumb|daumen|拇指", RegexOptions.IgnoreCase),
-            new Regex(@"index|pointer|zeige|食指", RegexOptions.IgnoreCase),
-            new Regex(@"middle|mittel|中指", RegexOptions.IgnoreCase),
-            new Regex(@"(^|[^a-z])ring|无名指", RegexOptions.IgnoreCase),
-            new Regex(@"pinky|pinkie|little|small|小指", RegexOptions.IgnoreCase),
-        };
-
-        /// <summary>
-        /// How far each finger of the mod's hand is curled in the idle pose (the hand holding this gun), from the
-        /// joint positions: 0 straight, 1 a full fist. Null when the hand has too few recognisable fingers.
-        /// </summary>
-        private static float[] FingerCurls(Transform hand, PoseSampler sampler)
-        {
-            if (hand == null)
-            {
-                return null;
-            }
-            var curls = new float[5];
-            int found = 0;
-            for (int f = 0; f < 5; f++)
-            {
-                curls[f] = -1f;
-                Transform joint = null;
-                foreach (Transform c in hand.GetComponentsInChildren<Transform>(true))
-                {
-                    if (c != hand && FingerPatterns[f].IsMatch(c.name) && (c.parent == hand || !FingerPatterns[f].IsMatch(c.parent.name)))
-                    {
-                        joint = c;
-                        break;
-                    }
-                }
-                if (joint == null)
-                {
-                    continue;
-                }
-                var chain = new List<Vector3> { sampler.Idle(hand).position };
-                for (Transform j = joint; j != null && chain.Count < 5;)
-                {
-                    chain.Add(sampler.Idle(j).position);
-                    Transform next = null;
-                    foreach (Transform c in j)
-                    {
-                        if (FingerPatterns[f].IsMatch(c.name) || j.childCount == 1)
-                        {
-                            next = c;
-                            break;
-                        }
-                    }
-                    j = next;
-                }
-                if (chain.Count < 3)
-                {
-                    continue;
-                }
-                float bend = 0f;
-                for (int i = 1; i < chain.Count - 1; i++)
-                {
-                    Vector3 a = chain[i] - chain[i - 1];
-                    Vector3 b = chain[i + 1] - chain[i];
-                    if (a.sqrMagnitude > 1e-8f && b.sqrMagnitude > 1e-8f)
-                    {
-                        bend += Vector3.Angle(a, b);
-                    }
-                }
-                // Full curl: about 90 + 100 + 70 degrees over knuckle, middle and end joints (thumb about 120).
-                int joints = chain.Count - 2;
-                float full = f == 0 ? 40f * joints : (joints >= 3 ? 260f : joints == 2 ? 190f : 90f);
-                curls[f] = Mathf.Clamp01(bend / full);
-                found++;
-            }
-            if (found < 3 && !(found == 2 && curls[1] >= 0f && curls[4] >= 0f))
-            {
-                return null;
-            }
-            // Ravenfield's own arms (and many mods) have index, pinky and thumb only: the hidden middle and ring
-            // fingers sit between them, closer to the pinky that wraps the grip.
-            if (curls[1] >= 0f && curls[4] >= 0f)
-            {
-                if (curls[2] < 0f) curls[2] = Mathf.Lerp(curls[1], curls[4], 0.6f);
-                if (curls[3] < 0f) curls[3] = Mathf.Lerp(curls[1], curls[4], 0.85f);
-            }
-            return curls;
-        }
-
-        private static readonly Regex CoverName = new Regex(@"cover|lid|tray|feed|deckel|couvercle|tapa|крышк|盖", RegexOptions.IgnoreCase);
-        private static readonly Regex CylinderName = new Regex(@"cylinder|crane|drum|trommel|barillet|tambor|барабан|弹巢|转轮", RegexOptions.IgnoreCase);
-
-        /// <summary>
-        /// Parts the reload swings open in place (the shooting hand stays on the frame): break-action barrels that
-        /// carry the muzzle and tip on a cross axis, a revolver crane swinging on an axis along the bore, a feed cover
-        /// lifting on a cross axis on top of the receiver. Revolvers and break-actions become BreakOpen weapons.
-        /// </summary>
-        private static void DetectHinge(WeaponRigData d, Transform[] all, Dictionary<Transform, int> index, Transform root, Transform gunBody,
-            Transform muzzle, HashSet<Transform> armRelated, HashSet<Transform> gunBones, PoseSampler sampler, Weapon w, RigidPose gunIdle)
-        {
-            Weapon.Configuration c = w.configuration;
-            bool breakCandidate = !c.auto && c.ammo >= 1 && c.ammo <= 4 && d.Action != ActionType.SelfLoading
-                                  || !c.auto && c.ammo == 2;
-            bool revolverCandidate = d.IsPistol && !c.auto && c.ammo >= 4 && c.ammo <= 9;
-            Transform mag = WeaponRig.Resolve(root, d.MagazinePath);
-            Transform slide = WeaponRig.Resolve(root, d.SlidePath);
-            Transform handle = WeaponRig.Resolve(root, d.HandlePath);
-            Vector3 lateral = Vector3.Cross(d.Up, d.AimAxis).normalized;
-
-            Transform breakPart = null, cylinderPart = null, coverPart = null;
-            float breakRot = 0f, cylinderRot = 0f, coverRot = 0f;
-            bool spinsInFire = false;
-            foreach (Transform t in all)
-            {
-                if (!IsPartCandidate(t, root, gunBody, muzzle, armRelated, gunBones) || !sampler.IdleVisible(t))
-                {
-                    continue;
-                }
-                if (Related(t, slide) || Related(t, handle) || mag != null && (t == mag || t.IsChildOf(mag)))
-                {
-                    continue;
-                }
-                int i = index[t];
-                // A revolver's cylinder turns one chamber per shot about the bore axis.
-                if (revolverCandidate && sampler.FireRotMax[i] >= 20f && Mathf.Abs(Vector3.Dot(sampler.FireRotAxis[i], d.AimAxis)) > 0.8f
-                    && sampler.FireMax[i] < 0.02f)
-                {
-                    spinsInFire = true;
-                }
-                if (!sampler.HasReload)
-                {
-                    continue;
-                }
-                float rot = sampler.ReloadRotMax[i];
-                if (rot < 15f || sampler.ReloadMax[i] > 0.04f)
-                {
-                    continue; // a hinge turns in place
-                }
-                // The hinge itself, not a piece riding on it.
-                if (t.parent != null && t.parent != gunBody && index.TryGetValue(t.parent, out int pi)
-                    && IsPartCandidate(t.parent, root, gunBody, muzzle, armRelated, gunBones) && sampler.ReloadRotMax[pi] > rot * 0.6f)
-                {
-                    continue;
-                }
-                Vector3 axis = sampler.ReloadRotAxis[i];
-                float acrossBore = Mathf.Abs(Vector3.Dot(axis, lateral));
-                float alongBore = Mathf.Abs(Vector3.Dot(axis, d.AimAxis));
-                bool carriesMuzzle = muzzle != null && muzzle != root && muzzle.IsChildOf(t);
-                float aboveBore = Vector3.Dot(sampler.RelIdle[i].position - d.MuzzlePoint, d.Up);
-                if (carriesMuzzle && acrossBore > 0.75f && breakCandidate)
-                {
-                    if (rot > breakRot)
-                    {
-                        breakRot = rot;
-                        breakPart = t;
-                    }
-                }
-                else if (!carriesMuzzle && alongBore > 0.75f && rot >= 40f && revolverCandidate)
-                {
-                    if (rot > cylinderRot)
-                    {
-                        cylinderRot = rot;
-                        cylinderPart = t;
-                    }
-                }
-                else if (!carriesMuzzle && acrossBore > 0.75f && rot >= 30f && aboveBore > -0.01f
-                         && (c.ammo >= 40 || CoverName.IsMatch(t.name)))
-                {
-                    float score = rot * (CoverName.IsMatch(t.name) ? 2f : 1f);
-                    if (score > coverRot)
-                    {
-                        coverRot = score;
-                        coverPart = t;
-                    }
-                }
-            }
-            if (revolverCandidate && cylinderPart == null)
-            {
-                // A cylinder named as such that the reload never swings out still marks a revolver.
-                foreach (Transform t in all)
-                {
-                    if (CylinderName.IsMatch(t.name) && IsPartCandidate(t, root, gunBody, muzzle, armRelated, gunBones))
-                    {
-                        spinsInFire = true;
-                        break;
-                    }
-                }
-            }
-
-            Transform hinge = null;
-            if (breakPart != null)
-            {
-                d.Hinge = HingeKind.BreakAction;
-                hinge = breakPart;
-            }
-            else if (cylinderPart != null)
-            {
-                d.Hinge = HingeKind.Cylinder;
-                hinge = cylinderPart;
-            }
-            else if (coverPart != null)
-            {
-                d.Hinge = HingeKind.FeedCover;
-                hinge = coverPart;
-            }
-
-            if (d.Hinge == HingeKind.BreakAction || d.Hinge == HingeKind.Cylinder || revolverCandidate && spinsInFire)
-            {
-                d.Action = ActionType.BreakOpen;
-                d.Notes += d.Hinge == HingeKind.BreakAction ? "break action " : "revolver ";
-            }
-            d.IsMachineGun = d.Hinge == HingeKind.FeedCover || c.auto && c.ammo >= 60 && !d.IsPistol;
-
-            if (hinge == null)
-            {
-                return;
-            }
-            int hi = index[hinge];
-            d.HingePath = WeaponRig.PathOf(root, hinge);
-            d.SeatOnHinge = mag != null && mag.IsChildOf(hinge);
-            d.HingeAxis = sampler.ReloadRotAxis[hi].normalized;
-            d.HingePivot = sampler.RelIdle[hi].position;
-            d.HingeOpenAngle = Mathf.Min(sampler.ReloadRotMax[hi], d.Hinge == HingeKind.Cylinder ? 100f : d.Hinge == HingeKind.BreakAction ? 70f : 110f);
-            Bounds b = sampler.GunSpaceBounds(hinge, gunIdle);
-            Vector3 center = b.size.sqrMagnitude > 1e-6f ? b.center : d.HingePivot;
-            // A cover is lifted at its rear latch.
-            d.HingeGrabPoint = center - d.AimAxis * Mathf.Abs(Vector3.Dot(b.extents, Abs(d.AimAxis))) * 0.6f + d.Up * 0.01f;
-
-            // When it opens and closes in the mod's reload: these carry the open / close sounds.
-            float[] angle = sampler.ReloadAngle[hi];
-            float max = sampler.ReloadRotMax[hi];
-            int open = -1, close = -1;
-            for (int k = 0; k < angle.Length; k++)
-            {
-                if (open < 0 && angle[k] > max * 0.5f)
-                {
-                    open = k;
-                }
-                else if (open >= 0 && angle[k] < max * 0.3f)
-                {
-                    close = k;
-                    break;
-                }
-            }
-            if (d.Action == ActionType.BreakOpen)
-            {
-                d.TSlideBack = open >= 0 ? (open + 1) * PoseSampler.Dt : -1f;
-                d.TSlideForward = close >= 0 ? (close + 1) * PoseSampler.Dt : -1f;
-            }
-        }
-
-        private static bool Related(Transform t, Transform part) => part != null && (t == part || t.IsChildOf(part) || part.IsChildOf(t));
-
-        private static Vector3 Abs(Vector3 v) => new Vector3(Mathf.Abs(v.x), Mathf.Abs(v.y), Mathf.Abs(v.z));
-
-        /// <summary>
-        /// Upper arm, forearm and hand of one first-person arm. The forearm is the first ancestor a bone-length above
-        /// the hand and the upper arm the next one (twist and wrist helpers in between are skipped); the root is the
-        /// topmost bone that belongs to this arm alone, which IK moves so the shoulder never tears.
-        /// </summary>
-        private static ArmChain ArmChainOf(Transform root, Transform hand, Transform otherHand, HashSet<Transform> armBones, PoseSampler sampler,
-            RigidPose gunIdle, WeaponRigData d)
-        {
-            if (hand == null)
-            {
-                return null;
-            }
-            Transform Ancestor(Transform from, float minDistance)
-            {
-                for (Transform a = from.parent; a != null && a != root; a = a.parent)
-                {
-                    if (Vector3.Distance(sampler.Idle(a).position, sampler.Idle(from).position) >= minDistance)
-                    {
-                        return a;
-                    }
-                }
-                return null;
-            }
-            Transform lower = Ancestor(hand, 0.12f);
-            Transform upper = lower != null ? Ancestor(lower, 0.12f) : null;
-            if (lower == null || upper == null)
-            {
-                return null;
-            }
-            Transform top = upper;
-            while (top.parent != null && top.parent != root && armBones.Contains(top.parent) && (otherHand == null || !otherHand.IsChildOf(top.parent)))
-            {
-                top = top.parent;
-            }
-            // Grasp geometry in hand-bone space, from the idle pose.
-            RigidPose handIdle = sampler.Idle(hand);
-            RigidPose handInv = handIdle.Inverse();
-            Vector3 palm = handInv.TransformPoint(PalmOf(hand, sampler));
-            Vector3 fingers = palm.sqrMagnitude > 1e-6f ? palm.normalized : Vector3.forward;
-            // The palm faces the gun it holds: the back of the hand points away from the grip / support point.
-            Vector3 toGun = handInv.TransformDirection(gunIdle.TransformPoint(d.MuzzlePoint * 0.5f + d.GripPoint * 0.5f) - handIdle.position);
-            Vector3 back = -Vector3.ProjectOnPlane(toGun, fingers);
-            back = back.sqrMagnitude > 1e-6f ? back.normalized : Vector3.up;
-            return new ArmChain
-            {
-                Root = WeaponRig.PathOf(root, top),
-                Upper = WeaponRig.PathOf(root, upper),
-                Lower = WeaponRig.PathOf(root, lower),
-                Hand = WeaponRig.PathOf(root, hand),
-                FingerDir = fingers,
-                BackDir = back,
-                PalmPoint = palm
-            };
-        }
-
-        private static float MaxBoltTravel(WeaponRigData d) => d.IsPistol ? 0.07f : 0.2f;
-
-        /// <summary>
-        /// Many rifles never move their bolt in the fire clip; their charging handle only moves in the reload.
-        /// It is the visible part near the receiver that goes straight back along the bore and returns home.
-        /// </summary>
-        private static Transform ChargingHandleFromReload(WeaponRigData d, Transform[] all, Dictionary<Transform, int> index, Transform root,
-            Transform gunBody, Transform muzzle, HashSet<Transform> armRelated, HashSet<Transform> gunBones, PoseSampler sampler, out Vector3 travel,
-            Transform exclude = null)
-        {
-            travel = Vector3.zero;
+            Transform slide = d.SlidePath != null ? WeaponRig.Resolve(root, d.SlidePath) : null;
             Transform best = null;
-            float bestScore = 0f;
+            Bounds bestBounds = default;
             foreach (Transform t in all)
             {
-                if (!IsPartCandidate(t, root, gunBody, muzzle, armRelated, gunBones) || !sampler.IdleVisible(t) || MagName.IsMatch(t.name))
+                if (!ChargingName.IsMatch(t.name) || MagName.IsMatch(t.name) || !IsPartCandidate(t, root, gunBody, muzzle, armRelated, gunBones))
                 {
                     continue;
                 }
-                if (exclude != null && (t == exclude || t.IsChildOf(exclude) || exclude.IsChildOf(t)))
+                // A handle on the bolt carrier already moves with the bolt (an AK's): nothing to add.
+                if (slide != null && (t == slide || t.IsChildOf(slide) || slide.IsChildOf(t)))
                 {
                     continue;
                 }
-                int i = index[t];
-                float m = sampler.ReloadMax[i];
-                Vector3 rest = sampler.RelIdle[i].position;
-                // Within the receiver area: bullpups carry the handle well ahead of the grip.
-                if (m < 0.015f || m > MaxBoltTravel(d) * 1.2f || Vector3.Distance(rest, d.GripPoint) > 0.6f)
+                // The topmost named part: its children (the handle's mesh) go with it.
+                if (best != null && t.IsChildOf(best))
                 {
                     continue;
                 }
-                Vector3[] traj = sampler.ReloadTrajectory[i];
-                float back = 0f, side = 0f;
-                int backStep = 0;
-                for (int k = 0; k < traj.Length; k++)
+                Bounds b = sampler.GunSpaceBoundsNear(t, gunIdle, 0.5f);
+                float length = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
+                if (length < 0.02f || length > 0.3f || Vector3.Distance(b.center, d.GripPoint) > 0.35f)
                 {
-                    Vector3 off = traj[k] - rest;
-                    float a = Vector3.Dot(off, -d.AimAxis);
-                    if (a > back)
-                    {
-                        back = a;
-                        backStep = k;
-                    }
-                    side = Mathf.Max(side, (off - -d.AimAxis * a).magnitude);
+                    continue; // no model of its own, the whole receiver, or far from the hands
                 }
-                // Came home, or is named like a handle, or ran dead straight along the bore (the clip may end
-                // before the handle returns).
-                bool cameHome = SlideName.IsMatch(t.name) || side < back * 0.2f;
-                for (int k = backStep + 1; k < traj.Length && !cameHome; k++)
+                if (best == null || best.IsChildOf(t))
                 {
-                    cameHome = (traj[k] - rest).magnitude < 0.02f;
-                }
-                if (!cameHome)
-                {
-                    continue; // went back and stayed: not a handle that was worked
-                }
-                if (back < 0.015f || side > back * 0.5f)
-                {
-                    continue; // must travel (mostly) straight back
-                }
-                float score = back * (SlideName.IsMatch(t.name) ? 2f : 1f);
-                if (score > bestScore)
-                {
-                    bestScore = score;
                     best = t;
-                    travel = -d.AimAxis * back;
+                    bestBounds = b;
                 }
             }
-            if (best != null)
-            {
-                // Climb while the parent moves the same way (handle + its mesh).
-                float m0 = sampler.ReloadMax[index[best]];
-                for (Transform p = best.parent; p != null && p != gunBody && p != root; p = p.parent)
-                {
-                    if (!index.TryGetValue(p, out int pi) || armRelated.Contains(p) || sampler.ReloadMax[pi] < m0 * 0.8f || MagName.IsMatch(p.name))
-                    {
-                        break;
-                    }
-                    best = p;
-                }
-            }
-            return best;
-        }
-
-        /// <summary>
-        /// When the slide/bolt is fully back and when it slams home, from the last rearward stroke that returns
-        /// home. A slide already locked back when the clip starts only gets a home time (slide release).
-        /// </summary>
-        private static void SlideKeyframes(Vector3[] trajectory, Vector3 rest, Vector3 travelDir, out float back, out float forward)
-        {
-            back = forward = -1f;
-            int n = trajectory.Length;
-            var along = new float[n];
-            float max = 0f;
-            for (int k = 0; k < n; k++)
-            {
-                float a = Vector3.Dot(trajectory[k] - rest, travelDir);
-                // Parts scaled to zero while hidden sample as NaN; they count as "at rest".
-                along[k] = float.IsNaN(a) || float.IsInfinity(a) ? 0f : a;
-                if (along[k] > max)
-                {
-                    max = along[k];
-                }
-            }
-            if (!(max >= 0.008f))
+            if (best == null)
             {
                 return;
             }
-            float low = max * 0.25f, high = max * 0.6f;
-            bool returned = false;
-            int i = 0;
-            while (i < n)
+            d.HandlePath = WeaponRig.PathOf(root, best);
+            d.HandleRestLocal = sampler.IdleLocalPosition(best);
+            d.HandleTravel = -d.AimAxis * 0.075f;
+            // The grip of the handle is its back end (an AR's T sits at the rear of the upper receiver).
+            float half = Mathf.Abs(Vector3.Dot(bestBounds.extents, new Vector3(Mathf.Abs(d.AimAxis.x), Mathf.Abs(d.AimAxis.y), Mathf.Abs(d.AimAxis.z))));
+            d.RackPoint = bestBounds.center - d.AimAxis * half * 0.8f;
+            if (d.SlidePath == null)
             {
-                if (along[i] < high)
+                d.RackFromHand = true;
+                d.SlideTravel = d.HandleTravel;
+            }
+            d.SlideMethod += $" + handle by name '{best.name}'";
+        }
+
+        /// <summary>
+        /// A rifle racked by its bolt alone (no charging handle of its own in the model): the grab zone was the bolt's centre,
+        /// inside the receiver (a CZ Bren 2's: "racking works, but the hitbox is inside the gun"). It goes out onto the
+        /// receiver's surface over the bolt once the model is measured, where a hand closes on something.
+        /// </summary>
+        private static void BoltInsideOnSurface(WeaponRigData d)
+        {
+            if (d.Handgun || d.Action != ActionType.SelfLoading || d.SlidePath == null || d.HandlePath != null || d.CarveHandle
+                || d.RackFromHand || d.SlideMethod == null || !d.SlideMethod.StartsWith("fire motion", StringComparison.Ordinal))
+            {
+                return;
+            }
+            d.RackOnSurface = true;
+        }
+
+        /// <summary>
+        /// A CZ Bren 2 whose model has its charging handle (a part named so, the knob in its slot on the left with its rod
+        /// and the bolt under it): the knob is the left-most part of that mesh. The name search above leaves it out (the bolt
+        /// is its child, and with its rod it is longer than a handle), and the hand was put 10 cm behind the knob.
+        /// </summary>
+        private static void SideKnobByName(WeaponRigData d, Transform[] all, Transform root, PoseSampler sampler, RigidPose gunIdle)
+        {
+            if (d.Handgun || d.Action != ActionType.SelfLoading || !Bren2Pattern.IsMatch(d.Key ?? ""))
+            {
+                return;
+            }
+            Vector3 left = -Vector3.Cross(d.Up.normalized, d.AimAxis.normalized).normalized;
+            RigidPose gunInv = gunIdle.Inverse();
+            foreach (Transform t in all)
+            {
+                if (!ChargingName.IsMatch(t.name) || MagName.IsMatch(t.name))
                 {
-                    i++;
                     continue;
                 }
-                int start = i;
-                while (start > 0 && along[start - 1] >= low)
+                MeshFilter mf = t.GetComponent<MeshFilter>();
+                if (mf == null || mf.sharedMesh == null || !mf.sharedMesh.isReadable || mf.sharedMesh.vertexCount == 0)
                 {
-                    start--;
+                    continue;
                 }
-                int end = i;
-                while (end < n && along[end] >= low)
+                Vector3[] v = mf.sharedMesh.vertices;
+                RigidPose idle = sampler.Idle(t);
+                Vector3 scale = t.lossyScale;
+                var pts = new Vector3[v.Length];
+                float most = float.MinValue;
+                for (int i = 0; i < v.Length; i++)
                 {
-                    end++;
+                    pts[i] = gunInv.TransformPoint(idle.TransformPoint(Vector3.Scale(v[i], scale)));
+                    most = Mathf.Max(most, Vector3.Dot(pts[i], left));
                 }
-                // Back within the clip's first moments = the crossfade into a locked-open pose, not a rack.
-                bool lockedAtStart = start * PoseSampler.Dt <= 0.15f;
-                float strokeMax = 0f;
-                for (int k = start; k < end; k++)
+                // The knob: the points within 12 mm of the left-most.
+                Vector3 sum = Vector3.zero;
+                int n = 0;
+                for (int i = 0; i < pts.Length; i++)
                 {
-                    strokeMax = Mathf.Max(strokeMax, along[k]);
+                    if (Vector3.Dot(pts[i], left) > most - 0.012f)
+                    {
+                        sum += pts[i];
+                        n++;
+                    }
                 }
-                int peak = start;
-                while (peak < end - 1 && along[peak] < strokeMax * 0.9f)
+                if (n == 0 || Vector3.Distance(sum / n, d.GripPoint) > 0.45f)
                 {
-                    peak++;
+                    continue;
                 }
-                float strokeBack = lockedAtStart ? -1f : (peak + 1) * PoseSampler.Dt;
-                if (end < n)
+                // On the knob itself: the band's point nearest its mean (the mean of a curved or hollow knob lay in the air
+                // beside it, CZ Bren 2 BR Raid; scouts, 2026-10-17).
+                Vector3 mean = sum / n;
+                Vector3 onKnob = mean;
+                float nearest = float.MaxValue;
+                for (int i = 0; i < pts.Length; i++)
                 {
-                    back = strokeBack;
-                    forward = (end + 1) * PoseSampler.Dt;
-                    returned = true;
+                    float d2 = (pts[i] - mean).sqrMagnitude;
+                    if (Vector3.Dot(pts[i], left) > most - 0.012f && d2 < nearest)
+                    {
+                        nearest = d2;
+                        onKnob = pts[i];
+                    }
                 }
-                else if (!returned)
-                {
-                    back = strokeBack;
-                }
-                i = Mathf.Max(end, i + 1);
+                d.SideKnob = onKnob;
+                d.HasSideKnob = true;
+                d.CarveFromPath = WeaponRig.PathOf(root, t);
+                return;
             }
         }
 
-        // ---- magazine ---------------------------------------------------------------------------------
+        /// <summary>CZ Bren 2 (805 Bren) by name: its charging handle sits on the left side at the front of the receiver.</summary>
+        private static readonly Regex Bren2Pattern = new Regex(@"(?<![a-z])(cz ?bren|bren ?2|cz ?805)(?![a-z0-9])", RegexOptions.IgnoreCase);
 
-        private static void AnalyzeMagazine(WeaponRigData d, Transform[] all, Dictionary<Transform, int> index, Transform root, Transform gunBody,
-            Transform muzzle, Transform slide, HashSet<Transform> armRelated, HashSet<Transform> gunBones, PoseSampler sampler, Weapon w)
+        /// <summary>
+        /// A CZ Bren 2's charging handle is not on its bolt: it sits on the left side of the receiver, at its front, ahead
+        /// of the magazine well. The model has no handle, so the grab zone was on the receiver over the internal bolt
+        /// (further back and on top): "still the wrong bolt pull-back zone". It goes to the handle's place, a little above
+        /// the bore on the left, put on the model's surface once it is measured; the bolt inside still moves with the hand.
+        /// </summary>
+        private static void ForwardSideHandle(WeaponRigData d)
         {
-            Transform mag = null;
-            bool toggles = false;
-            if (sampler.HasReload)
+            if (d.Handgun || d.IsMachineGun || d.Action != ActionType.SelfLoading || d.SlidePath == null || d.HandlePath != null
+                || !Bren2Pattern.IsMatch(d.Key ?? ""))
             {
-                // 1. Parts that travel during the reload.
-                float best = 0f;
+                return;
+            }
+            Vector3 aim = d.AimAxis.normalized;
+            Vector3 up = d.Up.normalized;
+            Vector3 left = -Vector3.Cross(up, aim).normalized;
+            Vector3 magCentre = d.MagSeat.TransformPoint(d.MagBounds.center);
+            float along = Vector3.Dot(magCentre - d.MuzzlePoint, aim) + 0.05f;
+            if (d.HasSupportPoint)
+            {
+                along = Mathf.Min(along, Vector3.Dot(d.SupportPoint - d.MuzzlePoint, aim) - 0.06f);
+            }
+            if (d.HasSideKnob)
+            {
+                // The model's own knob, cut out of the handle's mesh (not the receiver), comes back with the hand; the bolt
+                // under it moves with the stroke as before (Tasks 235: the hand was 10 cm behind the knob, the knob still).
+                d.RackPoint = d.SideKnob;
+                d.CarveHandle = true;
+                // On the knob's own tip, not snapped onto the receiver: BoltInsideOnSurface (run before) had asked for the snap,
+                // which moved the point 3.2-3.6 cm inboard, off the knob the carve cuts out (Bren hunt, 2026-10-19, task 302).
+                d.RackOnSurface = false;
+                d.SlideMethod += " + its own side handle (left, front of the receiver)";
+                return;
+            }
+            Vector3 bore = d.MuzzlePoint + aim * along;
+            d.RackPoint = bore + up * 0.015f + left * 0.03f;
+            d.RackOnSurface = true;
+            // A handle there that comes back with the hand: only the bolt inside moved, and the hand pulled at a smooth
+            // receiver ("the bolt is wrong", Tasks 235).
+            d.AddedHandle = true;
+            d.SlideMethod += " + handle added at the Bren 2's place (left, front of the receiver)";
+        }
+
+        /// <summary>
+        /// Open-bolt guns by name: their bolt rests back, cocked, and runs forward to fire, so a bolt held back at idle is
+        /// their real rest (the held-back rule flipped the PPSh-41's; rule review, 2026-10-17).
+        /// </summary>
+        private static readonly Regex OpenBoltName = new Regex(
+            @"ppsh|pps-?43|(?<![a-z])sten(?![a-z])|grease ?gun|greaser|(?<![a-z])m3a?1?(?![a-z0-9])|(?<![a-z])uzi|mp ?40|mp ?38|thompson|tommy|sterling|(?<![a-z])mac-?10|ingram|(?<![a-z])m60|(?<![a-z])pkm?(?![a-z])|(?<![a-z])rpk|(?<![a-z])mg ?42|(?<![a-z])mg ?3(?![0-9])|(?<![a-z])bren(?! ?2)|lewis|(?<![a-z])dp-?2?7?(?![a-z])|m249|minimi|negev",
+            RegexOptions.IgnoreCase);
+
+        /// <summary>AR-pattern rifles by name (M4/M16/AR-15/HK416/MK18/M733 and their kin).</summary>
+        private static readonly Regex ArPattern = new Regex(
+            // Not inside a word ("19m4mwii holo", "mk18riii" count, "gram4" does not), not a longer number ("m40", "m45").
+            @"(?<![a-z])(m4|m4a1|m16|ar-?15|ar-?10|hk ?416|hk ?417|m ?417|mr ?308|mr ?762|lmt ?308|mk ?18|mk ?12|m733|m727|xm177|car-?15|cqbr|urgi|sr-?25|m110|mcx|honey ?badger|ddm4|m27|g28|lvoa|k13)(?!\d)",
+            RegexOptions.IgnoreCase);
+
+        /// <summary>
+        /// An AR-pattern rifle is racked by its charging handle, at the top of the back of the upper receiver, pulled
+        /// straight back. Without a part of its own that moves, the rack point came from where the reload animation's hand
+        /// went, and many reloads slap the bolt catch on the side instead: the hand took the gun at the ejection port and
+        /// only the bolt slid in it, the charging handle never moved. Here the handle is cut out of the receiver at its
+        /// place and comes back with the hand (the bolt, if the model has one, moves with it).
+        /// </summary>
+        private static void ArChargingHandle(WeaponRigData d, Transform root, Transform gunBody, HashSet<Renderer> armRenderers)
+        {
+            if (d.Handgun || d.Action != ActionType.SelfLoading || d.HandlePath != null || d.IsMachineGun || !ArPattern.IsMatch(d.Key ?? ""))
+            {
+                return;
+            }
+            // (Also "... carrying the bolt": the closing bracket in the test sent that one to the estimate and an added knob;
+            // 255.B4-2.)
+            if (d.SlidePath != null && d.SlideMethod != null && d.SlideMethod.StartsWith("reload motion (charging handle", StringComparison.Ordinal))
+            {
+                // The model's own charging handle, found from the reload, already comes back with the hand, taken at its
+                // back end: the rule's place on the receiver (5 cm behind the grip) put the hand 3.3 cm from it, on an added
+                // knob, and the M4A1's own handle seemed not to move (user, 2026-10-16).
+                d.SlideMethod += " (AR-pattern: its own handle)";
+                return;
+            }
+            Vector3 boreAboveGrip = d.MuzzlePoint + d.AimAxis * Vector3.Dot(d.GripPoint - d.MuzzlePoint, d.AimAxis);
+            d.RackPoint = boreAboveGrip - d.AimAxis * 0.05f + d.Up * 0.03f;
+            if (UpperReceiverRear(d, root, gunBody, armRenderers, out float rear))
+            {
+                // The handle's T is the upper receiver's back end: measured there. 5 cm behind the grip point was on the
+                // buffer tube behind the receiver of the M417A2 and Suzuya's AR-15s (their grip point low on a slanted grip),
+                // 8 to 10 cm behind their handle, and the hand closed on air (game pictures and sandbox, 2026-10-18).
+                d.RackPoint = d.MuzzlePoint + d.AimAxis * (rear + 0.012f) + d.Up * 0.03f;
+                d.Notes += $"AR charging handle at the upper receiver's back end, {(Vector3.Dot(d.GripPoint - d.MuzzlePoint, d.AimAxis) - rear) * 100f:0.0} cm behind the grip point ";
+            }
+            else
+            {
+                // Said, as the other guesses are (the dump read "at the back of the receiver" for a point 5 cm behind the grip; sweep).
+                d.Notes += "AR charging handle guessed 5 cm behind the grip point, 3 cm over the bore (the receiver's mesh cannot be read) ";
+            }
+            d.RackOnSurface = true; // onto the top of the receiver once the model is measured
+            d.CarveHandle = true;
+            if (d.SlidePath == null)
+            {
+                d.RackFromHand = true;
+                d.SlideTravel = -d.AimAxis * 0.075f;
+            }
+            d.SlideMethod += " (AR-pattern: the charging handle at the back of the receiver)";
+        }
+
+        private static readonly Regex FrontGripName = new Regex(@"前握|fore_?grip|front_?grip|vert(ical)?_?grip|(^|[^a-z])vfg", RegexOptions.IgnoreCase);
+        private static readonly Regex PistolGripName = new Regex(@"握把|pistol_?grip", RegexOptions.IgnoreCase);
+
+        /// <summary>
+        /// The hands onto the grips the model names, when the animation's palm waits off them: the Panzerfaust 3's hands
+        /// hung 6 to 8 cm under its 铁拳3 握把 and 铁拳3 前握把 (game pictures, 2026-10-18). A pistol grip (握把, pistol grip,
+        /// grip) takes the grip point, a front grip (前握把, foregrip, vertical grip) the support point, when the palm is
+        /// more than 4 cm from that part: on its back face (the shooter's side) at its middle, 1.2 cm off it, where a palm
+        /// closes round it. A palm already on its grip, as on most guns, is left as it is. Launchers only, and only grips named
+        /// as such: for every gun and any "grip", the MK46's right hand went onto its vertical foregrip ("GRIP", 30 cm from
+        /// its pistol grip) and the MK18 RIS III's onto its Grip-N-Rip charging handle (export check, 2026-10-18).
+        /// </summary>
+        private static void HandsOnNamedGrips(WeaponRigData d, Transform[] all, HashSet<Transform> armRelated, PoseSampler sampler, RigidPose gunIdle)
+        {
+            if (d.Action != ActionType.SingleShot)
+            {
+                return;
+            }
+            bool Find(bool front, out Bounds box, out string name)
+            {
+                box = default;
+                name = null;
+                float best = float.MaxValue;
                 foreach (Transform t in all)
                 {
-                    if (!MagCandidate(t, root, gunBody, muzzle, slide, armRelated, gunBones))
+                    bool isFront = FrontGripName.IsMatch(t.name);
+                    if (front != isFront || !front && !PistolGripName.IsMatch(t.name) || armRelated.Contains(t)
+                        || Regex.IsMatch(t.name, @"charg|handle|bolt|knob|tape", RegexOptions.IgnoreCase)
+                        || t.GetComponent<Renderer>() == null || !ShownAtIdle(t, sampler))
                     {
                         continue;
                     }
-                    int i = index[t];
-                    float m = sampler.ReloadMax[i];
-                    if (m < 0.03f || m > 1.5f)
+                    Bounds b = sampler.GunSpaceBoundsWhere(t, gunIdle, x => x != t);
+                    float size = b.size.magnitude;
+                    if (size < 0.03f || size > 0.3f)
                     {
-                        continue; // still, or parked far away while hidden (belt links, spare rounds)
+                        continue; // a grip a hand holds (not a tape decal or the whole stock)
                     }
-                    Vector3 idlePos = sampler.RelIdle[i].position;
-                    bool nearGun = Vector3.Distance(idlePos, d.GripPoint) < 0.45f;
-                    bool visible = sampler.IdleVisible(t);
-                    float score = Mathf.Min(m, 0.4f) * (IsMagName(t.name) ? 3f : NotMagName.IsMatch(t.name) ? 0.3f : 1f) * (nearGun ? 1f : 0.2f) * (visible ? 1f : 0.3f);
-                    if (score > best)
+                    float dist = b.SqrDistance(front ? d.SupportPoint : d.GripPoint);
+                    if (dist < best)
                     {
-                        best = score;
-                        mag = t;
+                        best = dist;
+                        box = b;
+                        name = t.name;
                     }
                 }
-                if (mag != null)
+                return name != null;
+            }
+            Vector3 OnBack(Bounds b)
+            {
+                Vector3 a = new Vector3(Mathf.Abs(d.AimAxis.x), Mathf.Abs(d.AimAxis.y), Mathf.Abs(d.AimAxis.z));
+                return b.center - d.AimAxis * (Vector3.Dot(b.extents, a) + 0.012f);
+            }
+            if (Find(false, out Bounds grip, out string gripName))
+            {
+                float off = Mathf.Sqrt(grip.SqrDistance(d.GripPoint));
+                if (off > 0.04f)
                 {
-                    for (Transform p = mag.parent; p != null && p != gunBody && p != root; p = p.parent)
-                    {
-                        if (!index.TryGetValue(p, out int pi) || armRelated.Contains(p) || (slide != null && p == slide)
-                            || sampler.ReloadMax[pi] < sampler.ReloadMax[index[mag]] * 0.8f || LooksLikeAWeapon(p))
-                        {
-                            break;
-                        }
-                        mag = p;
-                    }
-                    d.MagMethod = "reload motion";
-                }
-
-                // 2. Parts the reload hides and shows again (swap-style animations).
-                if (mag == null)
-                {
-                    float bestHidden = 0f;
-                    foreach (Transform t in all)
-                    {
-                        if (!MagCandidate(t, root, gunBody, muzzle, slide, armRelated, gunBones) || !sampler.IdleVisible(t))
-                        {
-                            continue;
-                        }
-                        int i = index[t];
-                        if (Vector3.Distance(sampler.RelIdle[i].position, d.GripPoint) > 0.45f)
-                        {
-                            continue;
-                        }
-                        float hidden = HiddenSeconds(sampler.ReloadVisible[i]);
-                        float score = hidden * (IsMagName(t.name) ? 3f : NotMagName.IsMatch(t.name) ? 0.3f : 1f);
-                        if (hidden >= 0.15f && score > bestHidden)
-                        {
-                            bestHidden = score;
-                            mag = t;
-                        }
-                    }
-                    if (mag != null)
-                    {
-                        // Climb while the parent hides together with it.
-                        for (Transform p = mag.parent; p != null && p != gunBody && p != root; p = p.parent)
-                        {
-                            if (!index.TryGetValue(p, out int pi) || armRelated.Contains(p) || HiddenSeconds(sampler.ReloadVisible[pi]) < 0.15f || LooksLikeAWeapon(p))
-                            {
-                                break;
-                            }
-                            mag = p;
-                        }
-                        toggles = true;
-                        d.MagMethod = "reload visibility";
-                    }
+                    d.GripPoint = OnBack(grip);
+                    d.Notes += $"grip point onto '{gripName}' (the animation's palm was {off * 100f:0} cm off it) ";
                 }
             }
-            if (mag == null)
+            if (d.HasSupportPoint && Find(true, out Bounds fore, out string foreName))
             {
-                mag = FindMagByName(all, root, gunBody, muzzle, armRelated, gunBones);
-                if (mag != null && slide != null && (mag == slide || mag.IsChildOf(slide)))
+                float off = Mathf.Sqrt(fore.SqrDistance(d.SupportPoint));
+                if (off > 0.04f)
                 {
-                    mag = null;
+                    d.SupportPoint = OnBack(fore);
+                    d.Notes += $"support point onto '{foreName}' (the animation's palm was {off * 100f:0} cm off it) ";
                 }
-                float nameMagSize = mag != null ? sampler.LocalBounds(mag).size.magnitude : 0f;
-                if (nameMagSize > 1e-4f && nameMagSize < 0.05f)
-                {
-                    mag = null; // a shell casing or a screw by its name: no magazine is that small (an invisible well is used)
-                }
-                if (mag != null)
-                {
-                    d.MagMethod = "name '" + mag.name + "'";
-                }
-            }
-            if (mag == null)
-            {
-                if (d.Action == ActionType.SelfLoading || d.Action == ActionType.Manual && w.configuration.ammo > 1 && !w.configuration.advancedReload)
-                {
-                    d.Warnings.Add("no magazine found: insertion uses an invisible magazine well");
-                }
-                return;
-            }
-
-            int mi = index[mag];
-            d.MagazinePath = WeaponRig.PathOf(root, mag);
-            d.MagazineToggles = toggles;
-            d.MagazineIsSkinned = !HasRendererInSubtree(mag) && gunBones.Contains(mag);
-            if (d.MagMethod == "reload motion" && d.MagazineIsSkinned)
-            {
-                d.MagMethod = "reload motion (skinned bone)";
-            }
-            d.MagSeat = sampler.RelIdle[mi];
-            Vector3 eject = sampler.HasReload && !toggles ? sampler.FirstDir[mi] : Vector3.zero;
-            d.MagEjectAxis = eject.sqrMagnitude > 0.5f ? eject.normalized : -d.Up;
-            Bounds mb = sampler.LocalBounds(mag);
-            if (mb.size.sqrMagnitude > 1e-6f)
-            {
-                d.MagBounds = mb;
-                MagAxisFromShape(d, mb, eject.sqrMagnitude > 0.5f);
-            }
-
-            if (sampler.HasReload)
-            {
-                CollectMagazineParts(d, all, index, root, gunBody, muzzle, slide, mag, armRelated, gunBones, sampler, toggles);
-                MagKeyframes(d, all, index, root, gunBody, muzzle, slide, mag, armRelated, gunBones, sampler, toggles);
             }
         }
 
         /// <summary>
-        /// A box magazine leaves its well along its own length. The reload animation's first motion is often something
-        /// else (an AK magazine rocked forward off its front lug, a hand that tugs it sideways first), and an insert axis
-        /// taken from that tilts the magazine in the hand and makes it go in crooked. A clearly elongated magazine that
-        /// hangs below the gun uses its own long axis, pointing out of the gun; drums and boxes keep the animated one.
+        /// Where an AR's upper receiver ends at the back, along the bore from the muzzle (negative: behind it): from over the
+        /// receiver 5 cm ahead of the grip point, back along the gun's top (2.5 to 7 cm above the bore, within 2.5 cm of its
+        /// centre line) for as long as it goes on without a gap over 1.5 cm. Behind it are the buffer tube, lower than that, and
+        /// the stock past the gap. The parts as they stand (the sampler is gone by now), in the gun body's frame; meshes that
+        /// cannot be read leave it unmeasured.
         /// </summary>
-        private static void MagAxisFromShape(WeaponRigData d, Bounds local, bool animated)
+        private static bool UpperReceiverRear(WeaponRigData d, Transform root, Transform gunBody, HashSet<Renderer> armRenderers, out float rear)
         {
-            // Out of the gun means away from the bore, toward the side the magazine hangs on (below for almost every gun,
-            // above for a top-fed one). An animation whose first motion nudges the magazine up into the well before pulling
-            // it would otherwise send an ejected magazine up through the grip, where it never comes out.
-            Vector3 centreGun = d.MagSeat.TransformPoint(local.center);
-            Vector3 fromBore = Vector3.ProjectOnPlane(centreGun - d.MuzzlePoint, d.AimAxis);
-            Vector3 outward = fromBore.sqrMagnitude > 1e-4f ? fromBore.normalized : -d.Up;
-            // Only for a magazine that clearly hangs off the bore (shells and rockets load along it) and a pull that clearly
-            // points into the gun.
-            if (fromBore.magnitude > 0.025f && Vector3.Dot(d.MagEjectAxis, outward) < -0.2f)
-            {
-                d.MagEjectAxis = Vector3.Reflect(d.MagEjectAxis, outward).normalized;
-                d.Notes += "magazine pull pointed into the gun (turned around) ";
-            }
-
-            Vector3 s = local.size;
-            int longest = s.x >= s.y && s.x >= s.z ? 0 : s.y >= s.z ? 1 : 2;
-            float second = longest == 0 ? Mathf.Max(s.y, s.z) : longest == 1 ? Mathf.Max(s.x, s.z) : Mathf.Max(s.x, s.y);
-            if (s[longest] < 0.05f || s[longest] < second * 1.5f)
-            {
-                return; // short, a drum or a block: no reliable axis of its own
-            }
-            Vector3 axisLocal = Vector3.zero;
-            axisLocal[longest] = 1f;
-            Vector3 axis = (d.MagSeat.rotation * axisLocal).normalized;
-            if (Vector3.Dot(axis, outward) < 0f)
-            {
-                axis = -axis;
-            }
-            if (Vector3.Angle(axis, outward) > 60f)
-            {
-                return; // lies along the gun rather than hanging off it: trust the animation
-            }
-            if (animated && Vector3.Angle(axis, d.MagEjectAxis) > 8f)
-            {
-                d.Notes += $"magazine axis from its shape ({Vector3.Angle(axis, d.MagEjectAxis):0}° off the animated pull) ";
-            }
-            d.MagEjectAxis = axis;
-        }
-
-        /// <summary>How much of the seated magazine sticks out of the gun's own meshes along the eject axis.</summary>
-        private static void MeasureMagazineProtrusion(WeaponRigData d, Transform root, Transform gunBody, HashSet<Transform> armRelated,
-            HashSet<Renderer> armRenderers, HashSet<Transform> gunBones, PoseSampler sampler)
-        {
-            Transform mag = WeaponRig.Resolve(root, d.MagazinePath);
-            if (mag == null)
-            {
-                return;
-            }
-            if (d.MagazineIsSkinned)
-            {
-                return; // part of the gun's own skinned mesh: bounds cannot tell them apart
-            }
-            RigidPose gunIdle = sampler.Idle(gunBody);
-            var magParts = new List<Transform> { mag };
-            foreach (int[] path in d.MagazinePartPaths)
-            {
-                Transform part = WeaponRig.Resolve(root, path);
-                if (part != null)
-                {
-                    magParts.Add(part);
-                }
-            }
-            // The gun's own meshes only: under the gun body, or skinned to its bones; never arms, helpers or the magazine.
-            bool GunMesh(Transform t)
-            {
-                Renderer r = t.GetComponent<Renderer>();
-                if (r == null || !r.enabled || armRenderers.Contains(r) || armRelated.Contains(t) || !sampler.IdleVisible(t) || CameraName.IsMatch(t.name))
-                {
-                    return false;
-                }
-                if (magParts.Any(m => t == m || t.IsChildOf(m)))
-                {
-                    return false;
-                }
-                if (t.IsChildOf(gunBody))
-                {
-                    return true;
-                }
-                var smr = r as SkinnedMeshRenderer;
-                return smr != null && smr.bones != null && smr.bones.Any(b => b != null && (b == gunBody || gunBones.Contains(b) && !magParts.Any(m => b == m || b.IsChildOf(m))));
-            }
-            Bounds gun = sampler.GunSpaceBoundsWhere(root, gunIdle, t => !GunMesh(t));
-            // The magazine in gun space: its own meshes, or its measured bounds at the seat for skinned magazines.
-            Bounds mb = sampler.GunSpaceBounds(mag, gunIdle);
-            if (mb.size.sqrMagnitude < 1e-6f)
-            {
-                mb = new Bounds(d.MagSeat.TransformPoint(d.MagBounds.center), Vector3.zero);
-                foreach (Vector3 corner in Corners(d.MagBounds))
-                {
-                    mb.Encapsulate(d.MagSeat.TransformPoint(corner));
-                }
-            }
-            if (gun.size.sqrMagnitude < 1e-6f || mb.size.sqrMagnitude < 1e-6f)
-            {
-                return;
-            }
-            Vector3 e = d.MagEjectAxis.normalized;
-            float gunFar = MaxAlong(gun, e), magFar = MaxAlong(mb, e), magNear = -MaxAlong(mb, -e);
-            float length = Mathf.Max(1e-3f, magFar - magNear);
-            // Whole-mesh bounds also reach the stock and grip far from the well, and merged gun+magazine meshes
-            // enclose the magazine, so this is shown in the report but does not decide the kick (see MagKickRule).
-            d.MagProtrusion = Mathf.Clamp01((magFar - gunFar) / length);
-        }
-
-        private static readonly Regex DeepWellName = new Regex(@"vector|kriss", RegexOptions.IgnoreCase);
-
-        /// <summary>
-        /// A fresh magazine can knock the seated one out unless the well swallows it: pistols and magazine-in-grip
-        /// designs (the magazine top sits at the grip), and KRISS Vector-style long wells. Per-weapon overrides win.
-        /// </summary>
-        private static void MagKickRule(WeaponRigData d, Weapon w)
-        {
-            if (d.MagazinePath == null && d.Action != ActionType.SelfLoading)
-            {
-                return;
-            }
-            // Where the magazine is, not where its transform's pivot is (many rigs pivot every part at the gun's origin).
-            Vector3 magCentre = d.MagSeat.TransformPoint(d.MagBounds.center);
-            bool inGrip = Mathf.Abs(Vector3.Dot(magCentre - d.GripPoint, d.AimAxis)) < 0.05f;
-            string names = w.name + " " + (w.weaponEntry != null ? w.weaponEntry.name : "");
-            d.MagKickable = !d.IsPistol && !inGrip && !DeepWellName.IsMatch(names);
-        }
-
-        private static IEnumerable<Vector3> Corners(Bounds b)
-        {
-            for (int i = 0; i < 8; i++)
-            {
-                yield return b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
-            }
-        }
-
-        private static float MaxAlong(Bounds b, Vector3 dir)
-        {
-            float max = float.MinValue;
-            foreach (Vector3 c in Corners(b))
-            {
-                max = Mathf.Max(max, Vector3.Dot(c, dir));
-            }
-            return max;
-        }
-
-        private static bool MagCandidate(Transform t, Transform root, Transform gunBody, Transform muzzle, Transform slide,
-            HashSet<Transform> armRelated, HashSet<Transform> gunBones)
-        {
-            if (!IsPartCandidate(t, root, gunBody, muzzle, armRelated, gunBones))
+            rear = 0f;
+            if (gunBody == null || root == null)
             {
                 return false;
             }
-            if (SlideName.IsMatch(t.name) && !MagName.IsMatch(t.name))
+            RigidPose toGun = new RigidPose(gunBody.position, gunBody.rotation).Inverse();
+            Vector3 right = Vector3.Cross(d.Up, d.AimAxis).normalized;
+            float start = Vector3.Dot(d.GripPoint - d.MuzzlePoint, d.AimAxis) + 0.05f;
+            var along = new List<float>();
+            foreach (MeshFilter mf in root.GetComponentsInChildren<MeshFilter>(true))
             {
-                return false; // bolts, slides, charging handles
-            }
-            if (LooksLikeAWeapon(t))
-            {
-                return false; // akimbo: the second pistol moves in the reload too, but it is no magazine
-            }
-            for (Transform p = t.parent; p != null && p != root; p = p.parent)
-            {
-                if (SecondWeaponName.IsMatch(p.name) && !MagName.IsMatch(p.name))
-                {
-                    return false; // part of the other gun of a pair (even its own magazine is not this gun's)
-                }
-            }
-            return slide == null || (t != slide && !t.IsChildOf(slide) && !slide.IsChildOf(t));
-        }
-
-        private static readonly Regex SecondWeaponName = new Regex(@"dual|akimbo|off ?hand|second(ary)? ?(gun|pistol|weapon)", RegexOptions.IgnoreCase);
-        // Parts of a gun a magazine never has. ("Receiver" is left out: exported meshes are often named after the
-        // receiver asset they came from, magazines included.)
-        private static readonly Regex WeaponPartName = new Regex(@"slide|bolt|barrel|trigger|hammer|laser|muzzle", RegexOptions.IgnoreCase);
-
-        /// <summary>
-        /// A whole (second) weapon rather than a magazine: named as the other gun of a pair, or holding parts no magazine
-        /// has (a slide, barrel, trigger, laser...). Taking it for the magazine dropped the second pistol on every reload.
-        /// </summary>
-        private static bool LooksLikeAWeapon(Transform t)
-        {
-            if (SecondWeaponName.IsMatch(t.name) && !MagName.IsMatch(t.name))
-            {
-                return true;
-            }
-            // A whole gun has several such parts; one stray name (a mesh exported under a part's name) is not enough.
-            var kinds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (Transform c in t.GetComponentsInChildren<Transform>(true))
-            {
-                if (c == t || MagName.IsMatch(c.name))
+                Mesh m = mf.sharedMesh;
+                MeshRenderer mr = mf.GetComponent<MeshRenderer>();
+                if (m == null || !m.isReadable || m.vertexCount == 0 || mr == null || armRenderers.Contains(mr) || OpticName.IsMatch(mf.name))
                 {
                     continue;
                 }
-                foreach (Match m in WeaponPartName.Matches(c.name))
+                Vector3[] v = m.vertices;
+                int step = Mathf.Max(1, v.Length / 20000);
+                for (int i = 0; i < v.Length; i += step)
                 {
-                    kinds.Add(m.Value);
-                }
-            }
-            return kinds.Count >= 2;
-        }
-
-        private static float HiddenSeconds(bool[] visible)
-        {
-            if (visible == null)
-            {
-                return 0f;
-            }
-            int hidden = 0;
-            foreach (bool v in visible)
-            {
-                if (!v)
-                {
-                    hidden++;
-                }
-            }
-            return hidden * PoseSampler.Dt;
-        }
-
-        /// <summary>Separate objects that travel (or vanish) together with the magazine: rounds, follower, base plate.</summary>
-        private static void CollectMagazineParts(WeaponRigData d, Transform[] all, Dictionary<Transform, int> index, Transform root, Transform gunBody,
-            Transform muzzle, Transform slide, Transform mag, HashSet<Transform> armRelated, HashSet<Transform> gunBones, PoseSampler sampler, bool toggles)
-        {
-            int mi = index[mag];
-            Vector3[] magTraj = sampler.ReloadTrajectory[mi];
-            foreach (Transform t in all)
-            {
-                if (t == mag || t.IsChildOf(mag) || mag.IsChildOf(t) || !MagCandidate(t, root, gunBody, muzzle, slide, armRelated, gunBones))
-                {
-                    continue;
-                }
-                int i = index[t];
-                if (!sampler.IdleVisible(t) || Vector3.Distance(sampler.RelIdle[i].position, sampler.RelIdle[mi].position) > 0.15f)
-                {
-                    continue;
-                }
-                bool together;
-                if (toggles)
-                {
-                    together = HiddenSeconds(sampler.ReloadVisible[i]) >= 0.15f && SameHiddenWindows(sampler.ReloadVisible[i], sampler.ReloadVisible[mi]);
-                }
-                else
-                {
-                    if (sampler.ReloadMax[i] < 0.03f)
+                    Vector3 c = toGun.TransformPoint(mf.transform.TransformPoint(v[i])) - d.MuzzlePoint;
+                    float a = Vector3.Dot(c, d.AimAxis);
+                    float up = Vector3.Dot(c, d.Up);
+                    if (a <= start + 0.01f && a > start - 0.3f && up >= 0.025f && up <= 0.07f && Mathf.Abs(Vector3.Dot(c, right)) <= 0.025f)
                     {
-                        continue;
-                    }
-                    Vector3 offsetIdle = sampler.RelIdle[i].position - sampler.RelIdle[mi].position;
-                    float worst = 0f;
-                    Vector3[] traj = sampler.ReloadTrajectory[i];
-                    for (int k = 0; k < traj.Length; k++)
-                    {
-                        if (!sampler.ReloadVisible[i][k])
-                        {
-                            continue;
-                        }
-                        worst = Mathf.Max(worst, ((traj[k] - magTraj[k]) - offsetIdle).magnitude);
-                    }
-                    together = worst < 0.012f;
-                }
-                if (together)
-                {
-                    // Skip if an ancestor already made the list.
-                    bool covered = false;
-                    foreach (int[] p in d.MagazinePartPaths)
-                    {
-                        Transform other = WeaponRig.Resolve(root, p);
-                        if (other != null && t.IsChildOf(other))
-                        {
-                            covered = true;
-                            break;
-                        }
-                    }
-                    if (!covered)
-                    {
-                        d.MagazinePartPaths.Add(WeaponRig.PathOf(root, t));
+                        along.Add(a);
                     }
                 }
             }
-        }
-
-        private static bool SameHiddenWindows(bool[] a, bool[] b)
-        {
-            int mismatches = 0;
-            for (int k = 0; k < a.Length && k < b.Length; k++)
+            if (along.Count < 8)
             {
-                if (a[k] != b[k])
-                {
-                    mismatches++;
-                }
+                return false;
             }
-            return mismatches <= 3;
-        }
-
-        /// <summary>When in the mod's reload the magazine leaves and when one is seated again.</summary>
-        private static void MagKeyframes(WeaponRigData d, Transform[] all, Dictionary<Transform, int> index, Transform root, Transform gunBody,
-            Transform muzzle, Transform slide, Transform mag, HashSet<Transform> armRelated, HashSet<Transform> gunBones, PoseSampler sampler, bool toggles)
-        {
-            int mi = index[mag];
-            Vector3 seat = sampler.RelIdle[mi].position;
-            Vector3[] traj = sampler.ReloadTrajectory[mi];
-            bool[] vis = sampler.ReloadVisible[mi];
-            int steps = traj.Length;
-            d.ReloadDuration = steps * PoseSampler.Dt;
-
-            int outStep = -1;
-            for (int k = 0; k < steps; k++)
+            along.Sort();
+            along.Reverse(); // front to back
+            if (along[0] < start - 0.015f)
             {
-                bool gone = toggles ? !vis[k] : (traj[k] - seat).magnitude > 0.015f || !vis[k];
-                if (gone)
+                return false; // nothing on the receiver where the walk starts: not an AR's upper as expected
+            }
+            float at = along[0];
+            foreach (float a in along)
+            {
+                if (at - a > 0.015f)
                 {
-                    outStep = k;
                     break;
                 }
+                at = Mathf.Min(at, a);
             }
-            if (outStep < 0)
-            {
-                return;
-            }
-            d.TMagOut = (outStep + 1) * PoseSampler.Dt;
-
-            // Same magazine coming home (or reappearing)...
-            int peak = outStep;
-            float peakDist = 0f;
-            for (int k = outStep; k < steps; k++)
-            {
-                float dist = (traj[k] - seat).magnitude;
-                if (dist > peakDist)
-                {
-                    peakDist = dist;
-                    peak = k;
-                }
-            }
-            for (int k = toggles ? outStep : peak; k < steps; k++)
-            {
-                bool home = toggles ? vis[k] : vis[k] && (traj[k] - seat).magnitude < 0.008f;
-                if (home)
-                {
-                    d.TMagIn = (k + 1) * PoseSampler.Dt;
-                    return;
-                }
-            }
-            // ...or a second magazine arriving at the seat.
-            foreach (Transform t in all)
-            {
-                if (t == mag || t.IsChildOf(mag) || !MagCandidate(t, root, gunBody, muzzle, slide, armRelated, gunBones))
-                {
-                    continue;
-                }
-                int i = index[t];
-                if (sampler.ReloadMax[i] < 0.03f)
-                {
-                    continue;
-                }
-                Vector3[] other = sampler.ReloadTrajectory[i];
-                for (int k = outStep + 1; k < steps; k++)
-                {
-                    if (sampler.ReloadVisible[i][k] && (other[k] - seat).magnitude < 0.015f)
-                    {
-                        d.TMagIn = (k + 1) * PoseSampler.Dt;
-                        return;
-                    }
-                }
-            }
-        }
-
-        // ---- sounds -----------------------------------------------------------------------------------
-
-        /// <summary>
-        /// Binds the mod's own reload/fire sounds to manual actions by matching the time each sound plays in the
-        /// mod's animation to the time the matching part moves (mag leaves, mag seats, slide back, slide home).
-        /// </summary>
-        private static void BuildSoundMap(WeaponRigData d, PoseSampler sampler, Weapon w)
-        {
-            GameObject eventTarget = w.animator != null ? w.animator.gameObject : w.gameObject;
-            _bank = eventTarget.GetComponent<SoundBank>();
-            var keyframes = new List<KeyValuePair<MechSound, float>>();
-            if (d.TMagOut >= 0f) keyframes.Add(new KeyValuePair<MechSound, float>(MechSound.MagOut, d.TMagOut));
-            if (d.TMagIn >= 0f) keyframes.Add(new KeyValuePair<MechSound, float>(MechSound.MagIn, d.TMagIn));
-            if (d.TSlideBack >= 0f) keyframes.Add(new KeyValuePair<MechSound, float>(MechSound.SlideBack, d.TSlideBack));
-            if (d.TSlideForward >= 0f) keyframes.Add(new KeyValuePair<MechSound, float>(MechSound.SlideForward, d.TSlideForward));
-
-            var reloadCues = new List<SampledCue>(sampler.ReloadCues);
-            reloadCues.Sort((a, b) => a.Time.CompareTo(b.Time));
-            if (keyframes.Count > 0)
-            {
-                MatchCues(d, keyframes, reloadCues);
-            }
-            else if (reloadCues.Count > 0)
-            {
-                // No part motion to align with: the usual order is mag out, mag in, then the slide.
-                MechSound[] order = { MechSound.MagOut, MechSound.MagIn, MechSound.SlideBack, MechSound.SlideForward };
-                for (int i = 0; i < reloadCues.Count && i < order.Length; i++)
-                {
-                    AddCue(d, order[i], ToCue(reloadCues[i]));
-                }
-            }
-
-            // Fire animation: sounds at the shot stay with the shot; later ones are the action cycling.
-            foreach (SampledCue c in sampler.FireCues)
-            {
-                if (c.Time <= 0.1f)
-                {
-                    d.ShotCues.Add(ToCue(c));
-                }
-                else if (d.Action == ActionType.Manual)
-                {
-                    bool nearForward = d.TFireSlideForward >= 0f && Mathf.Abs(c.Time - d.TFireSlideForward) < Mathf.Abs(c.Time - Mathf.Max(0f, d.TFireSlideBack));
-                    MechSound kind = nearForward ? MechSound.SlideForward : MechSound.SlideBack;
-                    if (!d.Cues.ContainsKey(kind))
-                    {
-                        AddCue(d, kind, ToCue(c));
-                    }
-                }
-            }
-
-            // The single reload clip: slice it at the keyframes (never played whole in manual mode).
-            AudioClip clip = w.reloadAudio != null ? w.reloadAudio.clip : null;
-            if (clip != null && keyframes.Count > 0)
-            {
-                keyframes.Sort((a, b) => a.Value.CompareTo(b.Value));
-                for (int i = 0; i < keyframes.Count; i++)
-                {
-                    MechSound kind = keyframes[i].Key;
-                    if (d.Cues.ContainsKey(kind))
-                    {
-                        continue;
-                    }
-                    float t = keyframes[i].Value;
-                    float next = i + 1 < keyframes.Count ? keyframes[i + 1].Value : clip.length;
-                    float start = Mathf.Max(0f, t - 0.06f);
-                    float end = Mathf.Min(clip.length, Mathf.Min(next - 0.02f, t + 0.5f));
-                    AudioSlicing.Refine(clip, t, ref start, ref end);
-                    if (end - start >= 0.08f && start < clip.length)
-                    {
-                        AddCue(d, kind, new SoundCue { Kind = CueKind.ClipSlice, Clip = clip, Start = start, Length = end - start, SourceTime = t });
-                    }
-                }
-            }
-        }
-
-        private struct CueMatch
-        {
-            public float Cost;
-            public int Keyframe;
-            public int Cue;
-        }
-
-        /// <summary>
-        /// One sound per action: each keyframe gets the cue that best fits it. Sounds lead the motion they belong
-        /// to (the click comes as the part arrives), so a cue up to 0.6 s before a keyframe fits, while one after
-        /// it fits only within 0.15 s and costs more. Near ties go to the usual reload order.
-        /// </summary>
-        private static void MatchCues(WeaponRigData d, List<KeyValuePair<MechSound, float>> keyframes, List<SampledCue> cues)
-        {
-            const float lead = 0.6f, lag = 0.15f;
-            var matches = new List<CueMatch>();
-            for (int k = 0; k < keyframes.Count; k++)
-            {
-                for (int c = 0; c < cues.Count; c++)
-                {
-                    float early = keyframes[k].Value - cues[c].Time;
-                    if (early > lead || early < -lag)
-                    {
-                        continue;
-                    }
-                    float cost = early >= 0f ? early : -early * 2.5f;
-                    matches.Add(new CueMatch { Cost = cost + OrderRank(keyframes[k].Key) * 0.02f, Keyframe = k, Cue = c });
-                }
-            }
-            matches.Sort((a, b) => a.Cost.CompareTo(b.Cost));
-            var keyUsed = new bool[keyframes.Count];
-            var cueUsed = new bool[cues.Count];
-            foreach (CueMatch m in matches)
-            {
-                if (keyUsed[m.Keyframe] || cueUsed[m.Cue])
-                {
-                    continue;
-                }
-                keyUsed[m.Keyframe] = cueUsed[m.Cue] = true;
-                AddCue(d, keyframes[m.Keyframe].Key, ToCue(cues[m.Cue]));
-            }
-        }
-
-        private static int OrderRank(MechSound kind)
-        {
-            switch (kind)
-            {
-                case MechSound.MagOut: return 0;
-                case MechSound.MagIn: return 1;
-                case MechSound.SlideForward: return 2;
-                default: return 3;
-            }
-        }
-
-        /// <summary>The weapon whose sound bank events are being resolved (set by BuildSoundMap).</summary>
-        [ThreadStatic] private static SoundBank _bank;
-
-        private static SoundCue ToCue(SampledCue c)
-        {
-            if (c.AudioObjectPath != null)
-            {
-                return new SoundCue { Kind = CueKind.AudioObject, Path = c.AudioObjectPath, SourceTime = c.Time };
-            }
-            var cue = new SoundCue
-            {
-                Kind = CueKind.Event,
-                Function = c.Function,
-                IntParameter = c.IntParameter,
-                FloatParameter = c.FloatParameter,
-                StringParameter = c.StringParameter,
-                SourceTime = c.Time
-            };
-            // Animation events reach every component on the animator's object; its SoundBank holds the clips.
-            if (_bank != null && _bank.clips != null && _bank.clips.Length > 0)
-            {
-                if (c.Function == "PlaySoundBank")
-                {
-                    if (c.IntParameter >= 0 && c.IntParameter < _bank.clips.Length && _bank.clips[c.IntParameter] != null)
-                    {
-                        cue.Clips = new[] { _bank.clips[c.IntParameter] };
-                    }
-                }
-                else if (c.Function == "PlayRandom" || c.Function == "PlayNext")
-                {
-                    var clips = new List<AudioClip>();
-                    foreach (AudioClip clip in _bank.clips)
-                    {
-                        if (clip != null)
-                        {
-                            clips.Add(clip);
-                        }
-                    }
-                    cue.Clips = clips.Count > 0 ? clips.ToArray() : null;
-                }
-                cue.Volume = _bank.clipVolume;
-            }
-            return cue;
-        }
-
-        private static void AddCue(WeaponRigData d, MechSound kind, SoundCue cue)
-        {
-            if (!d.Cues.TryGetValue(kind, out List<SoundCue> list))
-            {
-                list = new List<SoundCue>();
-                d.Cues[kind] = list;
-            }
-            list.Add(cue);
-        }
-
-        // ---- shared helpers ---------------------------------------------------------------------------
-
-        /// <summary>Fills in grab points for parts that were not found so every interaction still works.</summary>
-        private static void FinishVirtualParts(WeaponRigData d)
-        {
-            if (d.SlidePath == null && !d.RackFromHand)
-            {
-                d.RackPoint = d.Action == ActionType.Manual && d.HasSupportPoint && !d.IsPistol
-                    ? d.SupportPoint
-                    : d.GripPoint + d.Up * (d.IsPistol ? 0.07f : 0.08f) + d.AimAxis * (d.IsPistol ? -0.02f : 0.03f);
-                d.SlideTravel = -d.AimAxis * (d.IsPistol ? 0.035f : 0.07f);
-            }
-            if (d.MagazinePath == null)
-            {
-                Vector3 seat = d.Action == ActionType.SingleShot
-                    ? d.MuzzlePoint - d.AimAxis * 0.05f
-                    : d.GripPoint + d.AimAxis * (d.IsPistol ? 0.0f : 0.1f) - d.Up * (d.IsPistol ? 0.02f : 0.05f);
-                d.MagSeat = new RigidPose(seat, Quaternion.LookRotation(d.AimAxis, d.Up));
-                d.MagEjectAxis = d.Action == ActionType.SingleShot ? d.AimAxis : -d.Up;
-            }
-            d.LockOnEmpty = d.Action == ActionType.SelfLoading && (d.SlidePath != null || d.IsPistol);
-            if (d.Action == ActionType.BreakOpen)
-            {
-                d.Warnings.RemoveAll(w => w.StartsWith("no moving slide/bolt", StringComparison.Ordinal));
-            }
-        }
-
-        private static void CheckSanity(WeaponRigData d, Transform root, Transform gunBody, HashSet<Transform> armRelated)
-        {
-            float gripToMuzzle = Vector3.Distance(d.GripPoint, d.MuzzlePoint);
-            if (gripToMuzzle > 2f)
-            {
-                d.Warnings.Add($"grip is {gripToMuzzle:0.0} m from the muzzle (very large model or misplaced muzzle)");
-            }
-            if (Vector3.Dot(d.MuzzlePoint - d.GripPoint, d.AimAxis) < -0.05f && d.Action != ActionType.Melee && d.Action != ActionType.Throwable)
-            {
-                d.Warnings.Add("muzzle sits behind the grip along the barrel axis (check muzzle placement)");
-            }
-            if (Vector3.Distance(d.MagSeat.position, d.GripPoint) > 0.6f && d.MagazinePath != null)
-            {
-                d.Warnings.Add("magazine sits far from the grip; the detected part may be wrong");
-            }
-        }
-
-        private static bool HasOwnRenderer(Transform t) => t.GetComponent<Renderer>() != null;
-
-        private static bool HasRendererInSubtree(Transform t) =>
-            t.GetComponentInChildren<MeshRenderer>(true) != null || t.GetComponentInChildren<SkinnedMeshRenderer>(true) != null;
-
-        private static bool IsPartCandidate(Transform t, Transform root, Transform gunBody, Transform muzzle,
-            HashSet<Transform> armRelated, HashSet<Transform> gunBones)
-        {
-            if (t == root || t == gunBody || armRelated.Contains(t) || gunBody.IsChildOf(t) || CameraName.IsMatch(t.name))
-            {
-                return false;
-            }
-            if (muzzle != null && muzzle != gunBody && (t == muzzle || t.IsChildOf(muzzle)))
-            {
-                return false;
-            }
-            if (t.GetComponent<ParticleSystem>() != null || t.GetComponent<Camera>() != null || t.GetComponent<Light>() != null
-                || t.GetComponent<AudioSource>() != null && !HasRendererInSubtree(t))
-            {
-                return false;
-            }
-            if (t.parent == root && !gunBones.Contains(t) && !MagName.IsMatch(t.name) && !SlideName.IsMatch(t.name))
-            {
-                return false; // loose helper meshes at the rig root ("Cube", shadow casters) follow the rig, not the gun
-            }
-            // Either it carries a mesh, or it is a bone that deforms the (skinned) gun mesh.
-            return HasRendererInSubtree(t) || gunBones.Contains(t);
-        }
-
-        private static Transform FindMagByName(Transform[] all, Transform root, Transform gunBody, Transform muzzle,
-            HashSet<Transform> armRelated, HashSet<Transform> gunBones)
-        {
-            foreach (Transform t in all)
-            {
-                if (IsMagName(t.name) && IsPartCandidate(t, root, gunBody, muzzle, armRelated, gunBones))
-                {
-                    return t;
-                }
-            }
-            return null;
-        }
-
-        private static Transform FindByName(Transform[] all, Regex rx, Transform root, Transform gunBody, Transform muzzle,
-            HashSet<Transform> armRelated, HashSet<Transform> gunBones)
-        {
-            foreach (Transform t in all)
-            {
-                if (rx.IsMatch(t.name) && IsPartCandidate(t, root, gunBody, muzzle, armRelated, gunBones))
-                {
-                    return t;
-                }
-            }
-            return null;
-        }
-
-        /// <summary>Weapons without a configured muzzle: the mesh with the largest extent hosts the barrel.</summary>
-        /// <summary>
-        /// Samples the animations relative to <paramref name="gunBody"/>. When the muzzle turns relative to it
-        /// (the gun model is animated inside a static holder, e.g. tilted for the reload or kicked up by the fire
-        /// clip), the holder is not the gun: sample again one level closer to the muzzle.
-        /// </summary>
-        private static PoseSampler SampleFromRigidBody(Weapon w, Transform[] all, Dictionary<Transform, int> index, Transform muzzle,
-            Transform gripHand, bool canSample, ActionType action, HashSet<Renderer> armRenderers, ref Transform gunBody, out bool sampled)
-        {
-            for (int attempt = 0; ; attempt++)
-            {
-                var sampler = new PoseSampler(w, all, index, gunBody);
-                sampled = canSample && sampler.Run(action, w.configuration);
-                if (!sampled || attempt >= 4 || gunBody == muzzle || !muzzle.IsChildOf(gunBody) || !index.TryGetValue(muzzle, out int mi))
-                {
-                    return sampler;
-                }
-                bool turnsInFire = sampler.FireRotMax[mi] > 10f;
-                bool turnsInReload = sampler.HasReload && sampler.ReloadRotMax[mi] > 15f;
-                if (!turnsInFire && !turnsInReload)
-                {
-                    return sampler;
-                }
-                Transform next = muzzle;
-                while (next.parent != null && next.parent != gunBody)
-                {
-                    next = next.parent;
-                }
-                // Whose side is the shooting hand on? It holds the gun: if it moves with the turning part, that part is
-                // the gun tilting inside a holder; if it stays with the holder, the turning part is a hinge (break-open
-                // barrels, a cylinder crane, a feed cover) and the holder is the gun.
-                bool gunTurns;
-                if (gripHand != null && index.TryGetValue(gripHand, out int hi))
-                {
-                    float handMoves = Mathf.Max(turnsInFire ? sampler.FireMax[hi] : 0f, turnsInReload ? sampler.ReloadMax[hi] : 0f);
-                    gunTurns = handMoves > 0.05f;
-                }
-                else
-                {
-                    gunTurns = !HasMeshOutside(gunBody, next, armRenderers);
-                }
-                if (!gunTurns)
-                {
-                    return sampler;
-                }
-                sampler.Dispose();
-                gunBody = next;
-            }
-        }
-
-        private static bool HasMeshOutside(Transform holder, Transform child, HashSet<Renderer> armRenderers)
-        {
-            foreach (Renderer r in holder.GetComponentsInChildren<Renderer>(true))
-            {
-                if ((r is MeshRenderer || r is SkinnedMeshRenderer) && !armRenderers.Contains(r) && !r.transform.IsChildOf(child))
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        /// <summary>
-        /// Whether the "third-person" subtree is in fact the visible first-person gun: a real third-person model is a
-        /// copy, so a comparable amount of gun mesh exists outside it. When (almost) all the non-arm mesh lives in that
-        /// subtree, it is the gun, even if the mod keeps its muzzle on a separate branch.
-        /// </summary>
-        private static bool HoldsTheOnlyGunModel(Weapon w, Transform root, Transform tp, HashSet<Transform> armBones)
-        {
-            long inside = 0, outside = 0;
-            foreach (Renderer r in root.GetComponentsInChildren<Renderer>(true))
-            {
-                if (r == w.arms || r is ParticleSystemRenderer || r is LineRenderer || r is TrailRenderer || !ShownAtRest(r, root))
-                {
-                    continue; // a real third-person copy is hidden in first person: only what is drawn counts
-                }
-                Mesh mesh;
-                if (r is SkinnedMeshRenderer smr)
-                {
-                    mesh = smr.sharedMesh;
-                    if (smr.bones != null && smr.bones.Length > 0 && smr.bones.All(b => b == null || armBones.Contains(b)))
-                    {
-                        continue; // an arms mesh (a gun skinned to the arms' skeleton has gun bones of its own)
-                    }
-                }
-                else
-                {
-                    MeshFilter mf = r.GetComponent<MeshFilter>();
-                    mesh = mf != null ? mf.sharedMesh : null;
-                }
-                if (mesh == null)
-                {
-                    continue;
-                }
-                if (r.transform.IsChildOf(tp))
-                {
-                    inside += mesh.vertexCount;
-                }
-                else
-                {
-                    outside += mesh.vertexCount;
-                }
-            }
-            return inside > 0 && outside * 4 < inside;
-        }
-
-        /// <summary>Enabled and on an active branch up to the weapon root (works on prefabs outside any scene too).</summary>
-        private static bool ShownAtRest(Renderer r, Transform root)
-        {
-            if (!r.enabled)
-            {
-                return false;
-            }
-            for (Transform t = r.transform; t != null && t != root; t = t.parent)
-            {
-                if (!t.gameObject.activeSelf)
-                {
-                    return false;
-                }
-            }
+            rear = at;
             return true;
-        }
-
-        private static bool OnArmChain(Transform b, Transform root, HashSet<Transform> named, HashSet<Transform> gunChain)
-        {
-            if (named.Count == 0)
-            {
-                // Unnamed skeleton (Bone, Bone.001...): trust the arms mesh except for the gun's own bones.
-                return !gunChain.Contains(b) && !MagName.IsMatch(b.name) && !SlideName.IsMatch(b.name);
-            }
-            if (gunChain.Contains(b) || MagName.IsMatch(b.name) || SlideName.IsMatch(b.name))
-            {
-                return false;
-            }
-            for (Transform p = b.parent; p != null && p != root; p = p.parent)
-            {
-                if (named.Contains(p))
-                {
-                    return true; // finger, twist or helper bone below an arm bone
-                }
-                if (gunChain.Contains(p))
-                {
-                    break; // a bone under the gun, even if the gun hangs from a hand
-                }
-            }
-            foreach (Transform c in b.GetComponentsInChildren<Transform>(true))
-            {
-                if (c != b && named.Contains(c))
-                {
-                    return true; // shoulder / upper-arm bone above a named hand
-                }
-            }
-            return false;
-        }
-
-        /// <summary>
-        /// The bone that carries the gun mesh: for a skinned gun the topmost of its non-arm bones, otherwise the
-        /// largest non-arm mesh climbed to its topmost non-arm ancestor.
-        /// </summary>
-        private static Transform GunMeshHost(Transform root, HashSet<Transform> armRelated, HashSet<Transform> armBones, HashSet<Renderer> armRenderers)
-        {
-            Transform best = null;
-            float bestSize = 0f;
-            foreach (SkinnedMeshRenderer smr in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
-            {
-                if (armRenderers.Contains(smr) || smr.bones == null || smr.sharedMesh == null)
-                {
-                    continue;
-                }
-                // The gun's own root bone: the non-arm bone that parents the most other gun bones (a lone helper
-                // such as a sight or camera bone at the same depth parents none).
-                var gunSet = new List<Transform>();
-                foreach (Transform b in smr.bones)
-                {
-                    if (b != null && !armBones.Contains(b) && !armRelated.Contains(b))
-                    {
-                        gunSet.Add(b);
-                    }
-                }
-                Transform top = null;
-                int topCount = 0, topDepth = int.MaxValue;
-                foreach (Transform b in gunSet)
-                {
-                    int count = 0;
-                    foreach (Transform other in gunSet)
-                    {
-                        if (other.IsChildOf(b))
-                        {
-                            count++;
-                        }
-                    }
-                    int depth = Depth(b, root);
-                    if (count > topCount || count == topCount && depth < topDepth)
-                    {
-                        top = b;
-                        topCount = count;
-                        topDepth = depth;
-                    }
-                }
-                if (top == null)
-                {
-                    continue;
-                }
-                float size = smr.sharedMesh.bounds.size.magnitude;
-                if (size > bestSize)
-                {
-                    bestSize = size;
-                    best = top;
-                }
-            }
-            if (best != null)
-            {
-                return best;
-            }
-            foreach (MeshFilter mf in root.GetComponentsInChildren<MeshFilter>(true))
-            {
-                Renderer mr = mf.GetComponent<Renderer>();
-                if (mf.sharedMesh == null || armRelated.Contains(mf.transform) || mr != null && armRenderers.Contains(mr))
-                {
-                    continue;
-                }
-                float size = Vector3.Scale(mf.sharedMesh.bounds.size, mf.transform.lossyScale).magnitude;
-                if (size > bestSize)
-                {
-                    bestSize = size;
-                    best = mf.transform;
-                }
-            }
-            if (best != null)
-            {
-                while (best.parent != null && best.parent != root && !armRelated.Contains(best.parent))
-                {
-                    best = best.parent;
-                }
-            }
-            return best;
-        }
-
-        private static int Depth(Transform t, Transform root)
-        {
-            int depth = 0;
-            for (Transform p = t; p != null && p != root; p = p.parent)
-            {
-                depth++;
-            }
-            return depth;
-        }
-
-        private static Transform GeometricMuzzleHost(Transform root, HashSet<Transform> armRelated)
-        {
-            Transform best = null;
-            float bestSize = 0f;
-            foreach (MeshFilter mf in root.GetComponentsInChildren<MeshFilter>(true))
-            {
-                if (mf.sharedMesh == null || armRelated.Contains(mf.transform))
-                {
-                    continue;
-                }
-                float size = Vector3.Scale(mf.sharedMesh.bounds.size, mf.transform.lossyScale).magnitude;
-                if (size > bestSize)
-                {
-                    bestSize = size;
-                    best = mf.transform;
-                }
-            }
-            return best;
-        }
-
-        /// <summary>Barrel direction for meshes without a muzzle: the mesh's longest axis, signed toward the weapon's forward.</summary>
-        private static Vector3 GeometricAxis(Transform root, Transform gunBody, HashSet<Transform> armRelated, PoseSampler sampler, RigidPose gunIdle)
-        {
-            Vector3 forwardGun = gunIdle.InverseTransformDirection(sampler.Idle(root).Forward);
-            MeshFilter mf = gunBody.GetComponent<MeshFilter>();
-            if (mf == null || mf.sharedMesh == null)
-            {
-                return forwardGun.normalized;
-            }
-            Vector3 size = Vector3.Scale(mf.sharedMesh.bounds.size, gunBody.lossyScale);
-            Vector3 axis = size.x >= size.y && size.x >= size.z ? Vector3.right : size.y >= size.z ? Vector3.up : Vector3.forward;
-            return Vector3.Dot(axis, forwardGun) < 0f ? -axis : axis;
-        }
-
-        private static Transform FindHand(HashSet<Transform> armBones, bool right)
-        {
-            Transform best = null;
-            int bestScore = 0;
-            foreach (Transform b in armBones)
-            {
-                string n = Regex.Replace(b.name.ToLowerInvariant(), "[^a-z]", " ").Trim();
-                if (!n.Contains("hand") || FingerName.IsMatch(n))
-                {
-                    continue;
-                }
-                bool isRight = Regex.IsMatch(n, @"(^r\b|\br$|right|\bhand r\b|hand r$|^r hand)") || n.EndsWith(" r");
-                bool isLeft = Regex.IsMatch(n, @"(^l\b|\bl$|left|\bhand l\b|hand l$|^l hand)") || n.EndsWith(" l");
-                if (right ? !isRight : !isLeft)
-                {
-                    continue;
-                }
-                // Prefer the bone that actually has finger children (the real hand, not a twist helper).
-                int score = 1;
-                foreach (Transform c in b)
-                {
-                    if (FingerName.IsMatch(c.name) || c.name.ToLowerInvariant().Contains("thumb"))
-                    {
-                        score++;
-                    }
-                }
-                if (score > bestScore)
-                {
-                    bestScore = score;
-                    best = b;
-                }
-            }
-            return best;
-        }
-
-        /// <summary>Palm centre ≈ halfway between the hand bone and its finger roots.</summary>
-        private static Vector3 PalmOf(Transform hand, PoseSampler sampler)
-        {
-            Vector3 handPos = sampler.Idle(hand).position;
-            Vector3 sum = Vector3.zero;
-            int n = 0;
-            foreach (Transform c in hand)
-            {
-                if (FingerName.IsMatch(c.name))
-                {
-                    sum += sampler.Idle(c).position;
-                    n++;
-                }
-            }
-            return n > 0 ? Vector3.Lerp(handPos, sum / n, 0.55f) : handPos;
-        }
-
-        private static bool _eyeResolved;
-        private static bool _eyeValid;
-        private static Vector3 _eyeInRoot;
-
-        /// <summary>
-        /// Where the game camera sits in a weapon root's space at rest, from the player prefab: weapons hang under
-        /// shoulderParent/weaponParent below the camera parent. Prefab values are the rest offsets (no sway), and
-        /// using the prefab means analysis works from the main menu with no player spawned.
-        /// </summary>
-        private static bool TryEyeInRoot(out Vector3 eye)
-        {
-            if (!_eyeResolved)
-            {
-                try
-                {
-                    GameObject prefab = GameManager.instance != null ? GameManager.instance.playerPrefab : null;
-                    // Only remember the answer once the game is far enough along to give one.
-                    _eyeResolved = prefab != null || LocalPlayer.controller != null;
-                    PlayerFpParent fp = prefab != null ? prefab.GetComponentInChildren<PlayerFpParent>(true) : null;
-                    if (fp == null && LocalPlayer.controller != null)
-                    {
-                        fp = LocalPlayer.controller.fpParent;
-                    }
-                    Transform camParent = fp != null ? fp.fpCameraParent : null;
-                    Transform weaponParent = fp != null ? fp.weaponParent : null;
-                    if (camParent != null && weaponParent != null && weaponParent.IsChildOf(camParent))
-                    {
-                        var path = new List<Transform>();
-                        for (Transform t = weaponParent; t != null && t != camParent; t = t.parent)
-                        {
-                            path.Add(t);
-                        }
-                        path.Reverse();
-                        RigidPose chain = RigidPose.Identity;
-                        foreach (Transform t in path)
-                        {
-                            chain = chain.Multiply(RigidPose.LocalOf(t));
-                        }
-                        Vector3 camLocal = fp.fpCamera != null && fp.fpCamera.transform.parent == camParent ? fp.fpCamera.transform.localPosition : Vector3.zero;
-                        _eyeInRoot = chain.InverseTransformPoint(camLocal);
-                        _eyeValid = true;
-                    }
-                }
-                catch (Exception e)
-                {
-                    Log.Debug("Eye point from the player prefab failed: " + e.Message);
-                }
-            }
-            eye = _eyeInRoot;
-            return _eyeValid;
         }
     }
 }

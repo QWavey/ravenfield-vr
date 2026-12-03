@@ -58,9 +58,11 @@ namespace RavenfieldVR.UI
 
         public void Close() => _root.SetActive(false);
 
-        public void Update()
+        public void Update(bool pressing)
         {
-            if (IsOpen && Time.unscaledTime - _lastBuild > RebuildSeconds)
+            // Not while the laser holds a press: the rows rebuilt under it, its Press button was gone at the release and the tap
+            // never went out (round-7 scout).
+            if (IsOpen && !pressing && Time.unscaledTime - _lastBuild > RebuildSeconds)
             {
                 Rebuild(force: false);
             }
@@ -85,7 +87,7 @@ namespace RavenfieldVR.UI
             }
             _height = 24f;
             Label("Mod keys", 36, FontStyle.Bold, UiKit.TextColor, 52f);
-            Label("Keys that weapon and mutator scripts are listening for. Press one to send it to that script.", 19, FontStyle.Normal, UiKit.MutedText, 34f);
+            Label("Keys that weapon and mutator scripts are listening for. Press one to send it to that script.", 19, FontStyle.Normal, UiKit.MutedText, 56f); // (two lines: at 34 the second was cut off)
 
             Section(weapon != null ? "This weapon: " + StripTags(weapon.name) : "This weapon");
             if (weaponKeys.Count == 0)
@@ -94,7 +96,7 @@ namespace RavenfieldVR.UI
             }
             foreach (ScriptKey k in weaponKeys)
             {
-                KeyRow(k, k.Label);
+                KeyRow(k, k.Label, weapon);
             }
 
             Section("Mutators and other mods");
@@ -102,8 +104,15 @@ namespace RavenfieldVR.UI
             {
                 Label("No mutator or mod script reads a key right now.", 20, FontStyle.Italic, UiKit.MutedText, 46f);
             }
+            int shown = 0;
             foreach (ScriptKey k in otherKeys)
             {
+                // (The panel does not scroll: with no end to the rows it grew past the view, its Close button with it.)
+                if (shown++ == MaxOtherRows)
+                {
+                    Label((otherKeys.Count - MaxOtherRows) + " more not shown.", 20, FontStyle.Italic, UiKit.MutedText, 46f);
+                    break;
+                }
                 string owner = k.Script != null ? StripTags(k.Script.behaviour ?? k.Script.name) : "";
                 KeyRow(k, k.Purpose == ScriptKeyPurpose.Other ? k.Label : $"{k.Label} · {owner}");
             }
@@ -149,6 +158,8 @@ namespace RavenfieldVR.UI
             return rt;
         }
 
+        private const int MaxOtherRows = 12;
+
         private void Label(string text, int size, FontStyle style, Color color, float height)
         {
             RectTransform row = Row(height);
@@ -172,10 +183,13 @@ namespace RavenfieldVR.UI
             _height += 4f;
         }
 
-        private void KeyRow(ScriptKey key, string label)
+        /// <summary>A key's row with its Press button; <paramref name="onWeapon"/> is the weapon a weapon's own key is on (null for the others).</summary>
+        private void KeyRow(ScriptKey key, string label, Weapon onWeapon = null)
         {
             RectTransform row = Row(UiKit.RowHeight);
-            Text t = UiKit.MakeText(row, label, 22, FontStyle.Normal, UiKit.TextColor, TextAnchor.MiddleLeft);
+            // (Held to what fits before the key: a mod's long behaviour name ran under the key text; UI scout, 2026-12-01.)
+            string shown = label != null && label.Length > 40 ? label.Substring(0, 39) + "…" : label;
+            Text t = UiKit.MakeText(row, shown, 22, FontStyle.Normal, UiKit.TextColor, TextAnchor.MiddleLeft);
             UiKit.Stretch(t.rectTransform, 34f, 330f);
             Text k = UiKit.MakeText(row, key.KeyLabel, 22, FontStyle.Bold, UiKit.Accent, TextAnchor.MiddleRight);
             RectTransform kr = k.rectTransform;
@@ -189,6 +203,14 @@ namespace RavenfieldVR.UI
                 if (target.Script == null)
                 {
                     return; // the script went away (weapon switched) before the list refreshed: never broadcast
+                }
+                Weapon now = GameContext.PlayerActor != null ? GameContext.PlayerActor.activeWeapon : null;
+                if (onWeapon != null && now != onWeapon)
+                {
+                    // A row of the weapon held before the switch (the list refreshes every 0.75 s): its key went to the holstered
+                    // weapon's script, with the press felt (squad UI scout, 2026-10-22). The list is the current weapon's now.
+                    Rebuild(force: true);
+                    return;
                 }
                 ScriptKeys.Tap(target.Key, target.Script);
                 _rig.Hand(VRInput.Dominant).Haptic(0.015f, 180f, 0.35f);
@@ -207,14 +229,43 @@ namespace RavenfieldVR.UI
             _localPose = RigidPose.Of(_rig.Root).Inverse().Multiply(world);
         }
 
+        private float _awaySince = -1f;
+
         public void BeforeRender()
         {
             if (!IsOpen)
             {
+                _awaySince = -1f;
                 return;
             }
+            // Looked away from it (more than 75 degrees) for 2 s, turned round in the room: it comes back in front, as the game's
+            // menus do (CanvasManager.KeepMenusInView). It stayed behind the player (review, 2026-10-20).
+            Vector3 toPanel = _root.transform.position - _rig.Head.position;
+            toPanel.y = 0f;
+            Vector3 look = _rig.Head.forward;
+            look.y = 0f;
+            if (toPanel.sqrMagnitude > 1e-4f && look.sqrMagnitude > 1e-4f && Vector3.Angle(toPanel, look) > 75f)
+            {
+                if (_awaySince < 0f)
+                {
+                    _awaySince = Time.unscaledTime;
+                }
+                else if (Time.unscaledTime - _awaySince > 2f)
+                {
+                    _awaySince = -1f;
+                    Place();
+                }
+            }
+            else
+            {
+                _awaySince = -1f;
+            }
             RigidPose.Of(_rig.Root).Multiply(_localPose).ApplyTo(_root.transform);
-            _root.transform.localScale = Vector3.one * (0.8f / CanvasWidth);
+            Vector3 scale = Vector3.one * (0.8f / CanvasWidth);
+            if (_root.transform.localScale != scale) // a constant: written once, not every frame the panel is open
+            {
+                _root.transform.localScale = scale;
+            }
         }
 
         public void Dispose()

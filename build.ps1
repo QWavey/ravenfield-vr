@@ -68,7 +68,8 @@ if (-not (Test-Path $PublicizerExe) -or (Get-Item $PublicizerSrc).LastWriteTime 
 foreach ($asm in 'Assembly-CSharp', 'Assembly-CSharp-firstpass') {
     $src = Join-Path $Managed "$asm.dll"
     $dst = Join-Path $Refs "$asm.dll"
-    if (-not (Test-Path $dst) -or (Get-Item $src).LastWriteTime -gt (Get-Item $dst).LastWriteTime) {
+    # (Also when the publicizer is newer: rebuilt from a changed Publicizer.cs, the refs kept the old one's visibility; round 12.)
+    if (-not (Test-Path $dst) -or (Get-Item $src).LastWriteTime -gt (Get-Item $dst).LastWriteTime -or (Get-Item $PublicizerExe).LastWriteTime -gt (Get-Item $dst).LastWriteTime) {
         Write-Step "Publicizing $asm"
         & $PublicizerExe $src $dst $Managed
         if ($LASTEXITCODE -ne 0) { throw "Publicizer failed for $asm" }
@@ -92,7 +93,7 @@ $references.Add((Join-Path $BepCore '0Harmony.dll'))
 $defines = 'UNITY_5_3_OR_NEWER;UNITY_STANDALONE;UNITY_STANDALONE_WIN'
 $cscArgs = @(
     '-nologo', '-target:library', '-langversion:latest', '-nostdlib', '-noconfig', '-unsafe+',
-    '-deterministic', '-nowarn:CS0649,CS0169,CS0414,CS0618,CS1591,CS0436', '-warn:4',
+    '-deterministic', '-nowarn:CS0618,CS1591,CS0436', '-warn:4',
     "-out:$(Join-Path $Build 'RavenfieldVR.dll')",
     "-doc:$(Join-Path $Build 'RavenfieldVR.xml')"
 )
@@ -125,9 +126,41 @@ if (-not $Package -and (Test-Path $distPlugin)) {
 
 # --- 3. Package ------------------------------------------------------------------------------
 if ($Package) {
-    $version = (Select-String -Path (Join-Path $Root 'src/Core/PluginInfo.cs') -Pattern 'Version\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+    $versionMatch = Select-String -Path (Join-Path $Root 'src/Core/PluginInfo.cs') -Pattern 'Version\s*=\s*"([^"]+)"'
+    if (-not $versionMatch) { throw "No Version = `"...`" found in src/Core/PluginInfo.cs: the package needs it for its name." }
+    $version = $versionMatch.Matches[0].Groups[1].Value
     $dist = Join-Path $Root 'dist/RavenfieldVR'
     Write-Step "Packaging v$version -> $dist"
+
+    # Icon + assembly metadata for the shipped .exe programs. An unsigned C# PE with no icon and
+    # no version info is a classic trigger for Defender's "Wacapew.A!ml" ML false positive; real
+    # company/product/version fields and an icon make the binaries look like what they are.
+    $icon = Join-Path $Root 'installer/app.ico'
+    if (-not (Test-Path $icon)) { throw "Missing icon '$icon'. Regenerate it with: python tools/make_icon.py" }
+    $metaDir = Join-Path $Build 'meta'
+    New-Item -ItemType Directory -Force $metaDir | Out-Null
+    $asmVersion = if (($version -split '\.').Count -ge 4) { $version } else { "$version.0" }
+    $year = (Get-Date).Year
+    function New-AssemblyInfo([string]$Path, [string]$Title, [string]$Description) {
+@"
+using System.Reflection;
+using System.Runtime.InteropServices;
+[assembly: AssemblyTitle("$Title")]
+[assembly: AssemblyDescription("$Description")]
+[assembly: AssemblyProduct("Ravenfield VR")]
+[assembly: AssemblyCompany("QWavey")]
+[assembly: AssemblyCopyright("Copyright (c) QWavey $year")]
+[assembly: AssemblyVersion("$asmVersion")]
+[assembly: AssemblyFileVersion("$asmVersion")]
+[assembly: AssemblyInformationalVersion("$version")]
+[assembly: ComVisible(false)]
+"@ | Set-Content -Path $Path -Encoding UTF8
+    }
+    $launcherInfo = Join-Path $metaDir 'LauncherAssemblyInfo.cs'
+    $setupInfo = Join-Path $metaDir 'SetupAssemblyInfo.cs'
+    New-AssemblyInfo $launcherInfo 'Ravenfield VR Launcher' 'Starts Ravenfield in VR or flat mode through SteamVR. Part of the Ravenfield VR mod.'
+    New-AssemblyInfo $setupInfo 'Ravenfield VR Setup' 'Installs or updates the Ravenfield VR mod (SteamVR) in your Ravenfield game folder.'
+
     if (Test-Path $dist) { Remove-Item $dist -Recurse -Force }
     $pluginOut = Join-Path $dist 'BepInEx/plugins/RavenfieldVR'
     $x64Out = Join-Path $dist 'ravenfield_Data/Plugins/x86_64'
@@ -138,7 +171,8 @@ if ($Package) {
     Copy-Item (Join-Path $Build 'RavenfieldVR.dll'), (Join-Path $Build 'RavenfieldVR.pdb') $pluginOut -Force
 
     # Native OpenVR XR provider + its manifest, where Unity discovers them at start-up...
-    foreach ($native in 'XRSDKOpenVR.dll', 'openvr_api.dll', 'ucrtbased.dll') {
+    # (Not the package's ucrtbased.dll, the debug C runtime: neither DLL imports it, delay-loaded or not; audit, issue #1.)
+    foreach ($native in 'XRSDKOpenVR.dll', 'openvr_api.dll') {
         Copy-Item (Join-Path $XrRuntime "x64/$native") $x64Out -Force
     }
     Copy-Item (Join-Path $XrRuntime 'UnitySubsystemsManifest.json') $subsysOut -Force
@@ -153,8 +187,10 @@ if ($Package) {
     Invoke-Csc @(
         '-nologo', '-target:winexe', '-optimize+', '-langversion:latest', '-nostdlib', '-noconfig',
         "-out:$(Join-Path $dist 'RavenfieldVR-Launcher.exe')", "-win32manifest:$(Join-Path $Root 'installer/app.manifest')",
+        "-win32icon:$icon",
         "-r:$fx/mscorlib.dll", "-r:$fx/System.dll", "-r:$fx/System.Core.dll", "-r:$fx/System.Drawing.dll", "-r:$fx/System.Windows.Forms.dll",
-        (Join-Path $Root 'installer/Launcher.cs')
+        # Valve's bindings: the launcher asks SteamVR whether a headset is connected before it starts VR.
+        (Join-Path $Root 'installer/Launcher.cs'), (Join-Path $XrRuntime 'openvr_api.cs'), $launcherInfo
     )
     Write-Step 'Built RavenfieldVR-Launcher.exe'
 
@@ -177,11 +213,31 @@ if ($Package) {
     Invoke-Csc @(
         '-nologo', '-target:winexe', '-optimize+', '-langversion:latest', '-nostdlib', '-noconfig',
         "-out:$setupExe", "-win32manifest:$(Join-Path $Root 'installer/app.manifest')",
+        "-win32icon:$icon",
         "-r:$fx/mscorlib.dll", "-r:$fx/System.dll", "-r:$fx/System.Core.dll", "-r:$fx/System.Drawing.dll",
         "-r:$fx/System.Windows.Forms.dll", "-r:$fx/System.IO.Compression.dll", "-r:$fx/System.IO.Compression.FileSystem.dll",
         "-resource:$zip,RavenfieldVR.Setup.payload.zip",
         "-resource:$(Join-Path $setupObj 'version.txt'),RavenfieldVR.Setup.version.txt",
-        (Join-Path $Root 'installer/Setup.cs'), (Join-Path $Root 'installer/SteamLaunchOption.cs')
+        "-resource:$(Join-Path $Root 'installer/art/hero.png'),RavenfieldVR.Setup.art.hero.png",
+        "-resource:$(Join-Path $Root 'installer/art/logo.png'),RavenfieldVR.Setup.art.logo.png",
+        "-resource:$(Join-Path $Root 'installer/art/portrait.png'),RavenfieldVR.Setup.art.portrait.png",
+        "-resource:$(Join-Path $Root 'installer/art/capsule.png'),RavenfieldVR.Setup.art.capsule.png",
+        (Join-Path $Root 'installer/Setup.cs'), (Join-Path $Root 'installer/SteamLaunchOption.cs'), (Join-Path $Root 'installer/SteamPlayEntry.cs'), (Join-Path $Root 'installer/SteamLibraryShortcut.cs'), $setupInfo
     )
     Write-Step "Setup: $setupExe"
+
+    # The flat edition, "Ravenfield Multiplayer": the same mod for players without a headset (VR off; multiplayer, LAN, splitscreen).
+    $flat = Join-Path $Build 'flat'
+    if (Test-Path $flat) { Remove-Item $flat -Recurse -Force }
+    Copy-Item $dist $flat -Recurse
+    Set-Content -Path (Join-Path $flat 'FLAT-EDITION.txt') -Encoding UTF8 -Value @(
+        "Ravenfield Multiplayer $version (the Ravenfield VR mod, for players without a headset)",
+        '',
+        'Install: run install.cmd (it finds Ravenfield through Steam). VR is switched off in its settings.',
+        'Play: in the main menu press F8 (or open the game menu): Multiplayer -> Local (LAN, Splitscreen) or Online (Steam, IP).',
+        'Everyone in a game needs the same version. Splitscreen: up to 4 players at one PC with Xbox-style controllers.')
+    $flatZip = Join-Path $Root "dist/RavenfieldMultiplayer-$version.zip"
+    if (Test-Path $flatZip) { Remove-Item $flatZip -Force }
+    Compress-Archive -Path (Join-Path $flat '*') -DestinationPath $flatZip
+    Write-Step "Flat edition zip: $flatZip"
 }

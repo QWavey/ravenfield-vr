@@ -57,6 +57,9 @@ namespace RavenfieldVR.Rig
             }
         }
 
+        /// <summary>When the active scene last changed (real time): the intro's walkers are looked for over its first seconds.</summary>
+        private static float _sceneStart;
+
         /// <summary>Per frame in VR (before the rig is placed).</summary>
         public static void Update()
         {
@@ -65,16 +68,20 @@ namespace RavenfieldVR.Rig
             {
                 _sceneHandle = scene.handle;
                 Walkers.Clear();
-                PlacedTitles.Clear();
                 TitlesWithoutGround.Clear();
                 _nextTitleScan = 0f;
                 _hasGround = false;
                 _isIntro = scene.buildIndex == 0 && UnityEngine.Object.FindObjectOfType<GotoMenu>() != null;
                 _phase = _isIntro ? Phase.Idle : Phase.Done;
+                _titleCamera = false; // (a second showing of the intro: its titles were taken as placed until the next placing; intro scout)
+                _sceneStart = Time.realtimeSinceStartup;
             }
             if (_isIntro && Time.unscaledTime >= _nextTitleScan)
             {
-                // Text that switches on later in the intro too; a scene-wide search, so a few times a second.
+                // Text that switches on later in the intro too, for the whole intro (no longer only until the walkers are
+                // staged, 0.65 s): a title switched on later (the splash's text once the content has loaded) was taken by the
+                // canvas manager instead (UI scout, 2026-10-23). Placed ones are world space and skipped; a scene-wide search,
+                // ten times a second for the intro's few seconds.
                 _nextTitleScan = Time.unscaledTime + 0.1f;
                 PlaceTitleInWorld();
             }
@@ -113,7 +120,12 @@ namespace RavenfieldVR.Rig
                     }
                     if (Walkers.Count == 0)
                     {
-                        _phase = Phase.Done;
+                        // (Looked for again for 5 s: a slowly loading intro had nobody on its stage in its first frame and was given up for
+                        // good, the view left at the flat camera's knee height; intro scout, 2026-12-02.)
+                        if (now - _sceneStart > 5f)
+                        {
+                            _phase = Phase.Done;
+                        }
                         return;
                     }
                     _ground = groundSum / Walkers.Count;
@@ -138,7 +150,16 @@ namespace RavenfieldVR.Rig
                     {
                         return;
                     }
-                    Turn(now - _phaseStart);
+                    if (!Turn(now - _phaseStart))
+                    {
+                        // (No intro camera yet, or one looking straight down: waited for up to 3 s. Given up at once, the walkers kept the flat
+                        // stage's sideways walk; intro scout, 2026-12-02.)
+                        if (now - _phaseStart < 3f)
+                        {
+                            return;
+                        }
+                        Walkers.Clear();
+                    }
                     _phase = Walkers.Count > 0 ? Phase.Verifying : Phase.Done;
                     _phaseStart = now;
                     return;
@@ -170,23 +191,21 @@ namespace RavenfieldVR.Rig
 
         /// <summary>
         /// The walkers that moved get a new start in front of the view and face it, side by side as they were in
-        /// line, each passing a little beside the eye.
+        /// line, each passing a little beside the eye. False: no view to face yet (no intro camera, or one looking straight down).
         /// </summary>
-        private static void Turn(float elapsed)
+        private static bool Turn(float elapsed)
         {
             Camera cam = GameCamera();
             if (cam == null)
             {
-                Walkers.Clear();
-                return;
+                return false;
             }
             Vector3 eye = cam.transform.position;
             Vector3 forward = cam.transform.forward;
             forward.y = 0f;
             if (forward.sqrMagnitude < 1e-4f)
             {
-                Walkers.Clear();
-                return;
+                return false;
             }
             forward.Normalize();
             Vector3 right = Vector3.Cross(Vector3.up, forward);
@@ -204,10 +223,17 @@ namespace RavenfieldVR.Rig
             });
             if (Walkers.Count == 0)
             {
-                return;
+                return true;
             }
             // Keep their order across the old path: the leader stays the leader, a little ahead of the others.
-            Walkers.Sort((a, b) => Vector3.Dot(b.T.position - a.T.position, Heading(a.T)).CompareTo(0f));
+            // Front first along their shared heading: a key per walker, so the comparison is consistent (measured along each
+            // one's own heading, a < b and b < a could both hold, which a sort may answer with an exception; rig hunt, 2026-10-21).
+            _along = Vector3.zero;
+            foreach (Walker w in Walkers)
+            {
+                _along += Heading(w.T);
+            }
+            Walkers.Sort(FrontFirst); // (a static comparison: a lambda over a local made a closure every frame)
             for (int i = 0; i < Walkers.Count; i++)
             {
                 Walker w = Walkers[i];
@@ -231,17 +257,24 @@ namespace RavenfieldVR.Rig
             {
                 VRManager.Instance.StartCoroutine(IntroShots());
             }
+            return true;
         }
 
         private static IEnumerator IntroShots()
         {
+            float waited = 0f;
             foreach (float at in new[] { 0.6f, 2.5f, 5f, 7.5f })
             {
-                yield return new WaitForSecondsRealtime(at < 1f ? at : 2.5f);
+                // Each picture at the time its name says (waited 2.5 s each after the first, they were 0.6 s late).
+                yield return new WaitForSecondsRealtime(at - waited);
+                waited = at;
                 yield return new WaitForEndOfFrame();
                 Shots.Capture($"intro-{at:0.0}s");
             }
         }
+
+        private static Vector3 _along;
+        private static readonly System.Comparison<Walker> FrontFirst = (a, b) => Vector3.Dot(b.T.position, _along).CompareTo(Vector3.Dot(a.T.position, _along));
 
         private static Vector3 Heading(Transform t)
         {
@@ -258,7 +291,6 @@ namespace RavenfieldVR.Rig
 
         private const float TitleDistance = 12f;
         private const int WorldLayer = 0;
-        private static readonly List<Canvas> PlacedTitles = new List<Canvas>();
         private static readonly List<Canvas> TitlesWithoutGround = new List<Canvas>();
         private static float _nextTitleScan;
 
@@ -271,6 +303,7 @@ namespace RavenfieldVR.Rig
         private static void PlaceTitleInWorld()
         {
             Camera cam = GameCamera();
+            _titleCamera = cam != null;
             if (cam == null)
             {
                 return;
@@ -287,6 +320,12 @@ namespace RavenfieldVR.Rig
                 {
                     size = new Vector2(Screen.width, Screen.height) / Mathf.Max(0.01f, c.scaleFactor);
                 }
+                if (size.x < 10f || size.y < 10f)
+                {
+                    // A minimised window has no screen to size it by: placed at the next scan instead (as a world canvas it was
+                    // never placed again, an empty title; scout, 2026-10-22).
+                    continue;
+                }
                 Log.Info($"Intro: canvas '{c.name}' ({c.renderMode}, {size.x:0}x{size.y:0}, layer {c.gameObject.layer}) placed in the scene behind the walkers.");
                 var scaler = c.GetComponent<CanvasScaler>();
                 if (scaler != null)
@@ -297,17 +336,17 @@ namespace RavenfieldVR.Rig
                 rect.pivot = new Vector2(0.5f, 0.5f);
                 rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
                 rect.sizeDelta = size;
-                Vector3 forward = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up).normalized;
+                Vector3 forward = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up);
+                forward = forward.sqrMagnitude > 1e-6f ? forward.normalized : Vector3.forward; // (a camera looking straight down)
                 float height = 2f * TitleDistance * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
                 Vector3 centre = cam.transform.position + forward * TitleDistance;
                 centre.y = _hasGround ? _ground + VRConfig.EyeHeight.Value.ClampEye() : centre.y;
                 rect.SetPositionAndRotation(centre, Quaternion.LookRotation(forward, Vector3.up));
-                rect.localScale = Vector3.one * (height / size.y);
+                rect.localScale = Vector3.one * (height / Mathf.Max(1f, size.y)); // (a minimised window's zero screen: as CanvasManager)
                 foreach (Transform t in c.GetComponentsInChildren<Transform>(true))
                 {
                     t.gameObject.layer = WorldLayer;
                 }
-                PlacedTitles.Add(c);
                 if (!_hasGround)
                 {
                     TitlesWithoutGround.Add(c);
@@ -336,6 +375,16 @@ namespace RavenfieldVR.Rig
             }
             return null;
         }
+
+        /// <summary>
+        /// Whether the intro places this scene's titles itself (the canvas manager then leaves them be): it scans ten times a
+        /// second, the manager every 0.4 s, and a late title the manager reached first became a menu panel in front of the
+        /// player instead of a title behind the walkers, about one in eight (review, 2026-10-24). Only once the intro has a
+        /// camera to place them by (before that the manager's way at least shows them).
+        /// </summary>
+        public static bool PlacesTitlesIn(UnityEngine.SceneManagement.Scene scene) => _isIntro && _titleCamera && scene.buildIndex == 0;
+
+        private static bool _titleCamera;
 
         /// <summary>
         /// While the intro plays, the view stands where its camera is, at standing eye height above the walkers'

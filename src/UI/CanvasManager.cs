@@ -35,8 +35,13 @@ namespace RavenfieldVR.UI
             public CanvasRole Role;
             public bool Visible;
             public bool Placed;
+            /// <summary>Its CanvasGroup (looked up once a second, not every frame: a GetComponent per canvas per frame; sweep).</summary>
+            public CanvasGroup Group;
+            public int GroupFrame = -1000;
             public RigidPose LocalPose; // relative to the rig root
             public float NextRoleCheck;
+            /// <summary>Parts of an open menu kept at no depth inside it every frame (its nested pages, anything set deep).</summary>
+            public readonly List<Transform> Flat = new List<Transform>();
             public int Order;
             /// <summary>A vehicle seat's sight (gunner reticle): shown at optical infinity, not at HUD distance.</summary>
             public bool Collimated;
@@ -70,28 +75,111 @@ namespace RavenfieldVR.UI
         /// <summary>Canvases created by the mod itself; they place themselves.</summary>
         public void RegisterOwn(Canvas c) => _own.Add(c);
 
-        public IEnumerable<Canvas> VisibleCanvases
+        /// <summary>
+        /// Adds every visible converted canvas to <paramref name="into"/> (per frame, without allocating); only menus when
+        /// <paramref name="menusOnly"/>: the laser hitting a HUD frame counted as pointing at a menu and held the gun's fire.
+        /// </summary>
+        public void CollectVisible(List<Canvas> into, bool menusOnly = false)
         {
-            get
+            if (HideMenus && menusOnly)
             {
-                foreach (Tracked t in _tracked.Values)
+                return; // (hidden menus are not pointed at)
+            }
+            foreach (KeyValuePair<Canvas, Tracked> kv in _tracked)
+            {
+                if (kv.Value.Visible && kv.Value.Canvas != null && (!menusOnly || kv.Value.Role == CanvasRole.Menu))
                 {
-                    if (t.Visible && t.Canvas != null)
+                    into.Add(kv.Value.Canvas);
+                }
+            }
+        }
+
+        /// <summary>
+        /// The game's own menus not drawn and not pointed at (a player who joined a multiplayer game waits in an empty place
+        /// while the host chooses). Set each frame by the UI; what it hid is shown again when it is off.
+        /// </summary>
+        public bool HideMenus;
+
+        private readonly List<Canvas> _hiddenMenus = new List<Canvas>();
+        private static readonly System.Predicate<Canvas> IsGoneCanvas = c => c == null;
+
+        /// <summary>How many of the game's menus are hidden now (the check's).</summary>
+        internal int HiddenMenuCount => _hiddenMenus.Count;
+
+        /// <summary>Once a frame after <see cref="Update"/>: the menus hidden or given back.</summary>
+        public void ApplyHideMenus()
+        {
+            if (HideMenus)
+            {
+                if (_hiddenMenus.Count > 32)
+                {
+                    _hiddenMenus.RemoveAll(IsGoneCanvas); // (gone with their scenes while hidden)
+                }
+                foreach (KeyValuePair<Canvas, Tracked> kv in _tracked)
+                {
+                    Canvas c = kv.Key;
+                    if (c != null && kv.Value.Role == CanvasRole.Menu && c.enabled && !_own.Contains(c))
                     {
-                        yield return t.Canvas;
+                        c.enabled = false;
+                        if (!_hiddenMenus.Contains(c))
+                        {
+                            _hiddenMenus.Add(c); // (once: the game switching one on again added it again each time; scout)
+                        }
                     }
                 }
             }
+            else if (_hiddenMenus.Count > 0)
+            {
+                foreach (Canvas c in _hiddenMenus)
+                {
+                    if (c != null)
+                    {
+                        c.enabled = true;
+                    }
+                }
+                _hiddenMenus.Clear();
+            }
+        }
+
+        /// <summary>Any converted canvas is visible (as of the last <see cref="Update"/>).</summary>
+        public bool AnyVisible { get; private set; }
+
+        /// <summary>
+        /// For the frame rate line: the game's canvases this manager draws in the world (the UI camera renders each once per eye), how
+        /// many of them show something, and how many are switched on but faded out (a canvas group at no alpha: still batched).
+        /// </summary>
+        internal string Counts()
+        {
+            int on = 0, shown = 0, faded = 0;
+            foreach (KeyValuePair<Canvas, Tracked> kv in _tracked)
+            {
+                Tracked t = kv.Value;
+                if (t.Canvas == null || !t.Canvas.isActiveAndEnabled)
+                {
+                    continue;
+                }
+                on++;
+                if (HasVisibleGraphics(t))
+                {
+                    shown++;
+                }
+                else
+                {
+                    faded++;
+                }
+            }
+            return $"{_tracked.Count} game canvases ({on} on: {shown} shown, {faded} faded out)";
         }
 
         public void Update()
         {
             if (Time.unscaledTime >= _nextScan)
             {
-                _nextScan = Time.unscaledTime + 0.4f;
+                // Once a second in a match with no menu open (a scene-wide canvas search; 255.P5-1), a few times a second otherwise.
+                _nextScan = Time.unscaledTime + (Util.GameContext.InGame && !Util.GameContext.GameMenuOpen ? 1f : 0.4f);
                 Scan();
             }
-            bool menu = false;
+            bool menu = false, anyVisible = false;
             bool gameplay = GameContext.InGame && !GameContext.GameMenuOpen;
             bool gameplayChanged = gameplay != _wasGameplay;
             _wasGameplay = gameplay;
@@ -106,21 +194,37 @@ namespace RavenfieldVR.UI
                     continue;
                 }
                 bool visible = t.Canvas.isActiveAndEnabled && HasVisibleGraphics(t);
-                if (Time.unscaledTime >= t.NextRoleCheck || gameplayChanged)
+                // Worked out while it shows, and again the moment it opens: worked out while hidden (the game closes a
+                // list by switching it off, so it holds nothing clickable), a menu came back as HUD, drawn head-locked
+                // and then put where it stood at its last opening.
+                bool opening = visible && !t.Visible;
+                if (opening || visible && (Time.unscaledTime >= t.NextRoleCheck || gameplayChanged))
                 {
                     t.NextRoleCheck = Time.unscaledTime + 0.5f;
                     t.Collimated = t.Canvas.GetComponentInParent<Vehicle>() != null;
                     // During gameplay with no game menu open everything is HUD, even canvases that happen to
                     // hold a clickable element; menus only exist while the game shows its cursor (or outside a match).
-                    t.Role = gameplay ? CanvasRole.Hud : Classify(t.Canvas);
+                    CanvasRole was = t.Role;
+                    t.Role = gameplay ? CanvasRole.Hud : RoleOutsidePlay(t.Canvas);
+                    if (!opening && t.Role != was && t.Role == CanvasRole.Menu)
+                    {
+                        // A canvas that turned back into a menu without reopening (its clickable parts came back, the game
+                        // menu opened over it): re-place and re-flatten it like a fresh opening, or it stayed where it last
+                        // stood relative to the body with its deep pages un-flattened.
+                        t.Placed = false;
+                        CollectFlat(t);
+                    }
                 }
-                if (visible && !t.Visible && t.Role == CanvasRole.Menu)
+                if (opening && t.Role == CanvasRole.Menu)
                 {
                     t.Placed = false; // re-place menus each time they open
+                    CollectFlat(t); // its pages kept flat while it is open: something puts them back deep every frame
                 }
                 t.Visible = visible;
                 menu |= visible && t.Role == CanvasRole.Menu;
+                anyVisible |= visible;
             }
+            AnyVisible = anyVisible;
             foreach (Canvas c in dead)
             {
                 _tracked.Remove(c);
@@ -134,7 +238,12 @@ namespace RavenfieldVR.UI
 
         private static bool HasVisibleGraphics(Tracked t)
         {
-            CanvasGroup group = t.Canvas.GetComponent<CanvasGroup>();
+            if (Time.frameCount - t.GroupFrame > 60)
+            {
+                t.Group = t.Canvas.GetComponent<CanvasGroup>(); // (again now and then: one added later is found)
+                t.GroupFrame = Time.frameCount;
+            }
+            CanvasGroup group = t.Group;
             return group == null || group.alpha > 0.01f;
         }
 
@@ -142,9 +251,18 @@ namespace RavenfieldVR.UI
         {
             foreach (Canvas c in UnityEngine.Object.FindObjectsOfType<Canvas>())
             {
-                if (c == null || !c.isRootCanvas || _own.Contains(c) || _tracked.ContainsKey(c))
+                // (World space first, a property: those are skipped below anyway, after a walk up their parents each second.)
+                if (c == null || !c.isRootCanvas || _own.Contains(c) || _tracked.ContainsKey(c) || c.renderMode == RenderMode.WorldSpace || InsideAnotherCanvas(c))
                 {
                     continue;
+                }
+                if (LoadingView.Active && LoadingView.IsLoadingScene(c.gameObject.scene))
+                {
+                    continue; // the loading view draws it into its picture (it looks for new ones four times a second)
+                }
+                if (Rig.IntroStage.PlacesTitlesIn(c.gameObject.scene))
+                {
+                    continue; // the intro puts its titles in the world itself, behind the walkers
                 }
                 if (c.renderMode == RenderMode.WorldSpace)
                 {
@@ -152,6 +270,17 @@ namespace RavenfieldVR.UI
                 }
                 Convert(c);
             }
+        }
+
+        /// <summary>
+        /// A page of a menu (the options' Game, Input and Video pages) switched off reports itself as a root canvas: it was
+        /// converted as a panel of its own, scaled down to panel size (0.0008) and moved, and once switched on inside its
+        /// menu it showed at 0.0008 of its size: the options' tab buttons over an empty page. It goes with its menu.
+        /// </summary>
+        private static bool InsideAnotherCanvas(Canvas c)
+        {
+            Transform parent = c.transform.parent;
+            return parent != null && parent.GetComponentInParent<Canvas>() != null;
         }
 
         private void Convert(Canvas c)
@@ -173,7 +302,7 @@ namespace RavenfieldVR.UI
                 t.Size = new Vector2(Screen.width, Screen.height) / Mathf.Max(0.01f, c.scaleFactor);
             }
             t.ScalerWasEnabled = t.Scaler != null && t.Scaler.enabled;
-            t.Role = Classify(c);
+            t.Role = RoleOutsidePlay(c);
 
             c.renderMode = RenderMode.WorldSpace;
             c.worldCamera = _eventCamera;
@@ -185,8 +314,123 @@ namespace RavenfieldVR.UI
             rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
             rect.sizeDelta = t.Size;
             SetLayerRecursive(c.transform, 5);
+            FlattenDepth(c.transform);
             _tracked[c] = t;
             Log.Debug($"Canvas '{c.name}' -> world ({t.Role}, {t.Size.x:0}x{t.Size.y:0})");
+        }
+
+        /// <summary>
+        /// The nested canvases of a menu (its pages) and every part found deep inside it as it opens. The options' Game page
+        /// sat 150 units deep and went back there every frame (flattened once, it was deep again), behind the panel's dark
+        /// background: the options showed their tab buttons over an empty page.
+        /// </summary>
+        private static readonly List<Canvas> NestedBuffer = new List<Canvas>();
+
+        private static void CollectFlat(Tracked t)
+        {
+            ClipWithoutStencil(t.Rect);
+            t.Flat.Clear();
+            t.Rect.GetComponentsInChildren(true, NestedBuffer);
+            foreach (Canvas c in NestedBuffer)
+            {
+                if (c != null && c.transform != t.Rect)
+                {
+                    t.Flat.Add(c.transform);
+                }
+            }
+            NestedBuffer.Clear();
+            foreach (RectTransform r in t.Rect.GetComponentsInChildren<RectTransform>(true))
+            {
+                if (r != t.Rect && Mathf.Abs(r.localPosition.z) > 0.5f && !t.Flat.Contains(r))
+                {
+                    t.Flat.Add(r);
+                }
+            }
+            KeepFlat(t);
+        }
+
+        /// <summary>The game's masks this turned into rect clips, given back in <see cref="Dispose"/> (a reload of the mod (F6) left them
+        /// off for the session; UI scout).</summary>
+        private static readonly List<(Mask mask, RectMask2D added, Graphic graphic, float alpha)> ChangedMasks = new List<(Mask, RectMask2D, Graphic, float)>();
+
+        /// <summary>
+        /// Stencil masks (a scroll list's viewport) clip by a stencil the headset's picture may not keep: everything in the
+        /// list vanished (the options' pages showed nothing under their tabs). Each becomes a rectangle clip, which needs
+        /// no stencil; the mask's own image, drawn only as the stencil before, stays unseen (it still takes the laser).
+        /// </summary>
+        private static void ClipWithoutStencil(Transform root)
+        {
+            foreach (Mask m in root.GetComponentsInChildren<Mask>(true))
+            {
+                if (m == null || !m.enabled)
+                {
+                    continue;
+                }
+                if (ChangedMasks.Exists(x => ReferenceEquals(x.mask, m)))
+                {
+                    // (A mask the game turned on again: off once more, its first record kept. Recorded again, its graphic's alpha
+                    // was ours by then (0) and the restore left it transparent; scout.)
+                    m.enabled = false;
+                    continue;
+                }
+                RectMask2D added = null;
+                if (m.GetComponent<RectMask2D>() == null)
+                {
+                    added = m.gameObject.AddComponent<RectMask2D>();
+                }
+                Graphic g = m.graphic;
+                bool showGraphic = m.showMaskGraphic;
+                m.enabled = false;
+                float alpha = g != null ? g.color.a : 1f;
+                if (g != null && !showGraphic)
+                {
+                    Color c = g.color;
+                    g.color = new Color(c.r, c.g, c.b, 0f);
+                }
+                if (ChangedMasks.Count > 256)
+                {
+                    ChangedMasks.RemoveAll(x => x.mask == null); // (gone with their scenes)
+                }
+                ChangedMasks.Add((m, added, g, alpha));
+            }
+        }
+
+        /// <summary>Right before drawing (after the game's animation has run): no depth inside the menu.</summary>
+        private static void KeepFlat(Tracked t)
+        {
+            foreach (Transform f in t.Flat)
+            {
+                if (f == null)
+                {
+                    continue;
+                }
+                Vector3 p = f.localPosition;
+                if (Mathf.Abs(p.z) > 0.01f)
+                {
+                    f.localPosition = new Vector3(p.x, p.y, 0f);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Parts of a screen canvas set at a depth inside it (the options' Game page sat 150 units deep) are drawn as they
+        /// were on the flat screen, where depth never showed: in the world that page stood 15 cm behind the panel's dark
+        /// background and the options came up empty.
+        /// </summary>
+        private static void FlattenDepth(Transform root)
+        {
+            foreach (RectTransform r in root.GetComponentsInChildren<RectTransform>(true))
+            {
+                if (r == root)
+                {
+                    continue;
+                }
+                Vector3 p = r.localPosition;
+                if (Mathf.Abs(p.z) > 0.5f)
+                {
+                    r.localPosition = new Vector3(p.x, p.y, 0f);
+                }
+            }
         }
 
         private static void SetLayerRecursive(Transform t, int layer)
@@ -198,10 +442,70 @@ namespace RavenfieldVR.UI
             }
         }
 
+        /// <summary>
+        /// Before a match (the start-up and the main menu) every screen is a panel standing in front of you: the game's
+        /// "loading mods" page has nothing to click and was taken for HUD, locked to the view and following every turn of
+        /// the head. In a match, menus are the canvases with something to click.
+        /// </summary>
+        private static CanvasRole RoleOutsidePlay(Canvas c) =>
+            UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex <= 1 ? CanvasRole.Menu : Classify(c);
+
+        /// <summary>
+        /// The match bar (the game mode's own canvas: battalions, tickets and flags across the top) shows only in the wrist
+        /// view. Faded with a canvas group of the mod's own; the game switches the canvas itself on and off for its "hide
+        /// UI" option, so that is left alone.
+        /// </summary>
+        public void UpdateMatchBar()
+        {
+            GameModeBase mode = GameModeBase.activeGameMode;
+            Canvas c = mode != null ? mode.canvas : null;
+            if (c == null)
+            {
+                _matchBar = null;
+                return;
+            }
+            if (!ReferenceEquals(_matchBarFor, c))
+            {
+                _matchBarFor = c;
+                CanvasGroup existing = c.GetComponent<CanvasGroup>();
+                _matchBar = existing == null ? c.gameObject.AddComponent<CanvasGroup>() : null; // someone else's group: left alone
+                if (_matchBar != null)
+                {
+                    _matchBar.alpha = 0f;
+                }
+            }
+            if (_matchBar == null)
+            {
+                return;
+            }
+            float want = Input.VRGameInput.WristLookGesture ? 1f : 0f;
+            // Written only when they change (the rest of the time faded out or in): a canvas group's setter tells every graphic
+            // under it, the match bar's whole canvas, each frame it ran.
+            float alpha = _matchBar.alpha;
+            if (alpha != want)
+            {
+                _matchBar.alpha = Mathf.MoveTowards(alpha, want, Time.unscaledDeltaTime * 8f);
+            }
+            bool blocks = want > 0f;
+            if (_matchBar.blocksRaycasts != blocks)
+            {
+                _matchBar.blocksRaycasts = blocks;
+            }
+        }
+
+        private CanvasGroup _matchBar;
+        private Canvas _matchBarFor;
+
+        /// <summary>For tests: how visible the match bar is (its canvas group's alpha), -1 when the mod does not fade it.</summary>
+        public float MatchBarAlpha => _matchBar != null ? _matchBar.alpha : -1f;
+
         /// <summary>Menus are canvases with something to click; everything else is HUD.</summary>
+        private static readonly List<Selectable> SelectableBuffer = new List<Selectable>();
+
         private static CanvasRole Classify(Canvas c)
         {
-            foreach (Selectable s in c.GetComponentsInChildren<Selectable>(false))
+            c.GetComponentsInChildren(false, SelectableBuffer);
+            foreach (Selectable s in SelectableBuffer)
             {
                 if (s.isActiveAndEnabled && s.interactable)
                 {
@@ -214,8 +518,22 @@ namespace RavenfieldVR.UI
         private bool _hadHead;
         private float _menuAwaySince = -1f;
 
+        /// <summary>
+        /// A menu the game just opened gets converted before this frame is drawn, not at the next scan (up to 0.4 s later):
+        /// the loadout's weapon list showed flat in one eye, over an emptied panel, then jumped into place.
+        /// </summary>
+        public static void ScanNow() => _scanNow = true;
+
+        private static bool _scanNow;
+
         public void BeforeRender()
         {
+            if (_scanNow)
+            {
+                _scanNow = false;
+                Scan();
+                Update(); // visible and placed this frame
+            }
             Transform head = _rig.Head;
             FpsActorController player = GameContext.Player;
             RigidPose hud = _rig.HudPose;
@@ -228,6 +546,7 @@ namespace RavenfieldVR.UI
             float hfov = VRConfig.HudHorizontalFov.Value;
             float distance = VRConfig.HudDistance.Value;
             float aspect = 16f / 9f;
+            float aspectArea = 0f;
 
             foreach (Tracked t in _tracked.Values)
             {
@@ -235,29 +554,37 @@ namespace RavenfieldVR.UI
                 {
                     continue;
                 }
-                if (t.Size.x > 1f && t.Size.y > 1f)
-                {
-                    aspect = t.Size.x / t.Size.y;
-                }
                 if (t.Role == CanvasRole.Hud)
                 {
+                    // (Not a vehicle's own sight canvas, drawn far out: one larger than the HUD set the frustum while it showed;
+                    // UI hunt, 2026-10-20 night.)
+                    if (!t.Collimated && t.Size.x > 1f && t.Size.y > 1f && t.Size.x * t.Size.y > aspectArea)
+                    {
+                        // The game camera's frustum follows the main HUD (the largest HUD canvas), not whichever canvas is
+                        // enumerated last: a small HUD panel or a 4:3 canvas showing or hiding used to jerk the camera's
+                        // vertical FOV and shift the screen-projected markers (objectives, squad orders, hit indicators).
+                        aspectArea = t.Size.x * t.Size.y;
+                        aspect = t.Size.x / t.Size.y;
+                    }
                     // Head-locked frame matching the game camera's frustum (vehicle sights far out, same angular size).
                     float d = t.Collimated ? CollimatedDistance : distance;
                     float width = 2f * d * Mathf.Tan(hfov * 0.5f * Mathf.Deg2Rad);
-                    float scale = width / t.Size.x;
+                    // (At least 1 wide: a canvas measured from a minimised window's zero screen size scaled to infinity, NaN below it.)
+                    float scale = width / Mathf.Max(1f, t.Size.x);
                     float depth = d - 0.001f * d / distance * Mathf.Clamp(t.Order, -100, 100);
                     t.Rect.SetPositionAndRotation(hud.position + hud.Forward * depth, hud.rotation);
-                    t.Rect.localScale = Vector3.one * scale;
+                    SetScale(t.Rect, Vector3.one * scale);
                 }
                 else
                 {
+                    KeepFlat(t);
                     if (!t.Placed)
                     {
                         PlaceMenu(t);
                     }
                     RigidPose world = RigidPose.Of(_rig.Root).Multiply(t.LocalPose);
                     world.ApplyTo(t.Rect);
-                    t.Rect.localScale = Vector3.one * (VRConfig.MenuWidth.Value / Mathf.Max(1f, t.Size.x));
+                    SetScale(t.Rect, Vector3.one * (VRConfig.MenuWidth.Value / Mathf.Max(1f, t.Size.x)));
                 }
             }
 
@@ -265,8 +592,29 @@ namespace RavenfieldVR.UI
             if (player != null && player.fpCamera != null)
             {
                 float vfov = 2f * Mathf.Atan(Mathf.Tan(hfov * 0.5f * Mathf.Deg2Rad) / aspect) * Mathf.Rad2Deg;
-                player.fpCamera.fieldOfView = vfov;
-                player.fpCamera.aspect = aspect;
+                // Written only when they differ (the game may change them itself, so compared with the camera's own values): two
+                // camera setters every frame before (sweep).
+                Camera fp = player.fpCamera;
+                if (!Mathf.Approximately(fp.fieldOfView, vfov))
+                {
+                    fp.fieldOfView = vfov;
+                }
+                if (!Mathf.Approximately(fp.aspect, aspect))
+                {
+                    fp.aspect = aspect;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Written only when it differs: the same every frame for each shown canvas (its size and the settings rarely
+        /// change), while anything that does change it (the game, a setting) is still put right the next frame.
+        /// </summary>
+        private static void SetScale(Transform t, Vector3 scale)
+        {
+            if (t.localScale != scale)
+            {
+                t.localScale = scale;
             }
         }
 
@@ -283,10 +631,12 @@ namespace RavenfieldVR.UI
                 }
                 forward.Normalize();
                 Vector3 pos = head.position + forward * VRConfig.MenuDistance.Value - Vector3.up * 0.08f;
-                _menuAnchor = new RigidPose(pos, Quaternion.LookRotation(forward, Vector3.up));
+                _menuAnchor = RigidPose.Of(_rig.Root).Inverse().Multiply(new RigidPose(pos, Quaternion.LookRotation(forward, Vector3.up)));
                 _menuLocalAnchor = _rig.Root.InverseTransformPoint(pos);
             }
-            RigidPose anchor = _menuAnchor.Value;
+            // Kept relative to the rig: a menu opened later (the loadout's weapon list in a moving car) went where the rig
+            // had been when the first one opened.
+            RigidPose anchor = RigidPose.Of(_rig.Root).Multiply(_menuAnchor.Value);
             // Stack overlapping menus by sorting order, a few millimetres apart.
             anchor.position -= anchor.Forward * 0.004f * Mathf.Clamp(t.Order, -50, 50);
             t.LocalPose = RigidPose.Of(_rig.Root).Inverse().Multiply(anchor);
@@ -337,13 +687,100 @@ namespace RavenfieldVR.UI
 
         public void OnSceneChanged()
         {
-            _tracked.Clear();
+            _own.RemoveWhere(c => c == null); // the loading scene's canvases are registered on every map load
+            // Only the canvases that went with the old scene are dropped. One that lives on (the game's Options panel)
+            // stays converted: forgotten, it kept the old scene's world position, the scan passes over canvases already
+            // in world space, and in a match the pause menu's Options opened out of sight ("clicking does nothing").
+            _dead.Clear();
+            foreach (KeyValuePair<Canvas, Tracked> kv in _tracked)
+            {
+                if (kv.Value.Canvas == null)
+                {
+                    _dead.Add(kv.Key);
+                }
+                else
+                {
+                    kv.Value.Placed = false;
+                    kv.Value.Visible = false;
+                }
+            }
+            foreach (Canvas c in _dead)
+            {
+                _tracked.Remove(c);
+            }
             _menuAnchor = null;
             _nextScan = 0f;
         }
 
+        /// <summary>Self-test: whether this canvas is converted, its role, and where it is from the head.</summary>
+        internal string Describe(Canvas c)
+        {
+            if (c == null)
+            {
+                return "no canvas";
+            }
+            Canvas root = c.rootCanvas;
+            string where = "";
+            Transform head = _rig.Head;
+            if (head != null)
+            {
+                Vector3 to = c.transform.position - head.position;
+                where = $", {to.magnitude:0.00} m from the head, {Vector3.Angle(head.forward, to):0} deg off the view";
+            }
+            string state = _tracked.TryGetValue(root, out Tracked t)
+                ? $"converted ({t.Role}, {(t.Visible ? "visible" : "hidden")}, {(t.Placed ? "placed" : "not placed")})"
+                : "NOT CONVERTED";
+            return $"'{root.name}' {root.renderMode}, {(c.enabled ? "on" : "off")}, {state}{where}";
+        }
+
+        /// <summary>Self-test: the canvas is drawn within this many degrees of the view, at most this far away.</summary>
+        internal bool InView(Canvas c, float maxAngle, float maxDistance)
+        {
+            Transform head = _rig.Head;
+            if (c == null || head == null || !_tracked.TryGetValue(c.rootCanvas, out Tracked t) || !t.Visible)
+            {
+                return false;
+            }
+            Vector3 to = c.transform.position - head.position;
+            return to.magnitude <= maxDistance && Vector3.Angle(head.forward, to) <= maxAngle;
+        }
+
         public void Dispose()
         {
+            foreach ((Mask mask, RectMask2D added, Graphic graphic, float alpha) in ChangedMasks)
+            {
+                if (added != null)
+                {
+                    UnityEngine.Object.Destroy(added);
+                }
+                if (graphic != null)
+                {
+                    Color c = graphic.color;
+                    graphic.color = new Color(c.r, c.g, c.b, alpha);
+                }
+                if (mask != null)
+                {
+                    mask.enabled = true;
+                }
+            }
+            ChangedMasks.Clear();
+            if (_matchBar != null)
+            {
+                // (Ours: added for the wrist look. Left, a reload of the mod (F6) took it for the game's and the bar kept its last
+                // alpha, hidden or shown, for the session; scout.)
+                UnityEngine.Object.Destroy(_matchBar);
+                _matchBar = null;
+            }
+            // The game's menus hidden for a joined player are the game's again: left off, a reload of the mod (F6) began with an
+            // empty list and nothing ever switched them back on for the rest of the session (scout, 2026-11-11).
+            foreach (Canvas hidden in _hiddenMenus)
+            {
+                if (hidden != null)
+                {
+                    hidden.enabled = true;
+                }
+            }
+            _hiddenMenus.Clear();
             foreach (Tracked t in _tracked.Values)
             {
                 if (t.Canvas == null)
@@ -400,6 +837,19 @@ namespace RavenfieldVR.UI
             if (__instance.eyeLidParent != null && __instance.eyeLidParent.gameObject.activeSelf)
             {
                 __instance.eyeLidParent.gameObject.SetActive(false);
+            }
+        }
+    }
+
+    /// <summary>The loadout's weapon list is a canvas of its own, shown when a slot is clicked: converted at once.</summary>
+    [HarmonyPatch(typeof(WeaponSelectionUi), nameof(WeaponSelectionUi.Show))]
+    internal static class WeaponListShowPatch
+    {
+        private static void Postfix()
+        {
+            if (VRManager.Active)
+            {
+                CanvasManager.ScanNow();
             }
         }
     }

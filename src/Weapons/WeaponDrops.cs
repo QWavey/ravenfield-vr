@@ -14,12 +14,68 @@ namespace RavenfieldVR.Weapons
     public sealed class DroppedWeapon
     {
         public GameObject Go;
+        private Rigidbody _body;
+        /// <summary>Its rigidbody (looked up once).</summary>
+        public Rigidbody Body => _body != null ? _body : Go != null ? _body = Go.GetComponent<Rigidbody>() : null;
         /// <summary>The model's own shape (convex pieces: receiver, barrel, stock...), so it lies flat and is grabbed where it is.</summary>
         public List<Collider> Colliders;
         public WeaponManager.WeaponEntry Entry;
         /// <summary>Rounds loaded (-1 = default) and in reserve (-1 = default) for whoever picks it up.</summary>
         public int Ammo = -1;
         public int Spare = -1;
+        /// <summary>
+        /// The player's own weapon put down in a swap (or whose holster slot was taken): the only copy of it, not culled by
+        /// lifetime. Past six of them the oldest becomes an ordinary drop with a fresh lifetime (Cull).
+        /// </summary>
+        public bool Keep;
+        /// <summary>
+        /// The player's own weapon (put down in a swap, or let go of): its rounds come back to it even when no live owner is left
+        /// (a loose magazine of a swapped-away rifle lost its rounds when the rifle was skipped here; 2026-10-19).
+        /// </summary>
+        public bool PlayerOwned;
+        /// <summary>Another PC's player's own gun, shown where he let go of it in a shared match: not to be picked up here (it is his).</summary>
+        public bool Shown;
+        /// <summary>The soldier whose death left it (null: not a death's): in a shared match each PC makes its own, and a pickup is told.</summary>
+        public Actor DiedWith;
+        /// <summary>In a shared match, the number this PC's own dropped gun is told by (0: not told).</summary>
+        public int NetId;
+        /// <summary>Put down with its magazine out: it comes back without one (the rounds in that magazine are the magazine's).</summary>
+        public bool MagOut;
+        /// <summary>Put down locked back on nothing chambered: it comes back caught back, with its magazine's rounds loaded.</summary>
+        public bool SlideBack;
+        /// <summary>
+        /// Put down empty with its slide brought home by hand or by its release (AmmoState.HomeOnEmpty): it comes back home, not caught
+        /// back as a gun empty from a spawn starts (the chamber scout, 2026-11-11: picked up again it was caught, "NO MAG" and dry clicks).
+        /// </summary>
+        public bool SlideHome;
+        /// <summary>
+        /// Put down with nothing chambered and its action closed (a pump or bolt gun fired and not worked again): it comes back
+        /// still to be worked. The count alone made it "N+1" and its next trigger pull fired with no stroke (reload hunt, 2026-10-20).
+        /// </summary>
+        public bool EmptyChamber;
+        /// <summary>
+        /// A machine gun put down with its feed cover lifted, and with a box in whose belt was not laid: it comes back so.
+        /// Taken up again it came back shut over a laid belt (its state made anew) and fired without the belt reload (bug
+        /// hunt, 2026-10-22).
+        /// </summary>
+        public bool CoverOpen, BeltUnlaid, BeltLifted;
+        /// <summary>A break action or revolver put down: its fired cases not yet thrown out, and whether it lay open. They came back gone, and it came back shut.</summary>
+        public int SpentCases;
+        public bool ActionOpen;
+        /// <summary>
+        /// Put down with its bolt, pump or lever left open by hand (and how far), or a fired case still in the chamber: it comes back so.
+        /// Picked up again it came back shut and ready to fire, without the bolt ever pushed home, the case gone (reload scout, 2026-11-12).
+        /// </summary>
+        public bool BoltOpen, SpentInChamber;
+        public float BoltLeftAt;
+        /// <summary>Radius from the root that holds every collider (rotation-invariant), so a far drop is skipped whole.</summary>
+        public float Reach;
+        /// <summary>Reach measured again after its first physics step (the colliders' boxes may not be set the frame they are added).</summary>
+        public bool ReachChecked;
+        /// <summary>Rounds loaded in each under-barrel weapon (a launcher's grenade), by index; null = their default.</summary>
+        public int[] SubAmmo;
+        /// <summary>The key the weapon's rig is analysed under (magazines name it), when known.</summary>
+        public string Key;
         public float DropTime;
         /// <summary>
         /// The player's own weapon, let go of away from the body: the loadout slot it came from (-1 for a bot's weapon). It
@@ -27,11 +83,22 @@ namespace RavenfieldVR.Weapons
         /// </summary>
         public int OwnerSlot = -1;
         public float ReturnAt;
+        /// <summary>The player had set it to semi (FireSelector): it comes back in semi.</summary>
+        public bool Semi;
         /// <summary>Meshes baked for this copy (skinned parts), destroyed with it.</summary>
         public List<Mesh> OwnedMeshes;
         /// <summary>Body colliders (ragdolls, soldiers' hitboxes) this weapon no longer collides with.</summary>
         public readonly HashSet<Collider> IgnoredBodies = new HashSet<Collider>();
         public float NextBodyCheck;
+        /// <summary>When <see cref="IgnoredBodies"/> was last forgotten (bodies switched off and on collide again: redone).</summary>
+        public float BodiesForgottenAt;
+        /// <summary>The <see cref="PropPhysics.PlayerGeneration"/> the player's colliders were last ignored for.</summary>
+        public int PlayerGeneration = -1;
+        /// <summary>
+        /// The shape key of a model whose shape was never fitted: it lies on a box from its drawn bounds until the fit, made on a
+        /// worker thread after the death frame, replaces it (null once it has its own shape; task 309).
+        /// </summary>
+        public string LateFitKey;
     }
 
     /// <summary>
@@ -39,7 +106,7 @@ namespace RavenfieldVR.Weapons
     /// into its loadout slot; the weapon you had in that slot is dropped in its place (with its ammo), so you can
     /// swap back. Models are inert copies of the weapon prefab (no mod scripts run). Drops expire and are capped.
     /// </summary>
-    public sealed class WeaponDrops : IDisposable
+    public sealed partial class WeaponDrops : IDisposable
     {
         public static WeaponDrops Instance { get; private set; }
 
@@ -55,637 +122,10 @@ namespace RavenfieldVR.Weapons
         }
 
         public int Count => _drops.Count;
+
+        /// <summary>Every weapon lying in the world now.</summary>
+        internal IReadOnlyList<DroppedWeapon> All => _drops;
         private readonly VRHand[] _handPair = new VRHand[2];
-
-        // ---- spawning ---------------------------------------------------------------------------------
-
-        /// <summary>Called just before a soldier dies (its weapons are destroyed right after).</summary>
-        public void OnActorDying(Actor actor, DamageInfo info)
-        {
-            if (!VRConfig.EnemyWeaponDrops.Value || actor == null || !actor.aiControlled)
-            {
-                return;
-            }
-            Weapon w = actor.activeWeapon;
-            if (w == null || w.weaponEntry == null || w.weaponEntry.prefab == null || w.IsMountedWeapon() || w.thirdPersonTransform == null)
-            {
-                return;
-            }
-            Transform tp = w.thirdPersonTransform;
-            Vector3 velocity = actor.Velocity() + Vector3.ClampMagnitude(info.impactForce * 0.004f, 3f) + UnityEngine.Random.insideUnitSphere * 0.4f;
-            int spare = w.configuration.spareAmmo >= 0
-                ? Mathf.RoundToInt(w.configuration.spareAmmo * VRConfig.DroppedWeaponAmmo.Value)
-                : -1;
-            Spawn(w.weaponEntry, new RigidPose(tp.position, tp.rotation), tp.lossyScale, velocity, Mathf.Max(0, w.ammo), spare);
-        }
-
-        // Stripped third-person models, built once per weapon type: copying the whole weapon prefab (scripts,
-        // animator, first-person rig) on every bot death cost over a millisecond each time.
-        private static readonly Dictionary<WeaponManager.WeaponEntry, GameObject> Templates = new Dictionary<WeaponManager.WeaponEntry, GameObject>();
-        private static GameObject _templateRoot;
-
-        /// <summary>Weapons that have no third-person model to copy: not tried again (the copy instantiates the whole prefab).</summary>
-        private static readonly HashSet<WeaponManager.WeaponEntry> NoModel = new HashSet<WeaponManager.WeaponEntry>();
-
-        internal static GameObject ModelFor(WeaponManager.WeaponEntry entry)
-        {
-            if (entry == null || NoModel.Contains(entry))
-            {
-                return null;
-            }
-            if (!Templates.TryGetValue(entry, out GameObject template) || template == null)
-            {
-                template = BuildWorldModel(entry);
-                if (template == null)
-                {
-                    NoModel.Add(entry);
-                    return null;
-                }
-                if (_templateRoot == null)
-                {
-                    _templateRoot = new GameObject("RavenfieldVR Drop Templates");
-                    _templateRoot.SetActive(false);
-                    UnityEngine.Object.DontDestroyOnLoad(_templateRoot);
-                }
-                template.transform.SetParent(_templateRoot.transform, false);
-                Templates[entry] = template;
-            }
-            GameObject model = UnityEngine.Object.Instantiate(template);
-            model.SetActive(true);
-            return model;
-        }
-
-        /// <summary>The weapon dropped last (self-test).</summary>
-        internal DroppedWeapon Newest => _drops.Count > 0 ? _drops[_drops.Count - 1] : null;
-
-        public DroppedWeapon Spawn(WeaponManager.WeaponEntry entry, RigidPose pose, Vector3 scale, Vector3 velocity, int ammo, int spare)
-        {
-            GameObject model = ModelFor(entry);
-            if (model == null)
-            {
-                return null;
-            }
-            var root = new GameObject("RavenfieldVR Dropped " + entry.name);
-            int layer = PropPhysics.Layer;
-            root.layer = layer >= 0 ? layer : 0; // bullets pass through a weapon on the ground
-            model.transform.SetParent(root.transform, false);
-            model.transform.localPosition = Vector3.zero;
-            model.transform.localRotation = Quaternion.identity;
-            model.transform.localScale = scale.sqrMagnitude > 1e-6f ? scale : Vector3.one;
-            pose.ApplyTo(root.transform);
-
-            List<Collider> boxes = ShapeFit.AddColliders(root, FitModel(entry, root.transform, model.transform.localScale));
-            var body = root.AddComponent<Rigidbody>();
-            body.mass = 3f;
-            body.interpolation = RigidbodyInterpolation.Interpolate;
-            body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-            body.velocity = velocity;
-            body.angularVelocity = UnityEngine.Random.insideUnitSphere * 2f;
-            SetUpBody(body, boxes);
-            PropPhysics.IgnorePlayer(boxes);
-
-            var drop = new DroppedWeapon { Go = root, Colliders = boxes, Entry = entry, Ammo = ammo, Spare = spare, DropTime = Time.time };
-            _drops.Add(drop);
-            Cull();
-            return drop;
-        }
-
-        /// <summary>The weapon's third-person model, copied from the prefab without running any of its scripts.</summary>
-        private static GameObject BuildWorldModel(WeaponManager.WeaponEntry entry)
-        {
-            // Only the third-person model is needed: copy that part of the prefab, not the whole weapon (first-person
-            // rig, arms, animator, sounds), which cost tens of milliseconds the first time a bot dropped a weapon type.
-            GameObject fast = BuildWorldModelFromSubtree(entry);
-            return fast != null ? fast : BuildWorldModelWhole(entry);
-        }
-
-        /// <summary>Self-test: how long copying the third-person model takes, from its part of the prefab or from the whole prefab.</summary>
-        internal static float TimeModelCopy(WeaponManager.WeaponEntry entry, bool partOnly)
-        {
-            var watch = System.Diagnostics.Stopwatch.StartNew();
-            GameObject copy = partOnly ? BuildWorldModelFromSubtree(entry) : BuildWorldModelWhole(entry);
-            float ms = (float)watch.Elapsed.TotalMilliseconds;
-            if (copy == null)
-            {
-                return -1f;
-            }
-            UnityEngine.Object.Destroy(copy);
-            return ms;
-        }
-
-        private static GameObject BuildWorldModelWhole(WeaponManager.WeaponEntry entry)
-        {
-            var holder = new GameObject("RavenfieldVR Drop Build");
-            holder.SetActive(false);
-            try
-            {
-                GameObject clone = UnityEngine.Object.Instantiate(entry.prefab, holder.transform, false);
-                Weapon w = clone.GetComponent<Weapon>();
-                Transform tp = w != null ? w.thirdPersonTransform : null;
-                if (tp == null || !tp.IsChildOf(clone.transform))
-                {
-                    return null;
-                }
-                Vector3 tpEuler = w.thirdPersonRotation;
-                Vector3 tpOffset = w.thirdPersonOffset;
-                float tpScale = w.thirdPersonScale;
-
-                MonoBehaviour[] scripts = clone.GetComponentsInChildren<MonoBehaviour>(true);
-                for (int i = scripts.Length - 1; i >= 0; i--)
-                {
-                    UnityEngine.Object.DestroyImmediate(scripts[i]);
-                }
-                foreach (AudioSource a in tp.GetComponentsInChildren<AudioSource>(true))
-                {
-                    a.playOnAwake = false;
-                    a.enabled = false;
-                }
-                foreach (Camera c in tp.GetComponentsInChildren<Camera>(true))
-                {
-                    c.enabled = false;
-                }
-                foreach (Light l in tp.GetComponentsInChildren<Light>(true))
-                {
-                    l.enabled = false;
-                }
-                foreach (ParticleSystem p in tp.GetComponentsInChildren<ParticleSystem>(true))
-                {
-                    ParticleSystem.MainModule main = p.main;
-                    main.playOnAwake = false;
-                    p.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-                }
-                foreach (Collider c in tp.GetComponentsInChildren<Collider>(true))
-                {
-                    c.enabled = false;
-                }
-                foreach (Rigidbody r in tp.GetComponentsInChildren<Rigidbody>(true))
-                {
-                    UnityEngine.Object.DestroyImmediate(r);
-                }
-
-                // Same local pose the game gives the third-person model under the weapon root.
-                var pivot = new GameObject(entry.name);
-                pivot.transform.SetParent(holder.transform, false);
-                tp.SetParent(pivot.transform, false);
-                tp.localPosition = tpOffset;
-                tp.localEulerAngles = tpEuler;
-                tp.localScale = Vector3.one * tpScale;
-                tp.gameObject.SetActive(true);
-                foreach (Renderer r in tp.GetComponentsInChildren<Renderer>(true))
-                {
-                    r.enabled = true;
-                    Util.MaterialFix.Apply(r); // the prefab's materials, without the mod's own runtime shader fixes
-                }
-                pivot.transform.SetParent(null, false);
-                return pivot;
-            }
-            catch (Exception e)
-            {
-                Log.WarnOnce("dropbuild:" + entry.name, $"Could not build a dropped model for {entry.name}: {e.Message}");
-                return null;
-            }
-            finally
-            {
-                UnityEngine.Object.Destroy(holder);
-            }
-        }
-
-        /// <summary>
-        /// The third-person model copied on its own from the prefab asset (no instance of the whole weapon). Null when it
-        /// cannot stand alone (its skinned parts use bones outside it): the whole-prefab copy is used then.
-        /// </summary>
-        private static GameObject BuildWorldModelFromSubtree(WeaponManager.WeaponEntry entry)
-        {
-            Weapon w = entry.prefab.GetComponent<Weapon>();
-            Transform tpAsset = w != null ? w.thirdPersonTransform : null;
-            if (tpAsset == null || !tpAsset.IsChildOf(entry.prefab.transform) || tpAsset == entry.prefab.transform)
-            {
-                return null;
-            }
-            foreach (SkinnedMeshRenderer smr in tpAsset.GetComponentsInChildren<SkinnedMeshRenderer>(true))
-            {
-                if (smr.rootBone != null && !smr.rootBone.IsChildOf(tpAsset))
-                {
-                    return null;
-                }
-                foreach (Transform bone in smr.bones)
-                {
-                    if (bone != null && !bone.IsChildOf(tpAsset))
-                    {
-                        return null;
-                    }
-                }
-            }
-            var holder = new GameObject("RavenfieldVR Drop Build");
-            holder.SetActive(false); // nothing in the copy wakes up
-            try
-            {
-                GameObject copy = UnityEngine.Object.Instantiate(tpAsset.gameObject, holder.transform, false);
-                Transform tp = copy.transform;
-                MonoBehaviour[] scripts = copy.GetComponentsInChildren<MonoBehaviour>(true);
-                for (int i = scripts.Length - 1; i >= 0; i--)
-                {
-                    UnityEngine.Object.DestroyImmediate(scripts[i]);
-                }
-                foreach (AudioSource a in copy.GetComponentsInChildren<AudioSource>(true))
-                {
-                    a.playOnAwake = false;
-                    a.enabled = false;
-                }
-                foreach (Camera c in copy.GetComponentsInChildren<Camera>(true))
-                {
-                    c.enabled = false;
-                }
-                foreach (Light l in copy.GetComponentsInChildren<Light>(true))
-                {
-                    l.enabled = false;
-                }
-                foreach (ParticleSystem ps in copy.GetComponentsInChildren<ParticleSystem>(true))
-                {
-                    ParticleSystem.MainModule main = ps.main;
-                    main.playOnAwake = false;
-                    ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-                }
-                foreach (Collider c in copy.GetComponentsInChildren<Collider>(true))
-                {
-                    c.enabled = false;
-                }
-                foreach (Rigidbody r in copy.GetComponentsInChildren<Rigidbody>(true))
-                {
-                    UnityEngine.Object.DestroyImmediate(r);
-                }
-                // Same local pose the game gives the third-person model under the weapon root.
-                var pivot = new GameObject(entry.name);
-                pivot.transform.SetParent(holder.transform, false);
-                tp.SetParent(pivot.transform, false);
-                tp.localPosition = w.thirdPersonOffset;
-                tp.localEulerAngles = w.thirdPersonRotation;
-                tp.localScale = Vector3.one * w.thirdPersonScale;
-                copy.SetActive(true);
-                foreach (Renderer r in copy.GetComponentsInChildren<Renderer>(true))
-                {
-                    r.enabled = true;
-                    Util.MaterialFix.Apply(r);
-                }
-                pivot.transform.SetParent(null, false);
-                return pivot;
-            }
-            catch (Exception e)
-            {
-                Log.WarnOnce("dropbuild-fast:" + entry.name, $"Copying only the third-person model of {entry.name} failed ({e.Message}); copying the whole weapon.");
-                return null;
-            }
-            finally
-            {
-                UnityEngine.Object.Destroy(holder);
-            }
-        }
-
-        /// <summary>
-        /// The model's shape as boxes in the drop's own space (fitted once per weapon and scale); a single box around its
-        /// renderers when nothing could be measured.
-        /// </summary>
-        /// <summary>
-        /// Menu warm-up: the world model a fallen soldier drops and its physics shape (hulls cooked), built ahead so a bot
-        /// dying with this weapon in a match costs no model copy, no mesh reading and no cooking.
-        /// </summary>
-        /// <summary>Self-test: what a drop of <paramref name="entry"/> costs once prepared (model copy, cached shape, colliders), in ms.</summary>
-        internal static float TimePreparedDrop(WeaponManager.WeaponEntry entry)
-        {
-            var watch = System.Diagnostics.Stopwatch.StartNew();
-            GameObject model = ModelFor(entry);
-            if (model == null)
-            {
-                return -1f;
-            }
-            var root = new GameObject("RavenfieldVR Drop Timing");
-            model.transform.SetParent(root.transform, false);
-            ShapeFit.AddColliders(root, FitModel(entry, root.transform, Vector3.one));
-            float ms = (float)watch.Elapsed.TotalMilliseconds;
-            UnityEngine.Object.Destroy(root);
-            return ms;
-        }
-
-        internal static void Prepare(WeaponManager.WeaponEntry entry)
-        {
-            GameObject model = ModelFor(entry);
-            if (model == null)
-            {
-                return;
-            }
-            try
-            {
-                var root = new GameObject("RavenfieldVR Drop Warm-up");
-                model.transform.SetParent(root.transform, false);
-                ShapeFit.Bake(FitModel(entry, root.transform, Vector3.one));
-                MeasureRenderedShape(entry, root.transform);
-                UnityEngine.Object.Destroy(root);
-            }
-            catch (Exception e)
-            {
-                UnityEngine.Object.Destroy(model);
-                Log.WarnOnce("dropwarm:" + entry.name, $"Preparing the dropped model of {entry.name} failed: {e.Message}");
-            }
-        }
-
-        /// <summary>Per weapon type whose third-person meshes cannot be read: its shape fitted to the rendered model (scale 1).</summary>
-        private static readonly System.Collections.Concurrent.ConcurrentDictionary<WeaponManager.WeaponEntry, ShapeFit.Piece[]> RenderedShapes =
-            new System.Collections.Concurrent.ConcurrentDictionary<WeaponManager.WeaponEntry, ShapeFit.Piece[]>();
-        private static readonly Dictionary<string, ShapeFit.Piece[]> ScaledShapes = new Dictionary<string, ShapeFit.Piece[]>();
-
-        /// <summary>
-        /// A dropped model whose meshes cannot be read only gets boxes from their bounds: during the warm-up its drawn model
-        /// is measured (rendered as depth, the hull fitted on a worker thread) and its drops use that shape from then on.
-        /// Only the fitted pieces are kept.
-        /// </summary>
-        private static void MeasureRenderedShape(WeaponManager.WeaponEntry entry, Transform root)
-        {
-            if (RenderedShapes.ContainsKey(entry))
-            {
-                return;
-            }
-            var renderers = new List<Renderer>();
-            bool unreadable = false;
-            foreach (Renderer r in root.GetComponentsInChildren<Renderer>(false))
-            {
-                if (r.enabled && (r is MeshRenderer || r is SkinnedMeshRenderer))
-                {
-                    renderers.Add(r);
-                    unreadable |= !ShapeFit.Readable(r);
-                }
-            }
-            if (!unreadable || renderers.Count == 0)
-            {
-                return;
-            }
-            GunVolume v = GunVolume.Measure("tp:" + entry.name, renderers, root, 5, 0.04f, 12);
-            if (v == null)
-            {
-                return;
-            }
-            void Keep(GunVolume done)
-            {
-                if (done.HullPieces != null && done.HullPieces.Length > 0)
-                {
-                    RenderedShapes[entry] = done.HullPieces;
-                }
-            }
-            if (v.Ready)
-            {
-                Keep(v);
-            }
-            else
-            {
-                v.OnReady = Keep;
-            }
-        }
-
-        /// <summary>The rendered-model shape of this type at this scale (the pieces were measured at scale 1).</summary>
-        private static ShapeFit.Piece[] ScaledRenderedShape(WeaponManager.WeaponEntry entry, Vector3 scale)
-        {
-            if (!RenderedShapes.TryGetValue(entry, out ShapeFit.Piece[] pieces))
-            {
-                return null;
-            }
-            string key = entry.name + "@" + scale.ToString("F3");
-            if (ScaledShapes.TryGetValue(key, out ShapeFit.Piece[] scaled))
-            {
-                return scaled;
-            }
-            scaled = new ShapeFit.Piece[pieces.Length];
-            for (int i = 0; i < pieces.Length; i++)
-            {
-                var pts = new Vector3[pieces[i].Points.Length];
-                var b = new Bounds();
-                for (int j = 0; j < pts.Length; j++)
-                {
-                    pts[j] = Vector3.Scale(pieces[i].Points[j], scale);
-                    if (j == 0)
-                    {
-                        b = new Bounds(pts[0], Vector3.zero);
-                    }
-                    else
-                    {
-                        b.Encapsulate(pts[j]);
-                    }
-                }
-                scaled[i] = new ShapeFit.Piece { Points = pts, Bounds = b };
-            }
-            ShapeFit.Bake(scaled);
-            ScaledShapes[key] = scaled;
-            return scaled;
-        }
-
-        /// <summary>Self-test: drops of this type use the shape fitted to the rendered model.</summary>
-        internal static bool UsesRenderedShape(WeaponManager.WeaponEntry entry) => RenderedShapes.ContainsKey(entry);
-
-        private static ShapeFit.Piece[] FitModel(WeaponManager.WeaponEntry entry, Transform root, Vector3 scale)
-        {
-            ShapeFit.Piece[] rendered = ScaledRenderedShape(entry, scale);
-            if (rendered != null)
-            {
-                return rendered;
-            }
-            var renderers = new List<Renderer>(root.GetComponentsInChildren<Renderer>());
-            string key = "drop:" + entry.name + "@" + scale.x.ToString("F2");
-            ShapeFit.Piece[] boxes = ShapeFit.Fit(key, renderers, root.worldToLocalMatrix, 0.04f, 12);
-            if (boxes.Length > 0)
-            {
-                return boxes;
-            }
-            Bounds b = LocalRendererBounds(root, renderers);
-            return new[] { ShapeFit.BoxPiece(b.center, Vector3.Max(b.size, new Vector3(0.05f, 0.05f, 0.05f))) };
-        }
-
-        private static Bounds LocalRendererBounds(Transform root, List<Renderer> renderers)
-        {
-            bool any = false;
-            var b = new Bounds(Vector3.zero, Vector3.zero);
-            Matrix4x4 toLocal = root.worldToLocalMatrix;
-            foreach (Renderer r in renderers)
-            {
-                if (r is ParticleSystemRenderer)
-                {
-                    continue;
-                }
-                Bounds wb = r.bounds;
-                Vector3 c = wb.center, e = wb.extents;
-                for (int i = 0; i < 8; i++)
-                {
-                    Vector3 p = toLocal.MultiplyPoint3x4(c + Vector3.Scale(e, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1)));
-                    if (!any)
-                    {
-                        b = new Bounds(p, Vector3.zero);
-                        any = true;
-                    }
-                    else
-                    {
-                        b.Encapsulate(p);
-                    }
-                }
-            }
-            return b;
-        }
-
-        // ---- picking up -------------------------------------------------------------------------------
-
-        public void Update()
-        {
-            Cull();
-            IgnoreBodies();
-            Actor actor = GameContext.PlayerActor;
-            if (actor == null || !GameContext.PlayerOnFoot || GameContext.GameMenuOpen || _drops.Count == 0)
-            {
-                return;
-            }
-            ReturnOwnDrops(actor);
-            if (_drops.Count == 0)
-            {
-                return;
-            }
-            VRRig rig = _sys.Rig;
-            _handPair[0] = rig.Dominant;
-            _handPair[1] = rig.Off;
-            foreach (VRHand hand in _handPair)
-            {
-                if (!hand.Tracked)
-                {
-                    continue;
-                }
-                bool canGrab = hand.Role == HandRole.Free || hand == rig.Dominant && (hand.Role == HandRole.Weapon || hand.Role == HandRole.Throwable);
-                DroppedWeapon near = canGrab ? Nearest(hand.Palm.position) : null;
-                int i = (int)hand.Side;
-                if (near != null && !_hovering[i])
-                {
-                    hand.Haptic(0.01f, 160f, 0.2f); // "you can grab this"
-                }
-                _hovering[i] = near != null;
-                if (near != null && (hand.GrabPressed || hand.GrabReaching))
-                {
-                    VRInput.Consume(DigitalAction.Grab, hand.Side);
-                    PickUp(near, hand, actor);
-                    return;
-                }
-            }
-        }
-
-
-        /// <summary>
-        /// A weapon on the ground does not collide with bodies: one spawned in a dying soldier's hand was shoved out of
-        /// the ragdoll (or carried along by it) and soldiers walking past kicked lying weapons away, so they drifted off.
-        /// Bodies near a drop are found every frame for its first half second, then four times a second.
-        /// </summary>
-        private void IgnoreBodies()
-        {
-            float now = Time.time;
-            foreach (DroppedWeapon d in _drops)
-            {
-                if (d.Go == null || d.Colliders == null || now < d.NextBodyCheck)
-                {
-                    continue;
-                }
-                d.NextBodyCheck = now - d.DropTime < 0.5f ? now : now + 0.25f;
-                PropPhysics.IgnoreBodiesNear(d.Colliders, d.Go.transform.position, 1.5f, d.IgnoredBodies);
-            }
-        }
-
-        private static PhysicMaterial _dropMaterial;
-
-        /// <summary>Weapons lie where they fall: grippy, barely bouncing.</summary>
-        private static void SetUpBody(Rigidbody body, List<Collider> colliders)
-        {
-            if (_dropMaterial == null)
-            {
-                _dropMaterial = new PhysicMaterial("RavenfieldVR Dropped Weapon")
-                {
-                    staticFriction = 0.9f,
-                    dynamicFriction = 0.7f,
-                    bounciness = 0.05f,
-                    frictionCombine = PhysicMaterialCombine.Maximum,
-                    bounceCombine = PhysicMaterialCombine.Minimum
-                };
-            }
-            foreach (Collider c in colliders)
-            {
-                if (c != null)
-                {
-                    c.sharedMaterial = _dropMaterial;
-                }
-            }
-            body.angularDrag = 0.5f;
-        }
-
-        private DroppedWeapon Nearest(Vector3 palm)
-        {
-            DroppedWeapon best = null;
-            float bestDist = PickupReach;
-            foreach (DroppedWeapon d in _drops)
-            {
-                if (d.Go == null || d.Colliders == null)
-                {
-                    continue;
-                }
-                foreach (Collider c in d.Colliders)
-                {
-                    float dist = c != null ? Vector3.Distance(c.ClosestPoint(palm), palm) : float.MaxValue;
-                    if (dist < bestDist)
-                    {
-                        bestDist = dist;
-                        best = d;
-                    }
-                }
-            }
-            return best;
-        }
-
-        private void PickUp(DroppedWeapon drop, VRHand hand, Actor actor)
-        {
-            if (!actor.CanUnholsterWeapon())
-            {
-                hand.Haptic(0.08f, 40f, 0.4f);
-                return;
-            }
-            int slot = drop.OwnerSlot >= 0 && drop.OwnerSlot < actor.weapons.Length ? drop.OwnerSlot : SlotFor(drop.Entry, actor);
-            Weapon current = actor.weapons[slot];
-            if (current != null && current.weaponEntry != null && current.weaponEntry.prefab != null)
-            {
-                // Swap: what you had in that slot goes where the picked-up weapon was.
-                var pose = new RigidPose(drop.Go.transform.position + Vector3.up * 0.1f, drop.Go.transform.rotation);
-                Spawn(current.weaponEntry, pose, Vector3.one, Vector3.up * 0.5f, Mathf.Max(0, current.ammo), Mathf.Max(0, current.spareAmmo));
-            }
-
-            Weapon equipped = actor.EquipNewWeaponEntry(drop.Entry, slot, true);
-            if (equipped != null)
-            {
-                if (drop.Ammo >= 0 && equipped.configuration.ammo > 0)
-                {
-                    equipped.ammo = Mathf.Clamp(drop.Ammo, 0, equipped.configuration.ammo);
-                }
-                if (drop.Spare >= 0 && equipped.configuration.spareAmmo >= 0)
-                {
-                    equipped.spareAmmo = drop.Spare;
-                }
-                equipped.OnAmmoChanged();
-            }
-            Remove(drop);
-            _sys.Sounds.Play(MechSound.Holster, hand.Palm.position, 0.8f);
-            hand.Haptic(0.05f, 100f, 0.7f);
-            Log.Debug($"Picked up {drop.Entry.name} into slot {slot + 1}");
-        }
-
-        private static int SlotFor(WeaponManager.WeaponEntry entry, Actor actor)
-        {
-            switch (entry.slot)
-            {
-                case WeaponManager.WeaponSlot.Primary: return 0;
-                case WeaponManager.WeaponSlot.Secondary: return 1;
-                case WeaponManager.WeaponSlot.LargeGear: return 4;
-                default:
-                    if (actor.weapons[2] == null) return 2;
-                    if (actor.weapons[3] == null) return 3;
-                    return 2;
-            }
-        }
 
         // ---- lifetime ---------------------------------------------------------------------------------
 
@@ -696,31 +136,143 @@ namespace RavenfieldVR.Weapons
             for (int i = _drops.Count - 1; i >= 0; i--)
             {
                 DroppedWeapon d = _drops[i];
-                if (d.Go == null || Time.time - d.DropTime > lifetime || d.Go.transform.position.y < -500f)
+                if (d.Go == null)
+                {
+                    Remove(d);
+                    continue;
+                }
+                bool expired = Time.time - d.DropTime > lifetime || d.Go.transform.position.y < -500f;
+                if (expired && d.OwnerSlot >= 0)
+                {
+                    // Your own weapon is the only copy of it (its slot was emptied when it left the hand): it goes back to
+                    // its holster when it can (on foot), never away. Once it was deleted after 90 s in a vehicle or after falling
+                    // out of the world, and was gone from the loadout for good; now it waits for its return.
+                    d.ReturnAt = 0f;
+                    continue;
+                }
+                // A kept weapon that fell out of the world can never be picked up again: it only held a place among the kept ones
+                // (pickup hunt, 2026-10-21).
+                if (expired && (!d.Keep || d.Go.transform.position.y < -500f))
                 {
                     Remove(d);
                 }
             }
-            // Oldest first when over the cap; your own weapon waiting to go back to its holster is never one of them.
+            // Weapons kept after a swap pile up only so far: past six, the oldest of them stops being kept. It is the only
+            // copy of that weapon, so it is not deleted outright (that lost the first swapped-away gun of a long fight on the
+            // seventh swap); it becomes an ordinary drop with a fresh lifetime, still grabbable, and goes on the normal timer.
+            // (Another PC's guns shown here are kept apart from these: counted with them, six of them made the player's own swapped-
+            // away gun an ordinary drop, gone 90 s later; drops scout, 2026-11-11.)
+            int kept = 0;
+            foreach (DroppedWeapon d in _drops)
+            {
+                kept += d.Keep && !d.Shown ? 1 : 0;
+            }
+            for (int i = 0; i < _drops.Count && kept > 6; i++)
+            {
+                if (_drops[i].Keep && !_drops[i].Shown && _drops[i].OwnerSlot < 0)
+                {
+                    _drops[i].Keep = false;
+                    _drops[i].DropTime = Time.time;
+                    kept--;
+                }
+            }
+            // Oldest first when over the cap; your own weapon waiting to go back to its holster is never one of them. The soldiers'
+            // drops go before a weapon of yours that stopped being kept: just demoted above, it was the oldest in the list and
+            // went in the same call, the only copy of a swapped-away gun lost on the seventh swap (pickup hunt, 2026-10-21).
             int count = 0;
             foreach (DroppedWeapon d in _drops)
             {
-                count += d.OwnerSlot < 0 ? 1 : 0;
+                count += d.OwnerSlot < 0 && !d.Keep ? 1 : 0;
             }
-            for (int i = 0; i < _drops.Count && count > max; i++)
+            for (int pass = 0; pass < 2 && count > max; pass++)
             {
-                if (_drops[i].OwnerSlot < 0)
+                for (int i = 0; i < _drops.Count && count > max; i++)
                 {
-                    Remove(_drops[i]);
-                    i--;
-                    count--;
+                    DroppedWeapon d = _drops[i];
+                    if (d.OwnerSlot < 0 && !d.Keep && (pass == 1 || !d.PlayerOwned))
+                    {
+                        Remove(d);
+                        i--;
+                        count--;
+                    }
                 }
             }
+        }
+
+        /// <summary>
+        /// Another PC's player's own gun shown where he let go of it (a shared match): a copy of its model, not to be picked up here, taken
+        /// away again when he picks it up (<see cref="RemoveShown"/>). Null when this PC lacks the weapon.
+        /// </summary>
+        internal DroppedWeapon Show(WeaponManager.WeaponEntry entry, RigidPose pose, Vector3 velocity, int ammo = -1, int spare = -1)
+        {
+            if (entry == null || entry.prefab == null)
+            {
+                return null;
+            }
+            // (With its rounds as its owner left it, -1 where not told: taken here, it comes with them.)
+            DroppedWeapon d = Spawn(entry, pose, DropScale(Vector3.one), velocity, ammo, spare, keep: true);
+            if (d != null)
+            {
+                d.Shown = true;
+            }
+            return d;
+        }
+
+        /// <summary>A shown copy taken away (its owner picked his gun up again, or left).</summary>
+        internal void RemoveShown(DroppedWeapon d)
+        {
+            if (d != null && d.Shown && _drops.Contains(d))
+            {
+                Remove(d);
+            }
+        }
+
+        /// <summary>
+        /// Another PC's player took the gun this soldier dropped dying: this PC's copy of it goes too. Each PC runs the death and makes
+        /// its own drop, and a gun taken on one still lay on the other, so both players could take it (drops scout, 2026-11-12).
+        /// The newest of that soldier's with that weapon (a pooled soldier dies more than once).
+        /// </summary>
+        internal void RemoveTakenElsewhere(Actor diedWith, string weapon)
+        {
+            for (int i = _drops.Count - 1; i >= 0; i--)
+            {
+                DroppedWeapon d = _drops[i];
+                if (d.DiedWith == diedWith && d.Entry != null && d.Entry.name == weapon)
+                {
+                    Remove(d);
+                    return;
+                }
+            }
+        }
+
+        /// <summary>This player's own drop told by that number taken by another player: gone here too. False: none such.</summary>
+        internal bool RemoveOwnByNetId(int id, out string weapon)
+        {
+            weapon = null;
+            foreach (DroppedWeapon d in _drops)
+            {
+                if (d.NetId == id && !d.Shown)
+                {
+                    weapon = d.Entry != null ? d.Entry.name : "gun";
+                    d.OwnerSlot = -1; // (given away: not put back in his holster)
+                    Remove(d);
+                    return true;
+                }
+            }
+            return false;
         }
 
         private void Remove(DroppedWeapon d)
         {
             _drops.Remove(d);
+            if (d.NetId > 0)
+            {
+                Net.NetGame.OnOwnDropGone(d.NetId); // (picked up again, back to its holster, or gone: the others take theirs away)
+            }
+            if (d.Shown)
+            {
+                Net.NetGame.OnShownDropGone(d); // (gone here: the shared match's record of it goes too, or it filled up for the match)
+            }
             if (d.Go != null)
             {
                 UnityEngine.Object.Destroy(d.Go);
@@ -735,219 +287,6 @@ namespace RavenfieldVR.Weapons
             }
         }
 
-        // ---- your own weapon, let go of ----------------------------------------------------------------
-
-        /// <summary>
-        /// The weapon in your hand falls where you let go of it: a copy of exactly what you held (the first-person model,
-        /// its magazine if one is in), at the pose you held it, with your hand's velocity and the gun's own shape for
-        /// physics. Its rounds stay with it. Null when there was nothing to copy.
-        /// </summary>
-        public DroppedWeapon DropHeld(HeldWeapon held, int slot, Vector3 velocity, Vector3 angularVelocity)
-        {
-            WeaponRig rig = held.Rig;
-            WeaponRigData d = rig.Data;
-            Weapon w = held.Weapon;
-            if (w == null || w.weaponEntry == null || rig.GunBody == null)
-            {
-                return null;
-            }
-            Quaternion frame = OpenVRMath.SafeLookRotation(d.AimAxis, d.Up);
-            var root = new GameObject("RavenfieldVR Dropped " + w.weaponEntry.name);
-            new RigidPose(rig.ToWorld(d.GripPoint), rig.GunBody.rotation * frame).ApplyTo(root.transform);
-            var baked = new List<Mesh>();
-            bool magIn = held.Ammo == null || !held.Ammo.UsesDetachableMag || held.Ammo.MagInserted;
-            if (!CopyHeldModel(rig, root.transform, magIn, baked))
-            {
-                UnityEngine.Object.Destroy(root);
-                return null;
-            }
-            int layer = PropPhysics.Layer;
-            foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
-            {
-                t.gameObject.layer = layer >= 0 ? layer : 0;
-            }
-            // The held gun's own physics shape, fitted in exactly this frame (the stand-in's current one: when the
-            // rendered-model fit replaced the meshes' it is the better one), and the magazine when it shows in the gun.
-            GunCollider held_ = GunCollider.Current;
-            ShapeFit.Piece[] pieces = held_ != null && held_.Holds(rig) && held_.Pieces != null ? held_.Pieces : GunCollider.Fit(rig, frame, d.GripPoint);
-            if (magIn && rig.MagazineParts.Length > 0)
-            {
-                var magRenderers = new List<Renderer>();
-                foreach (Transform part in rig.MagazineParts)
-                {
-                    if (part != null)
-                    {
-                        foreach (Renderer r in part.GetComponentsInChildren<Renderer>(false))
-                        {
-                            if (r.enabled && (r is MeshRenderer || r is SkinnedMeshRenderer))
-                            {
-                                magRenderers.Add(r);
-                            }
-                        }
-                    }
-                }
-                Matrix4x4 frameFromWorld = Matrix4x4.TRS(rig.ToWorld(d.GripPoint), rig.GunBody.rotation * frame, Vector3.one).inverse;
-                ShapeFit.Piece[] mag = ShapeFit.Fit("heldmag:" + d.Key, magRenderers, frameFromWorld, 0.015f, 8);
-                if (mag.Length > 0)
-                {
-                    var all = new ShapeFit.Piece[pieces.Length + mag.Length];
-                    pieces.CopyTo(all, 0);
-                    mag.CopyTo(all, pieces.Length);
-                    pieces = all;
-                }
-            }
-            List<Collider> colliders = ShapeFit.AddColliders(root, pieces);
-            var body = root.AddComponent<Rigidbody>();
-            body.mass = 3f;
-            body.interpolation = RigidbodyInterpolation.Interpolate;
-            body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-            body.velocity = velocity;
-            body.angularVelocity = angularVelocity;
-            SetUpBody(body, colliders);
-            PropPhysics.IgnorePlayer(colliders);
-            var drop = new DroppedWeapon
-            {
-                Go = root,
-                Colliders = colliders,
-                Entry = w.weaponEntry,
-                Ammo = Mathf.Max(0, w.ammo),
-                Spare = Mathf.Max(0, w.spareAmmo),
-                DropTime = Time.time,
-                OwnerSlot = slot,
-                ReturnAt = Time.time + Mathf.Max(1f, VRConfig.WeaponReturnSeconds.Value),
-                OwnedMeshes = baked
-            };
-            _drops.Add(drop);
-            return drop;
-        }
-
-        /// <summary>Copies the weapon's visible meshes (no arms, nothing the mod added except its moving bolt piece) under <paramref name="root"/>.</summary>
-        private static bool CopyHeldModel(WeaponRig rig, Transform root, bool magazineIn, List<Mesh> baked)
-        {
-            var skip = new HashSet<Renderer>(rig.ArmRenderers);
-            if (!magazineIn)
-            {
-                foreach (Transform part in rig.MagazineParts)
-                {
-                    if (part != null)
-                    {
-                        foreach (Renderer r in part.GetComponentsInChildren<Renderer>(true))
-                        {
-                            skip.Add(r);
-                        }
-                    }
-                }
-            }
-            bool any = false;
-            foreach (Renderer r in rig.Weapon.GetComponentsInChildren<Renderer>(false))
-            {
-                if (!r.enabled || skip.Contains(r) || r is ParticleSystemRenderer || r is LineRenderer || r is TrailRenderer)
-                {
-                    continue;
-                }
-                if (GunCollider.AddedByMod(r.transform, rig.Weapon.transform) && !r.name.StartsWith("RavenfieldVR Bolt", StringComparison.Ordinal))
-                {
-                    continue;
-                }
-                Mesh mesh;
-                Vector3 scale;
-                if (r is SkinnedMeshRenderer smr)
-                {
-                    if (smr.sharedMesh == null)
-                    {
-                        continue;
-                    }
-                    mesh = new Mesh { name = smr.sharedMesh.name + " (dropped)" };
-                    smr.BakeMesh(mesh);
-                    if (mesh.vertexCount == 0)
-                    {
-                        UnityEngine.Object.Destroy(mesh);
-                        continue;
-                    }
-                    baked.Add(mesh);
-                    scale = Vector3.one; // baked with the renderer's scale
-                }
-                else
-                {
-                    MeshFilter mf = r.GetComponent<MeshFilter>();
-                    if (mf == null || mf.sharedMesh == null)
-                    {
-                        continue;
-                    }
-                    mesh = mf.sharedMesh;
-                    scale = r.transform.lossyScale;
-                    if (scale.sqrMagnitude < 1e-8f)
-                    {
-                        continue; // scaled away (a hidden part)
-                    }
-                }
-                var part = new GameObject(r.name);
-                part.transform.SetParent(root, false);
-                part.transform.SetPositionAndRotation(r.transform.position, r.transform.rotation);
-                part.transform.localScale = scale;
-                part.AddComponent<MeshFilter>().sharedMesh = mesh;
-                var mr = part.AddComponent<MeshRenderer>();
-                mr.sharedMaterials = Util.MaterialFix.Fix(r.sharedMaterials);
-                any = true;
-            }
-            return any;
-        }
-
-        /// <summary>
-        /// Your own dropped weapon goes back to its holster when you leave it lying for a while or walk away from it, as
-        /// long as its slot is still free (pick something else up into it and the dropped one stays a normal drop).
-        /// </summary>
-        private void ReturnOwnDrops(Actor actor)
-        {
-            for (int i = _drops.Count - 1; i >= 0; i--)
-            {
-                DroppedWeapon d = _drops[i];
-                if (d.OwnerSlot < 0 || d.Go == null)
-                {
-                    continue;
-                }
-                bool due = Time.time >= d.ReturnAt || (d.Go.transform.position - actor.Position()).sqrMagnitude > 400f;
-                if (!due)
-                {
-                    continue;
-                }
-                if (actor.dead || d.OwnerSlot >= actor.weapons.Length || actor.weapons[d.OwnerSlot] != null)
-                {
-                    d.OwnerSlot = -1; // its place is taken: an ordinary drop from now on
-                    continue;
-                }
-                // Into the holster, not the hand: the slot must not look like the active one while it is spawned.
-                int active = actor.activeWeaponSlot;
-                if (actor.activeWeapon == null)
-                {
-                    actor.activeWeaponSlot = -1;
-                }
-                Weapon w;
-                try
-                {
-                    w = actor.EquipNewWeaponEntry(d.Entry, d.OwnerSlot, false);
-                }
-                finally
-                {
-                    actor.activeWeaponSlot = active;
-                }
-                if (w != null)
-                {
-                    if (d.Ammo >= 0 && w.configuration.ammo > 0)
-                    {
-                        w.ammo = Mathf.Clamp(d.Ammo, 0, w.configuration.ammo);
-                    }
-                    if (d.Spare >= 0 && w.configuration.spareAmmo >= 0)
-                    {
-                        w.spareAmmo = d.Spare;
-                    }
-                    w.OnAmmoChanged();
-                    _sys.Sounds.Play(MechSound.Holster, _sys.Rig.Head.position - Vector3.up * 0.5f, 0.6f);
-                }
-                Remove(d);
-            }
-        }
-
         public void Clear()
         {
             for (int i = _drops.Count - 1; i >= 0; i--)
@@ -958,6 +297,7 @@ namespace RavenfieldVR.Weapons
 
         public void Dispose()
         {
+            ParkedPartsCache.Write();
             Clear();
             if (Instance == this)
             {

@@ -72,23 +72,140 @@ namespace RavenfieldVR.Weapons
             }
         }
 
+        private static string[] _only;
+
+        /// <summary>
+        /// -rfvr-only=name1,name2: the self-test and the autotest take only the weapons whose name (or prefab name) contains
+        /// one of these, and the self-test quits when done: checking a few weapons takes about a minute instead of the
+        /// whole collection's three or four.
+        /// </summary>
+        internal static string[] Only
+        {
+            get
+            {
+                if (_only == null)
+                {
+                    string arg = Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith("-rfvr-only=", StringComparison.OrdinalIgnoreCase));
+                    _only = arg == null
+                        ? new string[0]
+                        : arg.Substring("-rfvr-only=".Length).Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Select(f => f.Trim()).Where(f => f.Length > 0).ToArray();
+                }
+                return _only;
+            }
+        }
+
+        /// <summary>
+        /// A weapon's id: its place in the game's weapon list, from 1 (the number on its pictures and sheets; the same in
+        /// every run with the same mods). 0 when it is not in the list.
+        /// </summary>
+        internal static int IdOf(WeaponManager.WeaponEntry entry)
+        {
+            if (WeaponManager.instance == null || entry == null)
+            {
+                return 0;
+            }
+            int id = 0;
+            foreach (WeaponManager.WeaponEntry e in WeaponManager.instance.allWeapons)
+            {
+                if (e == null || e.prefab == null)
+                {
+                    continue;
+                }
+                id++;
+                if (ReferenceEquals(e, entry))
+                {
+                    return id;
+                }
+            }
+            return 0;
+        }
+
+        /// <summary>
+        /// Whether -rfvr-only lets this weapon through (always, without the option). Each comma-separated filter is one of:
+        /// "#60" or "60" (the weapon with that id), "=name" (that exact name), "mod:text" (every weapon of a mod whose title
+        /// or folder contains the text), or text found in the weapon's name, its prefab's name, its mod's title or folder.
+        /// </summary>
+        internal static bool Allows(WeaponManager.WeaponEntry entry)
+        {
+            if (Only.Length == 0)
+            {
+                return true;
+            }
+            int id = -1;
+            foreach (string f in Only)
+            {
+                string id0 = f.StartsWith("#", StringComparison.Ordinal) ? f.Substring(1) : f;
+                if (int.TryParse(id0, out int wanted))
+                {
+                    if (id < 0)
+                    {
+                        id = IdOf(entry);
+                    }
+                    if (id == wanted)
+                    {
+                        return true;
+                    }
+                    continue;
+                }
+                ModInformation mod = entry.sourceMod;
+                bool InMod(string text) => mod != null && (mod.title != null && mod.title.IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0
+                                                           || mod.path != null && mod.path.Replace('\\', '/').IndexOf(text.Replace('\\', '/'), StringComparison.OrdinalIgnoreCase) >= 0
+                                                           || mod.directoryName != null && mod.directoryName.IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0);
+                if (f.StartsWith("=", StringComparison.Ordinal)
+                        ? string.Equals(entry.name, f.Substring(1), StringComparison.OrdinalIgnoreCase)
+                        : f.StartsWith("mod:", StringComparison.OrdinalIgnoreCase)
+                            ? InMod(f.Substring(4))
+                            : entry.name != null && entry.name.IndexOf(f, StringComparison.OrdinalIgnoreCase) >= 0
+                              || entry.prefab != null && entry.prefab.name.IndexOf(f, StringComparison.OrdinalIgnoreCase) >= 0
+                              || InMod(f))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         public static bool Requested =>
             VRConfig.WeaponSelfTest.Value || Environment.GetCommandLineArgs().Any(a => string.Equals(a, "-rfvr-selftest", StringComparison.OrdinalIgnoreCase));
 
+        /// <summary>
+        /// The steps run with a way out: one that threw past the per-weapon guard (a drop's preparing, the hand preview, the pose
+        /// sheet) left Running set, so every later run returned at once, and the window kept running in the background; now logged
+        /// and let go (self-test scout, 2026-11-26).
+        /// </summary>
         public static IEnumerator Run()
         {
             if (Running)
             {
-                yield break;
+                return Empty();
             }
+            bool background = Application.runInBackground;
+            return Util.GuardedSteps.Run(RunSteps(), e => Log.Exception("Weapon self-test stopped", e), () =>
+            {
+                Running = false;
+                Application.runInBackground = background;
+            });
+        }
+
+        private static IEnumerator Empty()
+        {
+            yield break;
+        }
+
+        private static IEnumerator RunSteps()
+        {
             Running = true;
             // An unfocused game window would otherwise stop advancing frames and stall the run.
             bool runInBackground = Application.runInBackground;
             Application.runInBackground = true;
             Log.Info("Weapon self-test started.");
             List<WeaponManager.WeaponEntry> entries = WeaponManager.instance != null && WeaponManager.instance.allWeapons != null
-                ? WeaponManager.instance.allWeapons.Where(e => e != null && e.prefab != null).ToList()
+                ? WeaponManager.instance.allWeapons.Where(e => e != null && e.prefab != null && Allows(e)).ToList()
                 : new List<WeaponManager.WeaponEntry>();
+            if (Only.Length > 0)
+            {
+                Log.Info($"Weapon self-test: only {entries.Count} weapon(s) matching {string.Join(", ", Only)}.");
+            }
 
             var results = new List<Result>();
             var failures = new List<string>();
@@ -140,6 +257,16 @@ namespace RavenfieldVR.Weapons
             catch (Exception e)
             {
                 Log.Exception("Writing the weapon report failed", e);
+            }
+            if (SandboxExport.Requested)
+            {
+                // The sandbox's export run (tools/sandbox/export.py): written, then the game closes.
+                SandboxExport.WriteIndex();
+                Running = false;
+                Application.runInBackground = runInBackground;
+                Log.Info("Sandbox export finished: quitting.");
+                Application.Quit();
+                yield break;
             }
             // Dropped weapons: cost of the first drop of a weapon type (model, shape, cooking) against a drop made from
             // what the menu warm-up prepares.
@@ -197,6 +324,11 @@ namespace RavenfieldVR.Weapons
             string handShot = Path.Combine(Paths.BepInExRootPath, "RavenfieldVR-hands.png");
             string handError = Rig.HandPreview.Capture(handShot);
             Log.Info(handError == null ? "Glove picture: " + handShot : "Glove picture failed: " + handError);
+            string poseShot = Path.Combine(Paths.BepInExRootPath, "RavenfieldVR-hand-poses.png");
+            string poseError = Rig.HandPreview.CapturePoseSheet(poseShot);
+            AppendToReport($"  hand poses ................... {Rig.HandPoses.Count} ({(poseError == null ? "RavenfieldVR-hand-poses.png" : "picture failed: " + poseError)})");
+            AppendToReport($"  case and belt round meshes ... {Casings.MeshCheck()}");
+            AppendToReport($"  cockpit controls ............. {Rig.CockpitControls.SelfCheck()}");
             Application.runInBackground = runInBackground;
             try
             {
@@ -207,6 +339,11 @@ namespace RavenfieldVR.Weapons
                 // Only a diagnostics file.
             }
             Running = false;
+            if (Only.Length > 0 && !AutoTest.Requested)
+            {
+                Log.Info("Weapon self-test (filtered) done; quitting.");
+                Application.Quit();
+            }
         }
 
         private static string ProgressPath => ReportPath + ".progress";
@@ -340,6 +477,7 @@ namespace RavenfieldVR.Weapons
                     {
                         sb.AppendLine("    " + Shape(r));
                     }
+                    sb.AppendLine($"    muzzle flash: {MuzzleFlashInfo.Of(r.Weapon).Describe()}");
                     sb.AppendLine($"    reload timeline: mag out {T(d.TMagOut)}, mag in {T(d.TMagIn)}, slide back {T(d.TSlideBack)}, slide home {T(d.TSlideForward)}");
                     sb.AppendLine($"    sound sources: mag out {SoundSource(d, MechSound.MagOut)}, mag in {SoundSource(d, MechSound.MagIn)}, slide back {SoundSource(d, MechSound.SlideBack)}, slide home {SoundSource(d, MechSound.SlideForward)}");
                     if (d.Cues.Count > 0 || d.ShotCues.Count > 0)
@@ -455,14 +593,14 @@ namespace RavenfieldVR.Weapons
             return quote > 0 ? method.Substring(0, quote) : method;
         }
 
-        /// <summary>Where the sound for <paramref name="kind"/> comes from at runtime: the mod, a vanilla weapon, or synthesis.</summary>
+        /// <summary>Where the sound for <paramref name="kind"/> comes from at runtime: the mod, a vanilla weapon, or a game clip.</summary>
         private static string SoundSource(WeaponRigData d, MechSound kind)
         {
             if (d.Cues.TryGetValue(kind, out List<SoundCue> cues) && cues.Count > 0)
             {
                 return "own";
             }
-            return SoundDonors.Find(d, kind) != null ? "vanilla donor" : "synthetic";
+            return SoundDonors.Find(d, kind) != null ? "vanilla donor" : "game clip";
         }
 
         private static void Count(Dictionary<string, int> counts, string key)
@@ -496,7 +634,8 @@ namespace RavenfieldVR.Weapons
             yield return null;
             string dir = BepInEx.Paths.BepInExRootPath;
             string error = Rig.HandPreview.Capture(System.IO.Path.Combine(dir, "RavenfieldVR-hands.png"))
-                           ?? Rig.HandPreview.CaptureCloseups(System.IO.Path.Combine(dir, "RavenfieldVR-hand-closeups.png"));
+                           ?? Rig.HandPreview.CaptureCloseups(System.IO.Path.Combine(dir, "RavenfieldVR-hand-closeups.png"))
+                           ?? Rig.HandPreview.CapturePoseSheet(System.IO.Path.Combine(dir, "RavenfieldVR-hand-poses.png"));
             Log.Info(error == null ? "Hand pictures written." : "Hand pictures failed: " + error);
             yield return null;
             Application.Quit();

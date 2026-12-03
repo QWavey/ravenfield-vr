@@ -1,0 +1,347 @@
+Ravenfield VR - Haiku workflow findings, 2026-10-24 (second run of the day's improve + bug hunt, no game run)
+
+================================================================================================
+2026-10-24: workflow rfvr-hunt-unswept (4 Haiku finders + 4 Haiku skeptics, read-only; only skeptic-confirmed ones here)
+================================================================================================
+
+--- analyzer-core ---
+WF-analyzer-core-0  Major (sure)  src/Weapons/WeaponAnalyzer.cs:428
+     An arm-named transform with no mesh of its own (a group such as Scope_Rings) is kept as an arm bone by name alone, and arm-named meshes under it are kept as arm meshes too, so the group's ancestors (receiver and gun body) become arm-related.
+     Trigger: A gun whose model has a mesh-less group with an arm word (ring, middle, index, palm, finger, thumb, wrist, arm, shoulder, knuckle, elbow, little) under its receiver, not on the arms' skeleton. Example: group Scope_Rings holding meshes Ring_L and Ring_R. Ring_L is name-matched (line 406); LoneArmNamedMesh returns false for it because its named parent counts as an arm chain (Helpers.cs:259-261), and the group fails the MeshFilter/MeshRenderer test (Helpers.cs:253), so both stay in named. Consequences: (1) line 520-523 hides Ring_L's MeshRenderer as an arm mesh, so the part vanishes in the headset; (2) lines 468-475 add the group's ancestors (the receiver and gun body) to armRelated; (3) the gun-body climb at lines 561-569 stops at the first armRelated ancestor of the muzzle, so the gun body is taken as a sub-part, and IsPartCandidate (Helpers.cs:87) rejects the receiver. The comment at lines 411-413 describes this receiver-excluded failure and was fixed only for transforms that own a mesh. Frequency depends on mod naming; the mechanism is certain from the code.
+     Fix: Treat a name-matched transform as an arm only when it is in armListed or on an arm chain (the way OnArmChain is used for listed bones at line 462), not on its name alone. Alternatively, in LoneArmNamedMesh, do not let a non-armListed named parent make a mesh an arm chain member, and apply the same no-arm-subtree test to groups. Add a regression case for a mesh-less Scope_Rings group under the receiver.
+     STATUS: open - measured first (6c49d9e: 'arm-named group' note in the self-test); change after a run
+WF-analyzer-core-1  Minor (unsure)  src/Weapons/PoseSampler.cs:824
+     EventTracker.Scan treats every clip as looping. A non-looping clip's events are re-fired at each loop boundary while its state is still current.
+     Trigger: A non-looping fire or reload clip whose state is still current past its end, either crossfading out (the source state's normalizedTime keeps running past 1) or held without an exit. The loop-crossing loop at lines 824-828 has no clip.isLooping check, so an event at offset e from the clip start, for example a gunshot PlaySoundBank at about t=0, is re-added at 1.0 clip length plus e. Example: length 0.5 s, event at 0.01 s, from 0.48 s to now 0.60 s, gives a cue at 0.51 s. Effects: a Manual gun gets a bogus SlideBack or SlideForward cue (WeaponAnalyzer.Sounds.cs:49-63, cues later than 0.1 s with no earlier slide cue), and an extra reload cue shifts the sorted slot order (Sounds.cs:32-45, whose comment says an extra cue shifts later slots).
+     Fix: Check clip.isLooping. For non-looping clips only the first pass counts (loopStart = 0, and et must be within clip.length), so the start-of-clip event is not re-added at the end.
+     STATUS: fixed (71656b2: non-looping clips fire their events once)
+WF-analyzer-core-2  Tiny (sure)  src/Weapons/WeaponAnalyzer.cs:335
+     Fallback sets CyclesByHand from configuration.auto directly, while the full analysis (line 659-660) and ClassifyAction use AuthoredAuto. A semi-selected automatic gun is therefore classed differently by the two paths.
+     Trigger: The analysis throws (Get catch, lines 177-183) on a shell-fed gun whose configuration.auto is false because the player switched it to semi, and whose cooldown is at least 0.45. The fallback sets CyclesByHand true; the full analysis, which uses AuthoredAuto (its authored automatic mode counts as automatic, bug hunt 251.12), sets it false. Only the fallback path is affected.
+     Fix: Use !AuthoredAuto(w) on line 335, matching lines 659-660 and Action.cs:1015.
+     STATUS: fixed (71656b2: AuthoredAuto in the fallback)
+WF-analyzer-core-3  Tiny (unsure)  src/Weapons/WeaponAnalyzer.Action.cs:289
+     When PoseSampler.Run throws after the reload was sampled, sampler.HasReload stays true while d.Animated is false and the live poses are used as idle. Rules gated only on HasReload then pair the clone's trajectories with the live RelIdle.
+     Trigger: An exception inside Run after SampleReload has set HasReload (PoseSampler.cs:279), during the aim or sight-mode phase (lines 163-180). Run catches it and returns false, so sampled is false and UseLivePosesAsIdle overwrites RelIdle (PoseSampler.cs:554-558). AnalyzeSlide's keyframe block (Action.cs:289-296) and DetectHinge (Action.cs:788) gate only on HasReload and FireTrajectory, not on d.Animated, so they read clone-frame trajectories against live rest positions. Rare: needs an exception in the aim phase.
+     Fix: In the !sampled path, clear HasReload and FireTrajectory (or gate these rules on d.Animated), so the partial clone data is not used with the live idle.
+     STATUS: fixed (23bfe62: a throwing sampling drops its reload and fire tracks).
+WF-analyzer-core-4  Tiny (unsure)  src/Weapons/WeaponAnalyzer.cs:105
+     ShownAtIdle reads the live renderer's enabled flag, while IdleVisible already tests the same renderer's state at idle on the sampled clone. A part whose renderer is authored off but switched on by the idle clip is reported hidden.
+     Trigger: A prefab with a renderer disabled in the prefab and enabled by the idle animation. The PoseSampler comment (PoseSampler.cs:361-363) says rigs do toggle renderers. ShownAtIdle then returns false (line 105, r.enabled is false on the live renderer), and the part is skipped by the belt, grip, magazine and sight-part rules that call ShownAtIdle.
+     Fix: When the rig is sampled, use the clone's idle visibility alone (IdleVisible already includes the renderer's enabled state). Keep the live r.enabled check only for the static path (UseLivePosesAsIdle).
+     STATUS: open (needs a game run to see which parts)
+
+--- analyzer-magazine ---
+WF-analyzer-magazine-0  Major (sure)  src/Weapons/WeaponAnalyzer.Magazine.cs:249
+     FindMagByName returns only the first name-matched part in DFS order, and the caller then discards it (hidden at rest, under 5 cm, or the slide) instead of trying the next match, so a visible magazine later in the hierarchy is never used.
+     Trigger: A gun with no moving magazine in its reload. Steps 1-2 sit inside if (sampler.HasReload) (Magazine.cs:90-246), so for a no-reload gun this name fallback is the only magazine path. A MagName-matching part earlier in DFS order (all = GetComponentsInChildren<Transform>(true), WeaponAnalyzer.cs:386) is hidden at rest (a reload-only helper or hidden copy named mag/round) or shown but under 5 cm (a chambered 'Round'). Lines 254-263 null mag, line 269 returns, the visible magazine is never seen, and the gun gets the invisible-well warning.
+     Fix: Pass the sampler into FindMagByName and return the first candidate that passes ShownAtIdle, is not the slide, and clears the size floor (or pick the best-scoring candidate), instead of filtering the single first match afterwards.
+     STATUS: open - measured first (6c49d9e: 'the name search dropped' note); change after a run
+WF-analyzer-magazine-1  Minor (sure)  src/Weapons/WeaponAnalyzer.Helpers.cs:118
+     The name fallback has no location or candidate guard, and the off-bore seat correction is gated on HasReload, so a no-reload gun keeps a far, name-picked magazine seat with no note. Only a seat more than 0.6 m from the grip warns.
+     Trigger: A no-reload gun whose name-matched part sits 25-60 cm off the bore; or an akimbo gun whose second pistol's magazine (under a dual/akimbo/off-hand branch, which MagCandidate excludes at Magazine.cs:2045-2055) comes first in DFS order. FindMagByName applies only IsPartCandidate, so neither is rejected. The seat is then never moved or noted (Magazine.cs:334-335 and 363 both require HasReload), and CheckSanity warns only past 0.6 m (Helpers.cs:73).
+     Fix: In FindMagByName apply MagCandidate's guards (second-weapon parents, LooksLikeAWeapon, slide) and a grip-distance limit like step 2's 0.45 m. Warn when the seat is more than about 25 cm off the bore regardless of HasReload.
+     STATUS: open (needs a game run)
+WF-analyzer-magazine-2  Minor (unsure)  src/Weapons/WeaponAnalyzer.Magazine.cs:146
+     On an automatic gun with a 40+ round magazine (beltFed), a magazine part named plain 'Ammo' matches IsBeltPiece's ^ammo([ ._]?\d+)?$ and is excluded as a belt piece in all three candidate searches, so that magazine is never chosen.
+     Trigger: An automatic gun with a 40+ round drum or box magazine modelled as a part named 'Ammo' or 'Ammo.001'. Steps 1 and 2 (lines 146, 218) and FindMagByName (Helpers.cs:120) all skip it, leaving no magazine or a wrong one. Plausibility of the model naming is unverified.
+     Fix: Treat a plain 'ammo' part as a belt only when the gun has a feed cover or belt hinge, or when the part is not magazine-sized at the grip.
+     STATUS: open (needs a game run)
+WF-analyzer-magazine-3  Minor (unsure)  src/Weapons/WeaponAnalyzer.Magazine.cs:601
+     ParkedAmmo's size test mixes frames. magDims come from the magazine's own-frame local size (d.MagBounds), but each candidate's dims come from boxes[k].size, a gun-space axis-aligned box of its transformed corners. A part tilted relative to the gun has an inflated box, so a magazine-shaped part rotated about 5 degrees or more fails the 35% test.
+     Trigger: An unnamed spare magazine parked tilted in its rest pose. It is not matched by IsMagName, RoundName or AmmoPartName, so it stays drawn and floats beside the gun. Worked example: a 20 x 5 x 3 cm magazine rotated 10 degrees about one axis gives a gun-space box of about 20.6 x 8.4 x 3 cm, which fails the 1.76 cm tolerance on the middle dimension. Needs an unnamed, tilted spare, so impact is unverified.
+     Fix: Compare rotation-invariant quantities: use the candidate's own LocalBounds dims, or the gun-space box dims only against a gun-space magazine box.
+     STATUS: open (needs a game run)
+WF-analyzer-magazine-4  Minor (unsure)  src/Weapons/WeaponAnalyzer.cs:29
+     MagName matches generic bare words (round, shell, clip, belt, ammo, drum) and NotMagName (lines 54-61) has no handguard, stock, frame, sling or clip-on words. Such parts pass IsMagName, and FindMagByName takes the first one in DFS order (see the first finding).
+     Trigger: On a gun with no moving magazine, a receiver or frame named 'Shell', a 'Round' handguard or stock, a 'Belt clip', or an 'Ammo counter' that is at least 5 cm and shown at rest, placed earlier in the hierarchy than the magazine. Names are hypothetical; the regex behaviour is verified.
+     Fix: Anchor the generic words to magazine-ish context, exclude handguard/stock/frame/sling/clip-on names, and rank name candidates by distance from the grip.
+     STATUS: open (needs a game run; see C0)
+WF-analyzer-magazine-5  Minor (unsure)  src/Weapons/WeaponAnalyzer.Magazine.cs:2003
+     The 'magazine in the grip' test checks only the along-bore offset (under 5 cm) of the magazine centre from the measured grip point. It ignores the vertical and lateral position, so a rifle magazine well sitting just ahead of the grip can be marked as in the grip, which disables the mag kick. A fresh magazine then never knocks out the seated one.
+     Trigger: A measured-hands AR-type gun whose magazine centre lies within 5 cm of GripPoint along the bore. Real geometry was not checked against an export, so this is unverified.
+     Fix: Also require the magazine centre to lie below the grip (Dot with -Up) and within the grip's lateral radius before calling it in the grip.
+     STATUS: open (needs a game run)
+WF-analyzer-magazine-6  Tiny (unsure)  src/Weapons/WeaponAnalyzer.Magazine.cs:76
+     IsBeltPiece's exclusion uses bare substrings box|can|弹箱. 'can' matches Scan, Cannon and Canopy, and 'box' matches modelling primitives such as Box001, which the MagName comment (WeaponAnalyzer.cs:31-33) refuses to treat as a box. On a belt-fed gun such a link is not classed as a belt and can be taken for the magazine.
+     Trigger: A belt-fed gun (ammo of 40 or more and automatic) with a link named like 'Belt_Box001' or 'Scanned link'. Plausibility unverified.
+     Fix: Use the same pattern as MagName: ammo[ _]?(box|can)|box[ _]?mag|弹箱.
+     STATUS: open (needs a game run)
+
+--- props ---
+WF-props-0  Minor (unsure)  src/Weapons/MagazineProp.cs:1753
+     EnsureVolume re-measures a magazine's volume only once it has Failed, so a volume that stalls (neither Ready nor Failed) is kept for the magazine's whole life, unlike the gun's own volume.
+     Trigger: The staged measure runs as a coroutine on VRManager.Instance (GunVolume.cs:734). If its views stop (the condition HeldWeapon.Shape.cs:90-91 documents for the gun's volume, threads hunt 2026-10-21), the volume is never Ready or Failed. GunVolume.Stalled (GunVolume.cs:160) becomes true after 15 s, but line 1753 returns early on !Failed, so the magazine gets no finger solid (ShapeHand 1797-1800 returns while !Ready) and keeps its box colliders (TakeRenderedShape 1924 needs Ready) until it is gone.
+     Fix: In EnsureVolume treat Stalled like Failed: return only when the volume is present and neither Failed nor Stalled, and null _volume before re-measuring behind the existing 1 s gate, as HeldWeapon.Shape.cs:92-97 does.
+     STATUS: fixed (71656b2: a stalled magazine volume is measured again)
+WF-props-1  Minor (sure)  src/Weapons/Casings.cs:321
+     ShowChamber draws the made 12-gauge shell for shotguns while every thrown shell is the gun's own mesh, so the press-check port shows a different shell from the ones that eject.
+     Trigger: A shotgun or pump whose action is worked to 12-80% open with a chambered round or a spent shell (ReloadInteractions.cs:2572 calls ShowChamber for that). Line 321 takes _meshes/_liveMeshes[3] and MaterialsFor (326) and never calls OwnShellOf, while Eject and Drop (150-151, 165-170) spawn the gun's own mesh (the 2026-10-22 fix, comment at 61-64).
+     Fix: In ShowChamber, for Kind.Shell use OwnShellOf(held, kind) when it is non-null: its Mesh and Materials, _chamber.transform.localScale = own.Scale, rotation times own.Turn, and a placement offset along own.Axis instead of mesh.bounds.size.z, as Spawn does at 217-227.
+     STATUS: fixed (a1ac5ea: the gun's own shell in the port).
+WF-props-2  Tiny (sure)  src/Weapons/MagazineProp.cs:992
+     ClearLooks drops the other per-weapon caches but not BoneCuts, so every content reload leaves its BoneCut entries behind for the session.
+     Trigger: BoneCuts (1282) is keyed by shared.GetInstanceID() plus the bone indices (1295-1312). A content reload (WeaponWarmup.cs:344 calls ClearLooks first) gives the skinned gun mesh new instance IDs, so the old entries are never looked up again and accumulate. Each holds the magazine's source-index and UV arrays.
+     Fix: Add BoneCuts.Clear(); to ClearLooks next to the GripSections.Clear() and RenderedShapes.Clear() calls (lines 1005-1006).
+     STATUS: fixed (71656b2: BoneCuts cleared on a content reload)
+REFUTED by the skeptic  src/Weapons/MagazineProp.cs:389  MeasureSectionFromVolume sets _sectionMeasured before its early returns, so a magazine whose grip band is not measured keeps its box-derived widths for its whole life.
+     Why: Not a bug. The early returns at MagazineProp.cs:399-401 (length < 0.03) and 430-433 (hits < 8) depend only on per-magazine geometry: TipLocal, BaseLocal, InsertDirLocal and FrontLocal are readonly and set once in the constructor (59-65, 284-291), and _boxHalf is assigned only at 294. The hit count is fixed once the volume is Ready, because InsideModelLocal (GunVolume.cs:115) tests in the magazine'
+
+--- patches-warmup ---
+WF-patches-warmup-0  Minor (sure)  src/Weapons/BoltPiece.cs:309
+     Carve's corner pre-filter (every corner within about 1.61 r of the rack point) rejects triangles whose centroid is inside the cut sphere, so the handle cut leaves those triangles on the receiver.
+     Trigger: A receiver triangle about 7 cm long, with r = 3 cm and its centroid 4.7 mm from the rack point: one corner sits 5 cm away, so its squared distance 0.0025 exceeds loose2 0.00234 and the triangle is never cut, although the centroid test alone would cut it. The comment at lines 281-283 says 'the test below needs that', but centroid-inside does not imply corners-inside. Result: a static strip of receiver skin stays under the handle while the moving piece lacks that surface.
+     Fix: Remove the corner gate. Run the centroid test on every triangle (the vertex array is already there), or cull per triangle with an exact nearest-point test (skip only when the triangle's closest point is beyond r). Re-measure the cost with PerfProbe 'bolt piece cut'.
+     STATUS: not changed (the corner condition is the carve's own rule: no large hole in the receiver).
+WF-patches-warmup-1  Tiny (sure)  src/Weapons/WeaponOverrides.cs:184
+     A negative slideTravel is dropped with no warning, although every other invalid override value in this file is reported once.
+     Trigger: A sign slip such as "slideTravel": -0.09 makes the test false, so nothing changes and nothing is logged. Flag, action, magazine and slide all call Log.WarnOnce.
+     Fix: Add an else-if for slideTravel < 0 that calls Log.WarnOnce('override-slideTravel:' + o.match, ...), in the same style as the other fields.
+     STATUS: fixed (71656b2: a negative slideTravel is reported)
+WF-patches-warmup-2  Tiny (unsure)  src/Weapons/WeaponPatches.cs:426
+     ThirdPersonAimPatch.Reported keeps every WeaponRigData it has seen, and it is never cleared on a content reload.
+     Trigger: Each content reload clears the analysis cache, which should make new WeaponRigData objects on the next analysis (inferred from WeaponAnalyzer.ClearCache use in WeaponWarmup.cs:339 and WeaponOverrides.cs:90; WeaponAnalyzer itself was not read). The set then keeps the old objects for the rest of the session, one per weapon kind per reload.
+     Fix: Key the set by rig.Data.Key (a string the InfoOnce key already uses), or clear it in WarmupContentLoadedPatch.Prefix.
+     STATUS: fixed (71656b2: cleared on a content reload)
+REFUTED by the skeptic  src/Weapons/HeldWeapon.cs:2093  The release method destroys the bolt piece only after several steps that can throw, although the same method moved Sounds.Destroy() to the top for that reason. BoltPiece.Destroy is the only thing that
+     Why: Not confirmed. Release (HeldWeapon.cs:1991) is called through Log.Guard (WeaponSystem.cs:427), so the defect requires a throw in lines 2031-2092. None found: RestoreMagazine (HeldWeapon.Parts.cs:379-389) indexes _magOriginalScales, which is built from the same MagazineParts (WeaponRig.cs:453-456). RestoreChamberShells (Parts.cs:335-352) and ShowSpareParts (WeaponRig.cs:502-511) use arrays sized fr
+REFUTED by the skeptic  src/Weapons/WeaponDrops.cs:222  TemplateFor has no cleanup when HideParkedAmmo or StripStrays throws, so the active pivot from BuildWorldModelFromSubtree stays at the scene root.
+     Why: The mechanism is right: BuildWorldModelFromSubtree returns an active pivot already at scene root (WeaponDrops.cs:987-1000). But the trigger needs HideParkedAmmo or StripStrays to throw, and none was found. HideParkedAmmo (WeaponDrops.cs:636-704) bounds-checks its indexes (671 p.Length > tpPath.Length; 640 childCount guard), and WeaponRig.Resolve and PathOf are bounds-safe (WeaponRig.cs:548-581). S
+
+
+================================================================================================
+2026-10-24: workflow rfvr-hunt-gameplay (4 Haiku finders + 4 Haiku skeptics, read-only; reload core, held weapon,
+second weapon and weapon system, input and hands)
+================================================================================================
+
+--- reload-core ---
+WG-reload-core-0  Minor (unsure)  src/Weapons/SecondWeapon.cs:550
+     PutAway's destroyed-weapon branch returns the reload's rounds through Ammo.ReturnSpare, which writes spareAmmo on the destroyed Weapon object, so those rounds are lost.
+     Trigger: The free-hand weapon is mid-reload (StartReload took _reloadRounds from the reserve and set _reloadDoneAt) and is destroyed by a path other than the WeaponDrops swap. WeaponDrops.cs:1857-1860 is the only place that calls TakeReloadRounds, which clears _reloadDoneAt first, so PutAway's branch runs only when that swap did not settle the reload. Then Weapon == null, AmmoState.ReturnSpareCapped (AmmoState.cs:494-502) writes into the dead object, and the rounds vanish. I found no concrete game path that destroys the free-hand weapon outside the swap, so this is unsure.
+     Fix: In the Weapon == null branch, hand _reloadRounds to WeaponSystem.ReturnRounds or to a live drop, the way the swap path passes inReload, instead of the destroyed weapon's AmmoState.
+     STATUS: open (low value: the game discards the destroyed gun's reserve in the same step; no live drop on death)
+WG-reload-core-1  Tiny (sure)  src/Weapons/ReloadInteractions.cs:681
+     TryGrab evaluates HasSwitchableSight unconditionally, and for weapons without alt sight modes that calls ScriptKeys.Find, which builds and sorts a new List every call (uncached per-frame garbage in Update).
+     Trigger: A grab press that takes nothing. TryGrab runs from Update (ReloadInteractions.cs:464-468) while VRHand.GrabReaching holds (VRInput.GetPressedRecently, 0.25 s window, VRInput.cs:634-635) with the off hand Free. That is about 22 frames per press. Each frame calls HasSwitchableSight (line 1194) -> ScriptKeys.Find -> KeysOn (ScriptKeys.cs:379-399, new List at 381, Sort at 397). The support-key lookups at ReloadInteractions.cs:116-125 are already cached on a 0.5 s timer; this one is not.
+     Fix: Cache the magnifier key with the same 0.5 s refresh used by RefreshSupportKeys (ReloadInteractions.cs:116-125), or compute it only on the frame the grab begins.
+     STATUS: fixed (45b9e47: the magnifier key asked twice a second)
+WG-reload-core-2  Tiny (unsure)  src/Weapons/ReloadInteractions.cs:2714
+     PalmOnPart probes the held gun's solid up to about 160 times per frame during a palm-grip pistol rack. The search is uncached and runs in BeforeRender, and it still scans all 51 steps when the palm line misses the part.
+     Trigger: A pistol slide racked with the palm grip (_rackPalm set in BeginRack, line 2310). UpdateGraspAnchor (line 2641-2643) calls PalmOnPart every BeforeRender frame for the whole stroke. The first loop makes up to 2 solid() calls per step for 51 steps (2714-2724). The second loop, from the surface outward, adds up to 61 more (2729-2735). When the line misses, the function returns null after the full first scan, every frame. The per-call cost of solid() is not measured, so the impact is unsure.
+     Fix: Throttle the search (for example every 3rd frame, reusing the last result), or narrow the step range around the last hit. Measure solid() cost with PerfProbe before changing it.
+     STATUS: not changed (each solid test ~24 ns: about 4 us a frame)
+
+--- held-core ---
+WG-held-core-0  Major (unsure)  src/Weapons/HeldWeapon.cs:177
+     Shadow-only renderers are switched to Off for the whole hold, so meshes Unity keeps invisible in ShadowsOnly mode start drawing in VR
+     Trigger: Any held gun with a ShadowsOnly renderer (the comment at lines 171-172 names helper boxes a mod's reload animation uses and shadow proxies of a flat view model). From the constructor (173-180) until Release (2128-2134) these are Off, which Unity draws in the main pass. WeaponAnalyzer.cs:105 treats ShadowsOnly as not visible, so the codebase's own model disagrees with this switch. Not verified in a headset: visibility depends on the VR camera's culling mask and where the mesh sits.
+     Fix: To drop the ground shadow without drawing the mesh, disable the renderer (r.enabled = false, restored in Release), which also keeps it out of VisibleRenderers. Confirm in a headset run before changing it.
+     STATUS: fixed (45b9e47: forceRenderingOff instead of ShadowCastingMode.Off)
+WG-held-core-1  Minor (sure)  src/Weapons/HeldWeapon.cs:714
+     Inertia lag is zeroed in one frame when the hand loses tracking, so a lagging gun snaps to the hand
+     Trigger: The controller leaves view (Tracked false while HasPose stays true, VRHand.cs:21-27) while a heavy or long gun is lagging. BeforeRender keeps the held pose and still adds _lagPos and _lagPitch (1486-1496, 1507), so the drawn gun jumps by the whole lag: up to 8 cm and 10 degrees by the clamps, a few cm in ordinary motion. The two-hand blend eases out over a third of a second (1424), but the lag does not.
+     Fix: While untracked, keep integrating the spring with zero hand acceleration (the held hand is still, so it settles in about 0.2 s), or ease the lag out the way _twoHandBlend does, instead of zeroing it.
+     STATUS: fixed (45b9e47: the lag eases out on a tracking loss)
+WG-held-core-2  Minor (sure)  src/Weapons/HeldWeapon.cs:170
+     Throwable stand-in is built from the grip before CentreGrenadeGrip moves it, so its origin stays stale for that hold
+     Trigger: The first draw in a session of each hand-sized throwable type whose grip CentreGrenadeGrip moves (GrenadeInFist does not yet hold its data, and the bounds are measured). GunCollider.Create captures origin = d.GripPoint before the shift (GunCollider.cs:623) and keeps it in _origin for the whole hold (used at 472 and 894). The stand-in then sits offset from the drawn grenade by the grip shift. Later draws are correct because the data is shared.
+     Fix: Create the stand-in after the throwable block (after line 235), or run CentreGrenadeGrip before GunCollider.Create, so the origin matches the grip the grenade is drawn at.
+     STATUS: fixed (45b9e47: the grip centred before the stand-in is made)
+WG-held-core-3  Minor (unsure)  src/Weapons/HeldWeapon.cs:1193
+     The foregrip recoil reduction also scales one-handed long guns, so the setting's maximum gives them no kick
+     Trigger: A one-handed long gun (not a handgun, not supported) with TwoHandRecoilReduction at 1.0, the maximum the config allows (VRConfig.cs:252-253). strength becomes 0, so the kick and the spring impulses (1202-1204) are zero. The setting is documented as the fraction removed while holding the foregrip, and the one-handed handgun branch skips the reduction. The Handling doc at 783 says two-handed is the baseline, so the scaling may be intended; unverified.
+     Fix: If the reduction should apply only with the foregrip, use oneHand alone for one-handed long guns. If the scaling is intended, say so in the setting's description and cap the range below 1.
+     STATUS: not changed (two-handed recoil is the documented baseline; one-handed scales from it)
+REFUTED by the skeptic  src/Weapons/GunCollider.cs:1044  SetRestIgnored's foreach over IList<Collider> allocates an enumerator on every call, every 0.1 s per resting body
+     Why: SetRestIgnored returns early at GunCollider.cs:1035-1038 when the body is known and its ignored state is unchanged, and at 1040-1043 when it is unknown and not wanted. The foreach at 1044 runs only on a state change (a body starting or stopping being ignored). A resting body whose state is stable hits the early return every 0.1 s and allocates nothing. The enumerator is created only on transitions
+REFUTED by the skeptic  src/Weapons/HeldWeapon.cs:1634  A sight mode's magnifier lens is rebuilt every frame while its construction keeps failing, with no retry cap
+     Why: The mechanism is correct if the VRScope constructor throws: UpdateModeScopes retries each frame with no cap (HeldWeapon.cs:1634-1636), the GameObject at VRScope.cs:88 is created before later throw sites, and the render steps at 1605-1606 are skipped. But nothing in the code shows a throw in normal use: Sprites/Default is a built-in shader (VRScope.cs:53), and the texture, root and materials are cr
+
+--- second-and-system ---
+WG-second-and-system-0  Minor (sure)  src/Weapons/SecondWeapon.cs:509
+     UpdateGlove drops and re-measures the free-hand gun's shape only when the volume Failed. A Stalled volume is kept for the whole hold, so the glove never gets a solid and the hand closes on nothing.
+     Trigger: A GunVolume measure whose views stop. GunVolume.Stalled (GunVolume.cs:160) turns true after 15 s with neither Ready nor Failed. _volume stays set, the Ready check at SecondWeapon.cs:524 returns every frame, Hand.Model.Solid is never assigned, and the retry at line 515 is never reached. HeldWeapon.Shape.cs:92 and MagazineProp.cs:1755 treat Stalled like Failed. The 2026-10-24 fix (71656b2) covered only the magazine, so this is the same gap on the second weapon.
+     Fix: Change line 509 to `if (_volume != null && (_volume.Failed || _volume.Stalled))`, as HeldWeapon.Shape.cs:92 does.
+     STATUS: fixed (45b9e47: a stalled glove volume measured again)
+WG-second-and-system-1  Minor (unsure)  src/Weapons/SecondWeapon.cs:156
+     A free-hand gun whose feed is not ready (feed cover open, or belt not laid, with rounds in the box) can neither fire nor reload, and nothing in the free hand can fix it. Each trigger pull dry-clicks until the gun is moved back to the gun hand.
+     Trigger: The gun was in the gun hand with its cover open or its belt unlaid (with BeltByHand, InsertMagazine sets BeltLaid false, AmmoState.cs:356), then was holstered and taken into the free hand. AmmoState.CanFire (AmmoState.cs:167) needs the cover shut and the belt laid. The reload gate at SecondWeapon.cs:156-157 needs MagRounds == 0, so no reload starts. CycleForTheHand cannot chamber without FeedReady (AmmoState.cs:440). Only ReloadInteractions (the gun-hand reload, lines 1134, 1427) calls SetCoverOpen or LayBelt; SecondWeapon never does. Also, with an empty chamber on a gun that locks open on empty, CycleForTheHand calls RackForward every frame (AmmoState.cs:322, 446-449). That builds two interpolated strings per frame for Log.InfoOnce, whose parameters are plain strings (Log.cs:63), so the state allocates every frame.
+     Fix: When the second weapon is taken into the free hand with a seated box, lay the belt and shut the cover as the gun-hand reload does (Ammo.LayBelt(), Ammo.SetCoverOpen(false)), or refuse the pairing while FeedReady is false. In CycleForTheHand, skip RackForward unless Ammo.FeedReady, and build the caught message only when it will be logged.
+     STATUS: fixed (45b9e47: cover shut and belt laid for the free hand)
+WG-second-and-system-2  Minor (unsure)  src/Weapons/WeaponSystem.cs:191
+     The free-hand weapon is put away as soon as its hand reports not tracked (!Second.Hand.Tracked). The main gun is deliberately kept through a tracking gap (UpdateGripToHold, lines 906-909: never drop on a tracking gap). A one-frame tracking loss holsters the second weapon and finishes a reload under way early.
+     Trigger: The free controller loses tracking for a frame or more (hand behind the body, or out of the base stations' view). UpdateSecond calls PutAway, which sends the weapon to its holster, finishes any reload, and frees the hand. The user has to re-grab it.
+     Fix: Keep the second weapon while Tracked is false, as the gun hand does, and end it only on a confirmed let-go (GrabHeld false, or after a grace period). BeforeRender already holds the last pose through its !Hand.HasPose early return.
+     STATUS: fixed (45b9e47: half-second tracking grace, then put away)
+REFUTED by the skeptic  src/Weapons/WeaponSystem.cs:157  UpdateSecond runs outside the try/catch that wraps Held.Update (lines 143-155). A throw from the second weapon's per-frame code skips the rest of WeaponSystem.Update on every frame while Second stays 
+     Why: The structure matches: UpdateSecond() at WeaponSystem.cs:157 is outside the try/catch that closes at 155. The only outer guard is Log.Guard("Weapons.Update") at VRManager.cs:231. No reachable throw was traced. The callees it names (Weapon.Fire, Shoot, Holster) are game code, and the finding itself says no input was traced. The one null path I checked, Array.IndexOf(actor.weapons) at WeaponSystem.c
+
+--- input-hands ---
+REFUTED by the skeptic  src/Input/VRInput.cs:827  The gun hand (VRInput._gunHand) is only ever set by SetGunHand and is never reset when the weapon leaves the hand or when VR stops, so the off hand stays the gun hand: the Fire/Use, SlideRelease/Squad
+     Why: The mechanics are accurate. SetGunHand is called only from TakeIntoHand (WeaponSystem.cs:971) and PassToOtherHand (:989). HolsterToEmptyHand (:874-888), LetFall (:1012-1035), ReleaseHeld (:423-432) and VRInput.Shutdown (VRInput.cs:512-528) never reset _gunHand. Every button read goes through Slot (VRInput.cs:603-684, 859-875), and AttachHeld gives a game-drawn weapon to Rig.Dominant (HeldWeapon.cs
+REFUTED by the skeptic  src/Rig/HandShape.cs:62  HandShape.Current re-reads the live Glove config on every call, although the setting says it applies when the game starts. A mid-session change makes the placement and tint code use the other glove's 
+     Why: The code matches the description. HandShape.Current re-reads VRConfig.Glove.Value on every call (HandShape.cs:62). Only the load is latched (:64-66). HandModel latches _shape at construction (HandModel.cs:66) and uses it for scale, mesh and material (:67, :121, :135). PalmSurfaceFromGrip (HandModel.cs:251, callers HeldWeapon.cs:1674 and MagazineProp.cs:1674), IndexFinger (:274) and SetGloveColor (
+
+
+================================================================================================
+2026-10-24: workflow rfvr-hunt-rest (4 Haiku finders + 4 Haiku skeptics, read-only; hand model, gun volume, sounds,
+input bridge and config). The hand-model area came back clean.
+================================================================================================
+
+--- hand-model ---
+(nothing found; checked: HandModel.cs Apply/StepEasing/StepPalm/SettlePalm: keep-out, held-palm and push easing use MoveTowards/Lerp with unscale; HandModel.cs _skinRootPos vs palm push and slide: _skinRootPos is set before SlideOnGrip/SettlePalm move the root, but t; HandModel.cs SolveFinger: the step loop terminates (guard counter Steps+4, locks only move forward, a segment's position; HandModel.cs ShortestWayOut/ClearanceAlong/SweptKeepOut: fixed 5 mm and 2 cm steps, the KeepOut shrink loop stops at 5 m; HandModel.cs mirroring: MirrorPoint, MirrorAxis (pseudo-vector) and MirrorRotation (x, -y, -z, w) are correct reflection; HandModel.cs finger index mapping: f 0..4 = thumb (+Y side), index, middle, ring, little in both the procedural and tact ...)
+
+--- gun-volume ---
+WR-gun-volume-0  Minor (sure)  src/Weapons/ShapeFit.cs:38
+     Every ShapeFit.Piece creates a native Mesh in its getter (line 38) that nothing ever destroys. Clearing the pieces drops them without Object.Destroy on each path: ShapeFit.ClearCache (line 816), GunVolume.ClearCache (GunVolume.cs 463-473), GunVolume eviction past CacheSize (GunVolume.cs 505-515), and WeaponDrops.ClearShapes, which clears ScaledShapes (WeaponDrops.Spawning.cs 1143). A search of src finds no Destroy of any piece mesh.
+     Trigger: Each content reload runs WarmupContentLoadedPatch.Prefix (WeaponWarmup.cs 339-343), which clears all three caches; the warm-up then bakes every type's pieces into new Mesh objects, and the old native meshes stay allocated for the rest of the session. Eviction past 24 cached volumes leaks the same way on a smaller scale.
+     Fix: Destroy the piece meshes when their pieces are dropped (a Piece release method called from each clear and eviction, after the colliders that use the mesh are gone), or pool meshes keyed by piece data so a reload reuses them.
+     STATUS: not changed (live drops may still use the meshes; bounded by content reloads, a few MB each)
+WR-gun-volume-1  Minor (unsure)  src/Weapons/GunVolume.cs:866
+     RenderViews releases its RenderTextures and reports each picture only on the success path. An exception in the async readback callback (GetData, RentPixels, CopyTo at 866-868) skips ReleaseTemporary (870) and job.Arrived (871), so the job never completes. The volume is then neither Ready nor Failed until Stalled after 15 s. Render (828-830) and the sync ReadNow branch (876-877) have no try/finally either. MeasureShare.Take guards the same operations (try/finally at 1164-1172, try/catch in the callback at 1177-1201, added after the 2026-10-20 review), but RenderViews does not. The camera GameObject is also created before the try (799-811).
+     Trigger: A readback callback, Render, or ReadNow throws on any view (a GPU or driver error surfacing as an exception). Each such failure leaks the RenderTextures already taken in that call, and an async callback failure keeps the in-flight place until the 15 s stall or a re-request. I did not find a path in these files that throws deterministically.
+     Fix: Wrap the callback body in try/catch that always calls RenderTexture.ReleaseTemporary(rt) and job.Arrived(index, pixels) with pixels null on error. Put the sync branch and the Render loop in try/finally that releases every RenderTexture obtained so far, the same way MeasureShare.Take does. Create the camera inside the try.
+     STATUS: fixed (e8e6ef0: texture released in a finally, a throwing read-back counts as a missing picture)
+WR-gun-volume-2  Tiny (unsure)  src/Weapons/ShapeFit.cs:344
+     FitPoints caps a piece's hull at 180 points with Thin (line 344), but Solid (lines 462-468) doubles every point along each principal axis thinner than 4 mm. A thin piece can therefore leave with up to 360 vertices, above the 255-vertex convex limit as I recall it (not checkable offline). Such a piece may then fail to cook and fall back to a box, which undoes the cap.
+     Trigger: A slice piece thinner than 4 mm along one principal axis, for example a sheet-metal part or a thin sight plate.
+     Fix: Cap the thinned set so that its doubled size stays under the limit (for example Thin(..., 127) when a thin axis is present), or apply the cap after Solid.
+     STATUS: fixed (726c25b: thinned to 250 points after Solid)
+REFUTED by the skeptic  src/Weapons/ShapeFit.cs:153  Fit stores its result under the key even when that result is empty: nothing measurable (Points.Count < 8, line 142) or an exception (lines 146-147). Later calls with the same key return the empty arra
+     Why: Mechanism confirmed: FitNow stores the result even when empty (ShapeFit.cs:153-156), and Fit returns the cached value without refitting (ShapeFit.cs:112-114). GunCollider.Fit boxes an empty result (GunCollider.cs:681-687). The trigger is not confirmed. The warm-up fits the prefab asset (WeaponWarmup.cs:54-61, 265), and ScanVisibleRenderers uses GetComponentsInChildren<Renderer>(false) (GunCollider
+REFUTED by the skeptic  src/Weapons/WeaponDrops.Spawning.cs:1048  The callback is published with a plain volatile store (v.OnReady = Keep), then Ready is read. The worker does the mirror image: it stores _ready (GunVolume.cs 943) and then reads OnReady (944). The co
+     Why: The publish pattern is as described: _ready and OnReady are both volatile (GunVolume.cs:83, 109). The worker stores _ready then loads OnReady (GunVolume.cs:943-944). The main thread stores OnReady then loads Ready (WeaponDrops.Spawning.cs:1048-1051). Store-load reordering could lose the callback, but only if the worker's publish lands within nanoseconds of the main thread's read. On the synchronou
+
+--- sounds ---
+WR-sounds-0  Minor (sure)  src/Weapons/SecondWeapon.cs:128
+     Free-hand reload finish and bolt-cycle sounds play while a menu that frees the cursor without pausing is open.
+     Trigger: Start a free-hand reload (0.8 to 4 s), then open StrategyUi or LoadoutUi before it ends. Both make GameContext.GameMenuOpen true (so VRGameInput.GunInputBlocked is true), but neither calls GameManager.PauseGame or SetTimeScale (only IngameMenuUi.cs:30, FpsActorController.cs:1754 and the mod's own headset/dashboard pauses in VRManager.cs:361/408 do), so Time.time keeps running. Update() returns from the _reloadDoneAt branch at lines 130-134 before the blocked check at line 136, so FinishReload() plays MagIn and SlideForward (lines 402-403) under the menu. CycleForTheHand (called ungated at line 161) plays SlideBack/SlideForward (lines 336-337) when a bolt gun's 0.45 s cycle delay ends under the menu. WeaponSystem.Update runs unconditionally (VRManager.cs:231) and UpdateSecond has no menu gate before Second.Update() (WeaponSystem.cs:223).
+     Fix: Gate the finish on !blocked (line 130: if (!blocked && Time.time >= _reloadDoneAt)) so it waits until input is unblocked, and skip CycleForTheHand while blocked (move the blocked check above line 161). Time.time-driven steps already freeze under timeScale 0, so only the non-pausing menus need this.
+     STATUS: not changed (the world goes on behind a menu that does not pause; its sounds are the world's)
+WR-sounds-1  Minor (sure)  src/Weapons/WeaponSounds.cs:239
+     PlaySlice hard-stops a slice that is still sounding (src.Stop()) with no fade, although the class says cuts never click.
+     Trigger: A slice is up to 0.5 s long (WeaponAnalyzer.Sounds.cs:81). If a new slice arrives 0.25 s or more after a slice that is still ringing on the same source, PlaySlice keeps that source index (line 233 only switches when the current slice started under 0.25 s ago) and Stop() at line 239 cuts the old slice mid-waveform. Example: a magazine-out slice still ringing when a magazine-in is taken 0.3 s later. Three slices within 0.25 s hit the same cut through the source switch. Update() (lines 294-309) fades only scheduled ends, so the forced cut is an abrupt step. The Update() comment at line 293 says the fade exists so cuts never click.
+     Fix: Stop cutting the outgoing slice: use a third slice source for the new slice and set the outgoing source's scheduled end to now + FadeTime so Update() fades it out, or only reuse a source whose slice has already faded.
+     STATUS: open (a fade needs a third source or a deferred start; check by ear in the game)
+WR-sounds-2  Tiny (sure)  src/Weapons/WeaponSounds.cs:311
+     Destroy() cuts any sound still playing as the gun is released, with no fade.
+     Trigger: HeldWeapon.Release calls Sounds.Destroy() (HeldWeapon.cs:2097), which destroys the slice sources and the one-shot source at once (lines 313-322). A gun holstered or dropped while a reload click or slice is still at non-zero amplitude stops with a click. Clips decay within about 0.1 to 0.2 s, so the click is small.
+     Fix: Detach the sources from GunBody (reparent to a persistent host), ramp them down or schedule their end, and destroy them after the longest clip plus FadeTime.
+     STATUS: open (as sounds-1)
+WR-sounds-3  Tiny (unsure)  src/Weapons/WeaponSounds.cs:78
+     Play() takes a position, but the mod-cue path never uses it, so cue sounds always come from the gun origin while the procedural fallback plays at the given position.
+     Trigger: A weapon with its own sounds plays an action that passes a specific spot: MagOut at the ejected magazine (ReloadInteractions.Magazines.cs:38), ShellIn at BeltStartWorld and FeedTrayWorld (ReloadInteractions.Parts.cs:388 and 442). PlayCue (lines 119-140) never reads position, and OneShotSource/Configure (lines 252-291) keep the source as a child of GunBody at local zero. A weapon without its own sounds plays the same action from the caller's position (ProceduralSounds.Play, ProceduralSounds.cs:104-113). The mod's native reload sounds also play from the weapon, so this may be intended. Not verified in a headset.
+     Fix: Either document that cue sounds are gun-anchored, or move the one-shot source to the given position (detach it from GunBody) for calls that pass one.
+     STATUS: open (needs a game run to hear where cues sound from)
+
+--- bridge-config ---
+WR-bridge-config-0  Minor (sure)  src/Input/GameInputBridge.cs:789
+     With SprintMode=Hold, UpdateSprint returns before the stance clear, so a crouch or prone toggled by the stick is never cleared and holding sprint does not sprint.
+     Trigger: SprintMode is Hold, the player flicks the turn stick down (CrouchToggled true, or ProneToggled after a hold), then holds the sprint button and pushes the stick. The Hold branch (lines 789-793) sets SprintActive and returns. The clearing at lines 817-822 runs only in the Toggle path. CrouchPatch (lines 1083-1093) keeps Crouch() true, and FpsActorController.IsSprinting (FpsActorController.cs:2229) requires actor.stance == Stand, so the player stays crouched and cannot sprint until the stick is flicked again.
+     Fix: In the Hold branch, when SprintActive and MoveStick is outside the idle threshold, clear CrouchToggled and ProneToggled the same way lines 817-822 do, or move that clearing above the mode split so both modes share it.
+     STATUS: fixed (726c25b: holding sprint with the stick pushed ends a toggled crouch/prone)
+WR-bridge-config-1  Minor (unsure)  src/Weapons/SandboxPoses.cs:63
+     The pose file is picked by SafeName(d.Key) only; the saved document's own key/weapon field is never compared with d.Key, so a colliding weapon kind gets another gun's grip and support.
+     Trigger: Two installed weapons whose keys map to the same SafeName (for example 'M4A1 CCO#1' and 'M4A1_CCO#1', a case-only difference (WrittenKey is OrdinalIgnoreCase), or keys with no letters or digits, which map to '.json'). One of them has a saved pose, and the other silently takes its grip. SandboxExport.Write (SandboxExport.cs:393-398) warns about this collision at export time only. The sandbox writes 'key' into every pose (scene.py:632), and the game never reads it. The export log says none of the 286 weapons collided on 2026-10-17, so the trigger is rare.
+     Fix: In Apply, read MiniJson.Str(doc, "key") and, when it is present and differs from d.Key, log a WarnOnce and return without applying. Optionally refuse keys whose SafeName is empty.
+     STATUS: fixed (059c338: the saved key is compared)
+WR-bridge-config-2  Minor (unsure)  src/Weapons/SandboxPoses.cs:85
+     A saved pose replaces GripPoint outright after WeaponOverrides has moved it, so a later edit to that weapon's gripForward/gripUp override is silently ignored.
+     Trigger: A pose is saved for weapon X while its override is in effect. The pose stores the hand's place relative to the gun, and the override shift is already baked into it. Later the user changes gripForward or gripUp for X. WeaponAnalyzer.cs:184 applies the override (WeaponOverrides.cs:205), then WeaponAnalyzer.cs:191 runs SandboxPoses.Apply, which overwrites d.GripPoint at line 85. The new override has no effect and nothing is logged.
+     Fix: Log a WarnOnce when a pose replaces a grip that an override moved, or record the override in the pose document and reapply it. If the current precedence (saved pose wins) is intended, document it in the SandboxPoses class summary.
+     STATUS: open (sandbox tooling: order against WeaponOverrides)
+WR-bridge-config-3  Tiny (sure)  src/Input/GameInputBridge.cs:692
+     A long press of the gun hand's A with no weapon in hand logs 'Fire mode switched on ? by the game's key', although nothing was switched.
+     Trigger: SpawnEmptyHanded defaults to true, so the player starts with no weapon. A long press of FireMode reaches HandleWeaponButtons with weapon == null. HasFireModes(null) is false, so the path at lines 673-679 runs: HandleFireModePress(null) returns false, Set(KeyBinds.FireMode) is applied, and the Log.Info at line 692 writes the misleading line. The key has no consumer, so there is no functional effect.
+     Fix: Return early from the long-press branch when weapon is null, or log only when handled is true or weapon != null.
+     STATUS: fixed (6db15dc)
+WR-bridge-config-4  Tiny (sure)  src/Weapons/SandboxPoses.cs:137
+     The weapon's notes say the sandbox pose was used even when neither hand was applied.
+     Trigger: Both saved hands are rejected or unreadable (the right hand is not role grip, and the left is not a valid support), so usedRight and usedLeft are both false. Line 137 still appends 'hands from the sandbox's saved pose' to d.Notes, and the weapon report carries that note.
+     Fix: Append the note only when usedRight || usedLeft.
+     STATUS: fixed (059c338)
+
+
+================================================================================================
+2026-10-24: workflow rfvr-review-own-changes (Haiku reviewers + skeptics over this run's own diffs)
+================================================================================================
+
+--- installer ---
+RV-installer-0  Major (sure)  installer/Setup.cs:444  [cc6b801 (with the stale-removal loop from 22bdb0f)]
+     A loader-only install (BepInEx present, winhttp.dll missing) records winhttp.dll, doorstop_config.ini, .doorstop_version and changelog.txt as added=. The next Install, Update or Repair deletes them again: the zip loop skips loader entries when installBepInEx and addLoader are both false, so they are missing from added, and the stale-removal loop (lines 454-465) deletes every ours entry not in added.
+     Fix: In the stale-removal loop, skip loader files when BepInEx is kept (if (!installBepInEx && IsLoaderFile(old)) continue;), or keep loader entries listed in ours when they are still present in the payload.
+     STATUS: fixed (f2f5226, offline test)
+RV-installer-1  Major (sure)  installer/Setup.cs:411  [2a1cf15]
+     The record now writes backup= relative to the game folder, but install.ps1 and uninstall.ps1 read the same manifest and use the value as written. uninstall.ps1 Resolve-Inside (lines 31-37, used at 74) and install.ps1 Join-Path $backupDir (line 95, set from line 76) resolve a relative path against the PowerShell working directory, not the game folder.
+     Fix: Make the PowerShell scripts resolve a non-rooted backup= value against $GameDir (or keep the record absolute for them). The writer and both script readers must agree on the format.
+     STATUS: fixed (f2f5226: the scripts resolve it under the game)
+RV-installer-2  Minor (sure)  installer/Setup.cs:718  [cc6b801 (the keep branch comes from b53bb99)]
+     When this setup did not install BepInEx (installedBepInEx=False), keepBepInEx is always true, so a loader file that addLoader replaced (the user's own doorstop_config.ini, .doorstop_version or changelog.txt that differed from the payload) is logged as 'Kept ... BepInEx stays' and never copied back from the backup. The user's file stays overwritten. Before cc6b801 loader files were only written when installBepInEx was true, so this state could not arise.
+     Fix: Skip the restore only when this setup installed BepInEx and keeps it: else if (keepBepInEx && installedBepInEx && IsLoaderFile(rel)). Otherwise restore the original.
+     STATUS: fixed (f2f5226)
+RV-installer-3  Minor (sure)  installer/Setup.cs:1398  [b533bcc]
+     InstalledVersion returns 'unknown version' when the plugin DLL exists without a manifest or without a version= line. RefreshState splits it to 'unknown' and passes it to CompareVersions, where '1' is compared with 'unknown' as a string and gives a negative result, so the label reads Downgrade and the status says the installed copy is newer than this setup. Before this commit the label was Update. Prerelease suffixes have the same weakness: 1.11.0-rc1 against 1.11.0 compares as lower.
+     Fix: Compare only when the installed label starts with a dotted number (strip a '-suffix' and any '(...)' part). Otherwise use the 'Update' label and a neutral status.
+     STATUS: fixed (f2f5226)
+RV-installer-4  Minor (sure)  installer/Setup.cs:481  [22bdb0f]
+     The 'record is written however the install ends' claim has two gaps. The final WriteRecord at line 481 is outside the try, so if it throws after every file was copied, the previous record stays and the new files and newly replaced originals are never recorded. The update's plugin-folder clearing (lines 375-386) also runs before the try, so a failure there, such as a locked RavenfieldVR.dll, writes no record at all.
+     Fix: Move the final WriteRecord inside the try (after the stale-removal loop), and put the clearing step under the same catch so an incomplete record is always written.
+     STATUS: open
+RV-installer-5  Tiny (sure)  installer/SteamLaunchOption.cs:195  [8cce4c6]
+     Temp files are left behind on failure. In Write, a read-back Vdf.Parse that throws FormatException skips the File.Delete of the .rfvr-tmp file. In ReplaceFile, a failed fallback File.Copy leaves the temp file and surfaces the copy's IOException, hiding the File.Replace error.
+     Fix: Wrap the replace and fallback in a try/catch that deletes the temp file when it still exists, then rethrow the original exception.
+     STATUS: open
+RV-installer-6  Tiny (sure)  installer/Setup.cs:730  [b53bb99]
+     restoredLoader only protects root-level LoaderFiles from the deletion loop. Restored BepInEx\core\ originals are copied back at lines 726-731, then removed by DeleteDir(BepInEx) at line 770. That contradicts the comment at lines 680-681 ('not deleted with BepInEx afterwards').
+     Fix: Do not restore BepInEx\core entries when BepInEx is being removed (they go with the folder), and correct the comment.
+     STATUS: open
+
+--- gameplay ---
+RV-gameplay-0  Minor (sure)  src/Weapons/LensFlash.cs:144  [33e82f4]
+     The per-barrel split cache (_barrels) is cleared on every swap between two guns, so two multi-barrel guns firing alternately still rebuild the split and allocate per shot, which commit 33e82f4 claims to remove.
+     Fix: Keep one split per cached array, for example store the barrel split alongside _cachedSystems/_cachedTrees in the cache entry and swap it with them in CacheMuzzle, instead of a single dictionary tied to the current array identity.
+     STATUS: open
+
+--- analysis-perf-ui ---
+RV-analysis-perf-ui-0  Minor (unsure)  src/Rig/IntroStage.cs:75  []
+     The intro title scan (every 0.1 s) can still lose a title to CanvasManager's own scan, so a title that switches on mid-intro can still end up head-locked.
+     Fix: Exclude the intro scene's canvases from CanvasManager.Scan while IntroStage is active, or run IntroStage's title placement from CanvasManager.Scan before Convert.
+     STATUS: open
+RV-analysis-perf-ui-1  Tiny (sure)  src/Util/MaterialFix.cs:129  []
+     With no usable fallback shader, empty slots stay null, but ApplyAll still counts each such renderer as repaired on every call, so the log claims repairs that did not happen.
+     Fix: Count a slot as repaired only when the replacement is non-null and differs from the original slot, or have the null path return the original array unchanged so Apply reports no change.
+     STATUS: open
+REFUTED  C:\Users\Flo\Downloads\NewApps\Ravenfield-VR\src\Weapons\MagnifierFlip.cs:158  The renderer lookup in InReach is now cached for the part's whole life, where the original re-queried every frame; if the first lookup finds no active renderer,
+
+==== Per-frame allocation scout (Haiku, read-only), 2026-10-24 afternoon, work-until-limit 85 ====
+Verdict: the per-frame gameplay paths are already allocation-free (cached delegates, NonAlloc queries, text rebuilt on change).
+1. ScriptKeys.Name(KeyCode): Dictionary<KeyCode,string> looked up on every key a script polls (Harmony postfixes on InputProxy.GetKey*).
+   -> fixed 6326e53: string[512] by key code (offline test KeyNameTests).
+2. GunCollider.OnCollisionStay: Unity makes a Collision object per callback while the gun touches something (engine side).
+   -> not changed: dropping Stay changes the touch window; Physics.reuseCollisionCallbacks would also change the game's own callbacks.
+3. VRRig: EnableFirstPersonRenderingMode every frame on foot. -> moot with BodyShadow off (d6ce95e: the body is hidden, the call is skipped).
+4. VRInputModule.IntersectCanvases: List.Sort(Comparison) made a comparer twice a frame while the laser is on a menu.
+   -> fixed 6326e53: hits inserted in order.
+5. CanvasManager.Scan FindObjectsOfType<Canvas> every 1 s in a match; CameraSuppressor RemoveWhere every 15 frames. -> periodic, left.
+6. ScriptKeys.KeysOn new List per call (gated); ThrowAndMelee bash log string built per landed hit. -> only on those events, left.
+
+==== Render-path scout (Haiku, read-only), 2026-10-24 evening: HeldWeapon.BeforeRender, ReloadInteractions, GrenadeDud, FireSelector, DrivingWeapons, WeaponSounds ====
+Verdict: no per-frame heap allocation on these paths (one array in DrawDebugZones, only with ShowGrabZones on).
+Heavier per-frame work, all already inside the profiler's "held: reload" 0.075 ms a frame average:
+- ReloadInteractions.KeepEmptyHandOut: about 130 solid tests a frame while the free off hand is within 0.7 m of the grip.
+- MagazineProp.KeepOffGun: up to 144 point tests per 5 mm of hand travel with a magazine in the hand near the gun (skipped when still).
+- ReloadInteractions.PalmOnPart while racking with the palm: up to about 160 solid calls.
+Constants recomputed per frame (GunVolume.SetPose ToRot, LookRotation of the aim), unguarded transform writes of sight parts and the bolt piece,
+the lens colour set every frame: microseconds each.
+-> nothing changed: no measured cost to win back without a game run; noted for the next profiled run.
+
+==== Long-session growth scout (Haiku, read-only), 2026-10-24 evening ====
+Verdict: nothing grows per match or per drop in the weapon, rig, UI or drop code (drops, cases, duds, magazines, holster and
+pouch copies, scope cameras are destroyed or pruned on scene change). Plateaus or rare cases, not changed:
+- PerfProbe frame lists grow ~2.6 MB/h, only in profiled runs (-rfvr-perf / autotest), reset by the autotest.
+- Physics.IgnoreCollision pairs per drop (100-300): engine side, unsure whether destroyed colliders release them; to measure after ~200 drops.
+- WeaponRigData-keyed statics (AnimatorPoses, GrenadeInFist, InFistHollow, MagLineFitted, MagLineTableApply.Applied, ThirdPersonAimPatch.Reported)
+  keep one entry per FAILING weapon type per match (WeaponAnalyzer.ForgetFailed makes a new rig each scene): small unless many types fail.
+- Caches keyed by mesh/scale (BoltPiece.CarveCache, MagazineProp BoneCuts, ShapeFit/ScaledShapes, GunVolume.PixelPool): cleared on content
+  reload only; plateau per distinct key.
+- Small sets (LensFlash told-sets, SeeThroughShader, TurretAim Reported, Casings.OwnShells, MaterialFix.Fixed, Log.Once): bytes per entry.

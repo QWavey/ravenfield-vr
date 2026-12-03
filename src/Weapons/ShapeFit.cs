@@ -24,7 +24,12 @@ namespace RavenfieldVR.Weapons
             public Bounds Bounds;
             /// <summary>PhysX could not make a hull of it once: it is a box from then on.</summary>
             public bool CookFailed;
+            /// <summary>Its hull is cooked (the pieces are kept per weapon type: cooked again on every draw before; 255.P6-1).</summary>
+            public bool Baked;
             private Mesh _mesh;
+
+            /// <summary>Its hull mesh if one was made (a destroyed one reads as none: <see cref="Mesh"/> makes it again).</summary>
+            internal Mesh MadeMesh => _mesh;
 
             /// <summary>Hull source mesh (shared by every copy of the model).</summary>
             public Mesh Mesh
@@ -33,6 +38,7 @@ namespace RavenfieldVR.Weapons
                 {
                     if (_mesh == null)
                     {
+                        Baked = false; // (made again after a retired one went: cooked again too, or it never was)
                         _mesh = new Mesh { name = "RavenfieldVR hull" };
                         _mesh.vertices = Points;
                         // PhysX builds the hull from the vertices; the triangles only make the mesh valid.
@@ -71,6 +77,125 @@ namespace RavenfieldVR.Weapons
             return d;
         }
 
+        /// <summary>The pieces fitted earlier under <paramref name="key"/>, if any.</summary>
+        internal static bool TryCached(string key, out Piece[] pieces) => Cache.TryGetValue(key, out pieces);
+
+        /// <summary>Keeps <paramref name="pieces"/> under <paramref name="key"/> (fitted elsewhere, from <see cref="Gather"/>'s points).</summary>
+        internal static void Store(string key, Piece[] pieces)
+        {
+            if (Cache.TryGetValue(key, out Piece[] old) && !ReferenceEquals(old, pieces))
+            {
+                Retire(old);
+            }
+            Cache[key] = pieces;
+        }
+
+        /// <summary>Forgets the pieces kept under <paramref name="key"/> (autotest).</summary>
+        internal static void Forget(string key)
+        {
+            if (Cache.TryGetValue(key, out Piece[] old))
+            {
+                Retire(old);
+                Cache.Remove(key);
+            }
+        }
+
+        /// <summary>
+        /// Hull meshes of pieces no cache keeps any more, to destroy once no collider holds them (<see cref="ReleaseRetired"/>):
+        /// dropped with their pieces, every content reload (and every weapon overrides edit) left a generation of native meshes and
+        /// their cooked PhysX data for the rest of the session. Not destroyed at once: a drawn gun's stand-in and the drops
+        /// already in the world still collide with them (round-4 scout).
+        /// </summary>
+        private static readonly List<Mesh> Retired = new List<Mesh>();
+
+        /// <summary>These pieces are no longer kept: their hull meshes are retired.</summary>
+        internal static void Retire(Piece[] pieces)
+        {
+            if (pieces == null)
+            {
+                return;
+            }
+            foreach (Piece p in pieces)
+            {
+                Mesh m = p?.MadeMesh;
+                if (m != null && !Retired.Contains(m))
+                {
+                    Retired.Add(m);
+                }
+            }
+        }
+
+        /// <summary>
+        /// At a scene change (main thread): the retired hull meshes no collider uses any more, inactive templates and objects kept
+        /// across scenes included, and no kept piece shares, destroyed; the rest wait for the next scene change. A piece still
+        /// holding one that went (a stand-in's, an old drop's) makes its mesh again when next asked for it.
+        /// </summary>
+        internal static void ReleaseRetired()
+        {
+            if (Retired.Count == 0)
+            {
+                return;
+            }
+            var inUse = new HashSet<Mesh>();
+            foreach (MeshCollider c in Resources.FindObjectsOfTypeAll<MeshCollider>())
+            {
+                if (c != null && c.sharedMesh != null)
+                {
+                    inUse.Add(c.sharedMesh);
+                }
+            }
+            foreach (Piece[] kept in Cache.Values)
+            {
+                foreach (Piece p in kept)
+                {
+                    if (p?.MadeMesh != null)
+                    {
+                        inUse.Add(p.MadeMesh);
+                    }
+                }
+            }
+            int destroyed = 0;
+            for (int i = Retired.Count - 1; i >= 0; i--)
+            {
+                Mesh m = Retired[i];
+                if (m != null && inUse.Contains(m))
+                {
+                    continue;
+                }
+                if (m != null)
+                {
+                    UnityEngine.Object.Destroy(m);
+                    destroyed++;
+                }
+                Retired.RemoveAt(i);
+            }
+            if (destroyed > 0)
+            {
+                Log.Info($"Physics shapes: {destroyed} hull meshes of replaced weapon content destroyed ({Retired.Count} still in use).");
+            }
+        }
+
+        /// <summary>
+        /// The points <see cref="Fit"/> would fit, in the space <paramref name="frameFromWorld"/> maps into, copied out for a fit on a
+        /// worker thread (<see cref="FitCloud"/>). Main thread: it reads the meshes.
+        /// </summary>
+        public static List<Vector3> Gather(IEnumerable<Renderer> renderers, Matrix4x4 frameFromWorld)
+        {
+            try
+            {
+                Points.Clear();
+                foreach (Renderer r in renderers)
+                {
+                    AddPoints(r, frameFromWorld);
+                }
+                return new List<Vector3>(Points);
+            }
+            finally
+            {
+                Points.Clear();
+            }
+        }
+
         /// <summary>
         /// Convex pieces in the space <paramref name="frameFromWorld"/> maps into, fitted to <paramref name="renderers"/>
         /// (cached under <paramref name="key"/> when given). Empty when there is nothing measurable.
@@ -81,7 +206,26 @@ namespace RavenfieldVR.Weapons
             {
                 return cached;
             }
+            // Timed on its own in a profiled run (where a long call in the weapons' steps comes from; 2026-10-21).
+            if (!Core.PerfProbe.Enabled)
+            {
+                return FitNow(key, renderers, frameFromWorld, slice, maxPieces);
+            }
+            Core.PerfProbe.Begin("shape fitted");
+            try
+            {
+                return FitNow(key, renderers, frameFromWorld, slice, maxPieces);
+            }
+            finally
+            {
+                Core.PerfProbe.End("shape fitted");
+            }
+        }
+
+        private static Piece[] FitNow(string key, IEnumerable<Renderer> renderers, Matrix4x4 frameFromWorld, float slice, int maxPieces)
+        {
             Piece[] pieces;
+            bool threw = false;
             try
             {
                 Points.Clear();
@@ -95,12 +239,14 @@ namespace RavenfieldVR.Weapons
             {
                 Log.WarnOnce("shapefit:" + key, $"Could not fit a physics shape for {key}: {e.Message}");
                 pieces = new Piece[0];
+                threw = true;
             }
             finally
             {
                 Points.Clear();
             }
-            if (key != null)
+            // (Nothing found is not kept: renderers still off at the first fit left the type on a box for the session; a throw is.)
+            if (key != null && (pieces.Length > 0 || threw))
             {
                 Cache[key] = pieces;
             }
@@ -121,13 +267,14 @@ namespace RavenfieldVR.Weapons
         {
             foreach (Piece p in pieces)
             {
-                if (p.Points.Length < 4 || p.CookFailed)
+                if (p.Points.Length < 4 || p.CookFailed || p.Baked)
                 {
                     continue;
                 }
                 try
                 {
                     Physics.BakeMesh(p.Mesh.GetInstanceID(), true);
+                    p.Baked = true;
                 }
                 catch (Exception)
                 {
@@ -216,7 +363,7 @@ namespace RavenfieldVR.Weapons
 
         private static void AddVertices(List<Vector3> verts, Matrix4x4 m)
         {
-            int step = Mathf.Max(1, verts.Count / MaxPointsPerMesh);
+            int step = Mathf.Max(1, (verts.Count + MaxPointsPerMesh - 1) / MaxPointsPerMesh); // (rounded up: 9 000 vertices took all 9 000)
             for (int i = 0; i < verts.Count; i += step)
             {
                 Points.Add(m.MultiplyPoint3x4(verts[i]));
@@ -289,13 +436,14 @@ namespace RavenfieldVR.Weapons
                         {
                             continue;
                         }
-                        var b = new Bounds(g.Hull[0], Vector3.zero);
-                        foreach (Vector3 p in g.Hull)
-                        {
-                            b.Encapsulate(p);
-                        }
                         Vector3[] pts = Solid(Thin(Dedupe(g.Hull), 180));
-                        b = new Bounds(pts[0], Vector3.zero);
+                        if (pts.Length > 255)
+                        {
+                            // A thin piece is doubled out along its thin axes (Solid): 180 points became up to 360, past the 255 a
+                            // convex hull may have, and its cooking failed, a box instead (gun-volume scout, 2026-10-24).
+                            pts = Thin(pts, 250);
+                        }
+                        var b = new Bounds(pts[0], Vector3.zero);
                         foreach (Vector3 p in pts)
                         {
                             b.Encapsulate(p);
@@ -308,19 +456,78 @@ namespace RavenfieldVR.Weapons
             return result ?? new Piece[0];
         }
 
-        /// <summary>Every <c>n</c>-th point down to at most <paramref name="max"/> (extremes are spread evenly through the list).</summary>
+        /// <summary>
+        /// At most <paramref name="max"/> of the points, chosen so that their hull is, to a fraction of a millimetre, the hull
+        /// of all of them: for each of <paramref name="max"/> directions spread evenly over the sphere, the point farthest
+        /// along it. Taking every n-th point lost the outermost ones (the top end of each slice, where the stride fell), so a
+        /// piece's hull stopped short of the model: a magazine's hitbox sat low and did not cover the whole magazine (user,
+        /// 2026-10-18, task 260 b).
+        /// </summary>
         private static Vector3[] Thin(Vector3[] pts, int max)
         {
             if (pts.Length <= max)
             {
                 return pts;
             }
-            var keep = new Vector3[max];
+            var keep = new List<Vector3>(max);
+            var taken = new bool[pts.Length];
+            Vector3[] dirs = ThinDirections(max);
             for (int i = 0; i < max; i++)
             {
-                keep[i] = pts[(int)((long)i * pts.Length / max)];
+                Vector3 dir = dirs[i];
+                int best = 0;
+                float bestDot = float.NegativeInfinity;
+                for (int k = 0; k < pts.Length; k++)
+                {
+                    // Vector3.Dot's own sum, written out (the call per point per direction was most of a thinning).
+                    Vector3 p = pts[k];
+                    float dot = p.x * dir.x + p.y * dir.y + p.z * dir.z;
+                    if (dot > bestDot)
+                    {
+                        bestDot = dot;
+                        best = k;
+                    }
+                }
+                if (!taken[best])
+                {
+                    taken[best] = true;
+                    keep.Add(pts[best]);
+                }
             }
-            return keep;
+            return keep.ToArray();
+        }
+
+        private static Vector3[] _thinDirs, _thinDirsBefore;
+
+        /// <summary>
+        /// <paramref name="max"/> directions on a Fibonacci sphere, evenly spread, one per point to keep: made once for each count
+        /// in use (they were made again, with a square root, a sine and a cosine each, for every piece). Two counts are: 180 for
+        /// every piece and 250 for a doubled one thinned again, so the last two are kept (one kept, each doubled piece made both
+        /// again; review, 2026-10-24). Fits also run on worker threads: two that make them at once make the same directions, and
+        /// each array is published whole.
+        /// </summary>
+        private static Vector3[] ThinDirections(int max)
+        {
+            Vector3[] dirs = _thinDirs, before = _thinDirsBefore;
+            if (dirs != null && dirs.Length == max)
+            {
+                return dirs;
+            }
+            if (before != null && before.Length == max)
+            {
+                return before;
+            }
+            dirs = new Vector3[max];
+            for (int i = 0; i < max; i++)
+            {
+                float y = 1f - 2f * (i + 0.5f) / max;
+                float r = Mathf.Sqrt(Mathf.Max(0f, 1f - y * y));
+                float a = i * 2.39996323f;
+                dirs[i] = new Vector3(r * Mathf.Cos(a), y, r * Mathf.Sin(a));
+            }
+            _thinDirsBefore = _thinDirs;
+            _thinDirs = dirs;
+            return dirs;
         }
 
         private const float MinThickness = 0.004f;
@@ -442,66 +649,84 @@ namespace RavenfieldVR.Weapons
             int bins = Mathf.Clamp(Mathf.CeilToInt((max[za] - min[za]) / slice), 1, 80);
             int cells = Mathf.Clamp(Mathf.CeilToInt((max[ya] - min[ya]) / Cell) + 1, 1, 200);
             float zSpan = Mathf.Max(max[za] - min[za], 1e-5f);
-            var used = new bool[bins, cells];
-            var cellMinX = new float[bins, cells];
-            var cellMaxX = new float[bins, cells];
-            foreach (Vector3 p in points)
+            float minZ = min[za], minY = min[ya];
+            // Each point's three axes and its slice cell, read once: the Vector3 indexer (a switch) and the [,] arrays (a call per
+            // access on Mono) were most of a fit's time, and a fit runs on the main thread when a weapon is let go (the same
+            // arithmetic, so the same pieces: tools/tests/ShapeFitBench.cs checks every point's bits).
+            int n = points.Count;
+            float[] px = new float[n], py = new float[n], pz = new float[n];
+            int[] cellOf = new int[n];
+            for (int i = 0; i < n; i++)
             {
-                int b = Mathf.Min(bins - 1, (int)((p[za] - min[za]) / zSpan * bins));
-                int c = Mathf.Min(cells - 1, (int)((p[ya] - min[ya]) / Cell));
-                if (!used[b, c])
+                Vector3 p = points[i];
+                px[i] = p[xa];
+                py[i] = p[ya];
+                pz[i] = p[za];
+                int b = Mathf.Min(bins - 1, (int)((pz[i] - minZ) / zSpan * bins));
+                int c = Mathf.Min(cells - 1, (int)((py[i] - minY) / Cell));
+                cellOf[i] = b * cells + c;
+            }
+            var used = new bool[bins * cells];
+            var cellMinX = new float[bins * cells];
+            var cellMaxX = new float[bins * cells];
+            for (int i = 0; i < n; i++)
+            {
+                int k = cellOf[i];
+                if (!used[k])
                 {
-                    used[b, c] = true;
-                    cellMinX[b, c] = cellMaxX[b, c] = p[xa];
+                    used[k] = true;
+                    cellMinX[k] = cellMaxX[k] = px[i];
                 }
                 else
                 {
-                    cellMinX[b, c] = Mathf.Min(cellMinX[b, c], p[xa]);
-                    cellMaxX[b, c] = Mathf.Max(cellMaxX[b, c], p[xa]);
+                    cellMinX[k] = Mathf.Min(cellMinX[k], px[i]);
+                    cellMaxX[k] = Mathf.Max(cellMaxX[k], px[i]);
                 }
             }
 
             // Segments per slice, each joined to the piece of a matching segment in the slice before.
             var groups = new List<Group>();
-            var segOfCell = new int[bins, cells];
+            var segOfCell = new int[bins * cells];
             var segments = new List<Segment>();
             const int gapCells = 2; // a gap of 2 cm or more splits a slice
             for (int b = 0; b < bins; b++)
             {
+                int row = b * cells;
                 for (int c = 0; c < cells; c++)
                 {
-                    segOfCell[b, c] = -1;
+                    segOfCell[row + c] = -1;
                 }
                 int start = segments.Count;
                 int cc = 0;
                 while (cc < cells)
                 {
-                    if (!used[b, cc])
+                    if (!used[row + cc])
                     {
                         cc++;
                         continue;
                     }
-                    var seg = new Segment { C0 = cc, X0 = cellMinX[b, cc], X1 = cellMaxX[b, cc] };
+                    var seg = new Segment { C0 = cc, X0 = cellMinX[row + cc], X1 = cellMaxX[row + cc] };
                     int last = cc;
                     for (int k = cc + 1; k < cells && k - last <= gapCells; k++)
                     {
-                        if (used[b, k])
+                        if (used[row + k])
                         {
                             last = k;
-                            seg.X0 = Mathf.Min(seg.X0, cellMinX[b, k]);
-                            seg.X1 = Mathf.Max(seg.X1, cellMaxX[b, k]);
+                            seg.X0 = Mathf.Min(seg.X0, cellMinX[row + k]);
+                            seg.X1 = Mathf.Max(seg.X1, cellMaxX[row + k]);
                         }
                     }
                     seg.C1 = last;
                     seg.Y0 = min[ya] + cc * Cell;
                     seg.Y1 = min[ya] + (last + 1) * Cell;
                     seg.Piece = -1;
-                    foreach (Group g in groups)
+                    for (int gi = 0; gi < groups.Count; gi++)
                     {
+                        Group g = groups[gi];
                         if (g.LastBin == b - 1 && Mathf.Abs(g.Y0 - seg.Y0) < tol && Mathf.Abs(g.Y1 - seg.Y1) < tol
                             && Mathf.Abs(g.X0 - seg.X0) < tol && Mathf.Abs(g.X1 - seg.X1) < tol)
                         {
-                            seg.Piece = groups.IndexOf(g);
+                            seg.Piece = gi;
                             break;
                         }
                     }
@@ -521,7 +746,7 @@ namespace RavenfieldVR.Weapons
                     }
                     for (int k = seg.C0; k <= seg.C1; k++)
                     {
-                        segOfCell[b, k] = segments.Count;
+                        segOfCell[row + k] = segments.Count;
                     }
                     segments.Add(seg);
                     cc = last + 1;
@@ -533,53 +758,104 @@ namespace RavenfieldVR.Weapons
                 }
             }
 
-            // The outermost points of every slice segment, in 16 directions across the slice, plus its two ends.
-            var best = new float[segments.Count, Directions + 2];
-            var bestPoint = new Vector3[segments.Count, Directions + 2];
+            // The outermost points of every slice segment, in 16 directions across the slice, plus its two ends, and how far
+            // along the slice its points reach.
+            const int slots = Directions + 2;
+            var best = new float[segments.Count * slots];
+            var bestPoint = new int[segments.Count * slots];
+            var zLo = new float[segments.Count];
+            var zHi = new float[segments.Count];
             for (int s = 0; s < segments.Count; s++)
             {
-                for (int d = 0; d < Directions + 2; d++)
+                for (int d = 0; d < slots; d++)
                 {
-                    best[s, d] = float.MinValue;
+                    best[s * slots + d] = float.MinValue;
                 }
+                zLo[s] = float.MaxValue;
+                zHi[s] = float.MinValue;
             }
-            foreach (Vector3 p in points)
+            for (int i = 0; i < n; i++)
             {
-                int b = Mathf.Min(bins - 1, (int)((p[za] - min[za]) / zSpan * bins));
-                int c = Mathf.Min(cells - 1, (int)((p[ya] - min[ya]) / Cell));
-                int s = segOfCell[b, c];
+                int s = segOfCell[cellOf[i]];
                 if (s < 0)
                 {
                     continue;
                 }
+                float x = px[i], y = py[i], z = pz[i];
+                zLo[s] = Mathf.Min(zLo[s], z);
+                zHi[s] = Mathf.Max(zHi[s], z);
+                int at = s * slots;
                 for (int d = 0; d < Directions; d++)
                 {
-                    float v = p[xa] * Dirs[d].x + p[ya] * Dirs[d].y;
-                    if (v > best[s, d])
+                    float v = x * Dirs[d].x + y * Dirs[d].y;
+                    if (v > best[at + d])
                     {
-                        best[s, d] = v;
-                        bestPoint[s, d] = p;
+                        best[at + d] = v;
+                        bestPoint[at + d] = i;
                     }
                 }
-                if (-p[za] > best[s, Directions])
+                if (-z > best[at + Directions])
                 {
-                    best[s, Directions] = -p[za];
-                    bestPoint[s, Directions] = p;
+                    best[at + Directions] = -z;
+                    bestPoint[at + Directions] = i;
                 }
-                if (p[za] > best[s, Directions + 1])
+                if (z > best[at + Directions + 1])
                 {
-                    best[s, Directions + 1] = p[za];
-                    bestPoint[s, Directions + 1] = p;
+                    best[at + Directions + 1] = z;
+                    bestPoint[at + Directions + 1] = i;
                 }
+            }
+            // A piece's first and last slices (its segments come in slice order, one a slice).
+            var firstSeg = new int[groups.Count];
+            var lastSeg = new int[groups.Count];
+            for (int g = 0; g < groups.Count; g++)
+            {
+                firstSeg[g] = -1;
+            }
+            for (int s = 0; s < segments.Count; s++)
+            {
+                int g = segments[s].Piece;
+                if (firstSeg[g] < 0)
+                {
+                    firstSeg[g] = s;
+                }
+                lastSeg[g] = s;
             }
             for (int s = 0; s < segments.Count; s++)
             {
                 List<Vector3> hull = groups[segments[s].Piece].Hull;
-                for (int d = 0; d < Directions + 2; d++)
+                int at = s * slots;
+                for (int d = 0; d < slots; d++)
                 {
-                    if (best[s, d] > float.MinValue)
+                    if (best[at + d] > float.MinValue)
                     {
-                        hull.Add(bestPoint[s, d]);
+                        hull.Add(points[bestPoint[at + d]]);
+                    }
+                }
+                // At a piece's two ends, each outermost point of its end slice also at that slice's outer end: the piece's hull
+                // then keeps its outline out to its ends. The outermost points lie wherever they fell along their slice, so the
+                // hull narrowed toward a piece's ends: a gun-like cloud had 148 of 2600 points outside every piece, a
+                // receiver's end face up to 13 mm out (offline check, 2026-10-22). Between its slices a piece's hull holds the
+                // outline already (it spans one slice's outermost points to the next one's).
+                bool atStart = s == firstSeg[segments[s].Piece], atEnd = s == lastSeg[segments[s].Piece];
+                if ((atStart || atEnd) && zLo[s] <= zHi[s])
+                {
+                    for (int d = 0; d < Directions; d++)
+                    {
+                        if (best[at + d] > float.MinValue)
+                        {
+                            Vector3 q = points[bestPoint[at + d]];
+                            if (atStart)
+                            {
+                                q[za] = zLo[s];
+                                hull.Add(q);
+                            }
+                            if (atEnd)
+                            {
+                                q[za] = zHi[s];
+                                hull.Add(q);
+                            }
+                        }
                     }
                 }
             }
@@ -598,9 +874,10 @@ namespace RavenfieldVR.Weapons
                 Collider c = null;
                 if (p.Points.Length >= 4 && !p.CookFailed)
                 {
+                    MeshCollider mc = null;
                     try
                     {
-                        var mc = go.AddComponent<MeshCollider>();
+                        mc = go.AddComponent<MeshCollider>();
                         mc.convex = true;
                         mc.sharedMesh = p.Mesh;
                         // Cooking failed (PhysX logs it): the collider has no shape and would touch everything. Its box
@@ -619,6 +896,10 @@ namespace RavenfieldVR.Weapons
                     {
                         p.CookFailed = true;
                         c = null;
+                        if (mc != null)
+                        {
+                            UnityEngine.Object.DestroyImmediate(mc); // (left, it touched everything, and in no list to be taken off again)
+                        }
                     }
                 }
                 if (c == null)
@@ -645,6 +926,13 @@ namespace RavenfieldVR.Weapons
             return new Piece { Points = pts, Bounds = new Bounds(center, size) };
         }
 
-        public static void ClearCache() => Cache.Clear();
+        public static void ClearCache()
+        {
+            foreach (Piece[] pieces in Cache.Values)
+            {
+                Retire(pieces);
+            }
+            Cache.Clear();
+        }
     }
 }

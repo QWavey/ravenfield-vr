@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using RavenfieldVR.Core;
 using RavenfieldVR.Runtime;
 using UnityEngine;
@@ -71,6 +72,16 @@ namespace RavenfieldVR.Weapons
         public Vector3[][] ReloadTrajectory;
         /// <summary>[transform][step] visibility during the reload.</summary>
         public bool[][] ReloadVisible;
+        /// <summary>
+        /// [transform][step] gun-relative rotations during the reload: how a shell lies where the reload pushes it into a tube
+        /// (its seat there, nose first; WeaponAnalyzer.ShellPort). Kept only for parts that draw something and move a centimetre
+        /// or more in the reload, from that step on (null for the others): for every part of every weapon it doubled the
+        /// sampler's garbage, up to about 1.8 MB an analysis.
+        /// </summary>
+        public Quaternion[][] ReloadRotation;
+        private bool[] _drawsSomething;
+        /// <summary>Kept in <see cref="ReloadRotation"/> from the first step whatever they draw or move: the support hand and its fingers.</summary>
+        private readonly bool[] _keepRotation;
         public Vector3[][] FireTrajectory;
         public int ReloadSteps;
         public int FireSteps;
@@ -86,6 +97,11 @@ namespace RavenfieldVR.Weapons
         /// magnifier, a canted or offset sight moves the gun to a different line in front of the eye.
         /// </summary>
         public RigidPose?[] AimModes;
+        /// <summary>
+        /// Per sight mode (aiming), every transform's pose relative to the gun body: what a sight mode moves (a flip
+        /// magnifier swung in front of a red dot), for showing it there when not aiming too. Null without sight modes.
+        /// </summary>
+        public RigidPose[][] ModePoses;
 
         public PoseSampler(Weapon weapon, Transform[] live, Dictionary<Transform, int> index, Transform gunBody)
         {
@@ -107,6 +123,26 @@ namespace RavenfieldVR.Weapons
             FireRotAxis = new Vector3[n];
             ReloadRotMax = new float[n];
             ReloadRotAxis = new Vector3[n];
+            _keepRotation = new bool[n];
+        }
+
+        /// <summary>
+        /// Before <see cref="Run"/>: <paramref name="bone"/> and everything under it get their reload rotations kept (the support hand
+        /// and its fingers: how the animation holds the magazine; WeaponAnalyzer.MagHoldOf). Bones draw nothing, so they were left out.
+        /// </summary>
+        public void KeepRotationsUnder(Transform bone)
+        {
+            if (bone == null)
+            {
+                return;
+            }
+            foreach (Transform t in bone.GetComponentsInChildren<Transform>(true))
+            {
+                if (_index.TryGetValue(t, out int i))
+                {
+                    _keepRotation[i] = true;
+                }
+            }
         }
 
         public bool Run(ActionType action, Weapon.Configuration config)
@@ -120,6 +156,13 @@ namespace RavenfieldVR.Weapons
                 SetLayerWeight(1f);
                 SetBool(Weapon.NO_AMMO_PARAMETER_HASH, false);
                 SetInt(Weapon.LOADED_AMMO_PARAMETER_HASH, Mathf.Max(1, config.ammo));
+                if (Has(Weapon.RANDOM_PARAMETER_HASH))
+                {
+                    // The game draws this 0-100 each frame, and mods pick a fire or reload clip by it. Left at 0, a first choice written as
+                    // "random > 0" never played here: the AS Val's bolt (8 cm in the fire clip) was never seen and it was racked by nothing.
+                    // 1, under every mod's own thresholds: the guns that sampled the first clip at 0 go on sampling it.
+                    _anim.SetFloat(Weapon.RANDOM_PARAMETER_HASH, 1f);
+                }
                 SetTrigger(Weapon.UNHOLSTER_PARAMETER_HASH);
                 Step(2.5f);
                 CaptureIdle();
@@ -169,6 +212,10 @@ namespace RavenfieldVR.Weapons
             catch (Exception e)
             {
                 Log.Exception($"Animator sampling failed for {_weapon.name}", e);
+                // What was recorded before the throw is the clone's, and the live pose becomes the idle now: kept, the rules
+                // that read the reload or the fire track paired them with that idle (unswept-areas hunt, 2026-10-24).
+                HasReload = false;
+                FireTrajectory = null;
                 return false;
             }
         }
@@ -183,6 +230,8 @@ namespace RavenfieldVR.Weapons
             }
             AimModes = new RigidPose?[modes];
             AimModes[0] = AimGunBody;
+            ModePoses = new RigidPose[modes][];
+            ModePoses[0] = GunRelativeAll();
             bool smooth = Has(Weapon.SMOOTH_SIGHT_MODE_PARAMETER_HASH);
             for (int i = 1; i < modes; i++)
             {
@@ -193,12 +242,51 @@ namespace RavenfieldVR.Weapons
                 }
                 Step(1.0f);
                 AimModes[i] = RootRelative(_clone[_gunIndex]);
+                ModePoses[i] = GunRelativeAll();
             }
             SetInt(Weapon.SIGHT_MODE_PARAMETER_HASH, 0);
             if (smooth)
             {
                 _anim.SetFloat(Weapon.SMOOTH_SIGHT_MODE_PARAMETER_HASH, 0f);
             }
+        }
+
+        /// <summary>
+        /// Whether this gun's animator draws parts by its round count, asked once its sampling is over (told 0 an animator can stay in its
+        /// empty pose) and only of a belt gun. With no rounds, what goes: on a layer of their own the "loaded ammo" clips scale the QJB201's
+        /// 11 rounds of belt away and park the MK46's 12 out of sight. Six parts or more is a belt drawn so, not a bolt caught back with its
+        /// handle and spring.
+        /// </summary>
+        public bool AmmoDrawsParts(Weapon.Configuration config)
+        {
+            if (_holder == null || _anim == null || !Has(Weapon.LOADED_AMMO_PARAMETER_HASH) || _anim.layerCount < 2)
+            {
+                return false;
+            }
+            SetInt(Weapon.LOADED_AMMO_PARAMETER_HASH, Mathf.Max(1, config.ammo));
+            Step(0.5f);
+            RigidPose gunInv = RootRelative(_clone[_gunIndex]).Inverse();
+            var at = new Vector3[_clone.Length];
+            var shown = new bool[_clone.Length];
+            for (int i = 0; i < _clone.Length; i++)
+            {
+                at[i] = gunInv.Multiply(RootRelative(_clone[i])).position;
+                shown[i] = Visible(_clone[i]);
+            }
+            SetInt(Weapon.LOADED_AMMO_PARAMETER_HASH, 0);
+            Step(0.5f);
+            gunInv = RootRelative(_clone[_gunIndex]).Inverse();
+            int gone = 0;
+            for (int i = 0; i < _clone.Length; i++)
+            {
+                if (shown[i] && (!Visible(_clone[i]) || (gunInv.Multiply(RootRelative(_clone[i])).position - at[i]).sqrMagnitude > 0.05f * 0.05f))
+                {
+                    gone++;
+                }
+            }
+            SetInt(Weapon.LOADED_AMMO_PARAMETER_HASH, Mathf.Max(1, config.ammo)); // (the model left as it was: bounds are read off it later)
+            Step(0.5f);
+            return gone >= 6;
         }
 
         private void SampleReload(Weapon.Configuration config)
@@ -220,12 +308,15 @@ namespace RavenfieldVR.Weapons
                 }
                 SetInt(Weapon.RELOAD_MOTION_PARAMETER_HASH, motion);
             }
-            float duration = Mathf.Clamp(config.reloadTime, 0.5f, 6f) + 0.4f;
+            // The whole reload the game waits for, up to 12 s: at 6 s a machine gun's or a shotgun's long reload lost its end
+            // (the magazine in, the bolt home).
+            float duration = Mathf.Clamp(config.reloadTime, 0.5f, 12f) + 0.4f;
             int steps = Mathf.CeilToInt(duration / Dt);
             ReloadSteps = steps;
             ReloadTrajectory = Alloc(steps);
             ReloadVisible = new bool[_clone.Length][];
             ReloadAngle = new float[_clone.Length][];
+            ReloadRotation = new Quaternion[_clone.Length][];
             for (int i = 0; i < _clone.Length; i++)
             {
                 ReloadVisible[i] = new bool[steps];
@@ -241,7 +332,7 @@ namespace RavenfieldVR.Weapons
             {
                 StepOnce(Dt);
                 float t = (k + 1) * Dt;
-                Record(k, ReloadTrajectory, ReloadVisible, ReloadMax, null, FirstDir, ReloadRotMax, ReloadRotAxis, ReloadAngle);
+                Record(k, ReloadTrajectory, ReloadVisible, ReloadMax, null, FirstDir, ReloadRotMax, ReloadRotAxis, ReloadAngle, ReloadRotation);
                 tracker.Collect(t, ReloadCues);
                 // Audio objects the animation switches on (their AudioSource would play on awake).
                 for (int i = 0; i < _clone.Length; i++)
@@ -289,10 +380,12 @@ namespace RavenfieldVR.Weapons
                 return false;
             }
             _hasPlayOnAwakeAudio = new bool[_clone.Length];
+            _drawsSomething = new bool[_clone.Length];
             for (int i = 0; i < _clone.Length; i++)
             {
                 AudioSource a = _clone[i].GetComponent<AudioSource>();
                 _hasPlayOnAwakeAudio[i] = a != null && a.playOnAwake && a.clip != null;
+                _drawsSomething[i] = _clone[i].GetComponentInChildren<Renderer>(true) != null;
             }
 
             // Nothing in the clone may run, render, sound, collide or emit.
@@ -336,7 +429,10 @@ namespace RavenfieldVR.Weapons
             }
             foreach (Renderer r in clone.GetComponentsInChildren<Renderer>(true))
             {
-                r.enabled = false;
+                // Not drawn, but its own on/off kept: a rig that hides a part by switching its renderer off (a magazine in
+                // the reload, a spare at rest) is read as hiding it.
+                r.forceRenderingOff = true;
+                _renderers[r.transform] = r;
             }
 
             _anim = clone.GetComponent<Animator>();
@@ -410,13 +506,28 @@ namespace RavenfieldVR.Weapons
 
         private void StepOnce(float dt) => _anim.Update(dt);
 
+        /// <summary>Every transform's pose relative to the gun body, as the animator has them now.</summary>
+        private RigidPose[] GunRelativeAll()
+        {
+            RigidPose gunInv = RootRelative(_clone[_gunIndex]).Inverse();
+            var poses = new RigidPose[_clone.Length];
+            for (int i = 0; i < _clone.Length; i++)
+            {
+                poses[i] = gunInv.Multiply(RootRelative(_clone[i]));
+            }
+            return poses;
+        }
+
         private RigidPose RootRelative(Transform t)
         {
             Quaternion inv = Quaternion.Inverse(_cloneRoot.rotation);
             return new RigidPose(inv * (t.position - _cloneRoot.position), inv * t.rotation);
         }
 
-        private bool Visible(Transform t) => t.gameObject.activeInHierarchy && t.lossyScale.sqrMagnitude > 1e-6f;
+        private bool Visible(Transform t) => t.gameObject.activeInHierarchy && t.lossyScale.sqrMagnitude > 1e-6f
+                                              && (!_renderers.TryGetValue(t, out Renderer r) || r == null || r.enabled);
+
+        private readonly Dictionary<Transform, Renderer> _renderers = new Dictionary<Transform, Renderer>();
 
         private void CaptureIdle()
         {
@@ -434,14 +545,15 @@ namespace RavenfieldVR.Weapons
         }
 
         private void Record(int step, Vector3[][] trajectory, bool[][] visible, float[] max, Vector3[] vecAtMax, Vector3[] firstDir,
-            float[] rotMax, Vector3[] rotAxis, float[][] angles)
+            float[] rotMax, Vector3[] rotAxis, float[][] angles, Quaternion[][] rotations = null)
         {
             RigidPose gunInv = RootRelative(_clone[_gunIndex]).Inverse();
             for (int i = 0; i < _clone.Length; i++)
             {
                 RigidPose pose = RootRelative(_clone[i]);
                 // Rotation away from idle in gun space: cylinders, hinged covers, break-open barrels, bolt handles.
-                Quaternion delta = gunInv.rotation * pose.rotation * Quaternion.Inverse(RelIdle[i].rotation);
+                Quaternion rel0 = gunInv.rotation * pose.rotation;
+                Quaternion delta = rel0 * Quaternion.Inverse(RelIdle[i].rotation);
                 delta.ToAngleAxis(out float angle, out Vector3 axis);
                 if (float.IsNaN(angle) || float.IsNaN(axis.x) || float.IsInfinity(axis.x))
                 {
@@ -474,6 +586,14 @@ namespace RavenfieldVR.Weapons
                 }
                 Vector3 d = rel - RelIdle[i].position;
                 float m = d.magnitude;
+                if (rotations != null && (_keepRotation[i] || _drawsSomething[i] && (rotations[i] != null || m > 0.01f)))
+                {
+                    if (rotations[i] == null)
+                    {
+                        rotations[i] = new Quaternion[trajectory[i].Length]; // from the step it first moved (zero before)
+                    }
+                    rotations[i][step] = rel0;
+                }
                 if (m > max[i])
                 {
                     max[i] = m;
@@ -498,7 +618,9 @@ namespace RavenfieldVR.Weapons
                 Transform t = _live[i];
                 _idle[i] = new RigidPose(inv * (t.position - _liveRoot.position), inv * t.rotation);
                 _idleLocalPos[i] = t.localPosition;
-                _idleVisible[i] = t.gameObject.activeInHierarchy;
+                // Not activeInHierarchy: a prefab outside any scene (the warm-up analyses those) reads false everywhere,
+                // and every part counted as hidden at rest for the whole session.
+                _idleVisible[i] = WeaponAnalyzer.ActiveUpTo(t, _liveRoot);
             }
             RigidPose gunInv = _idle[_gunIndex].Inverse();
             for (int i = 0; i < _live.Length; i++)
@@ -517,6 +639,84 @@ namespace RavenfieldVR.Weapons
         {
             RigidPose gunInv = gunIdle.Inverse();
             return MeshBounds(live, (t, p) => gunInv.TransformPoint(Idle(t).TransformPoint(Vector3.Scale(p, t.lossyScale))));
+        }
+
+        /// <summary>
+        /// Laser module names: the body, dot and beam of a laser (镭射 and 激光 are laser in Chinese mod names), a flashlight.
+        /// "Surefire X300" is the light-and-laser module of the FNX-45 models (its flashlight and laser variants carry no other name).
+        /// </summary>
+        internal static readonly Regex LaserModuleName = new Regex(@"laser|beam|镭射|激光|flash ?light|torch|surefire", RegexOptions.IgnoreCase);
+        /// <summary>A part named just "light" (a flashlight's own mesh). Only the part's own name counts: a group named "light" may hold the gun's parts.</summary>
+        private static readonly Regex LightPartName = new Regex(@"(^|[^a-z])light($|[^a-z])", RegexOptions.IgnoreCase);
+
+        /// <summary>
+        /// True when <paramref name="t"/> is a laser or light module: its own name, or a group above it below
+        /// <paramref name="stop"/> (not counting it). A transform that <paramref name="keep"/> hangs under is the gun's own group,
+        /// never a module, so a group that holds the whole gun (a model named after its laser) does not take every part with it.
+        /// </summary>
+        public static bool IsLaserModule(Transform t, Transform stop, Transform keep = null)
+        {
+            if (t == null)
+            {
+                return false;
+            }
+            if (LaserModuleName.IsMatch(t.name) || LightPartName.IsMatch(t.name))
+            {
+                return true;
+            }
+            for (Transform p = t.parent; p != null && p != stop; p = p.parent)
+            {
+                if (keep != null && keep.IsChildOf(p))
+                {
+                    break;
+                }
+                if (LaserModuleName.IsMatch(p.name))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Gun-space bounds of the meshes on <paramref name="live"/> within <paramref name="radius"/> of it (at idle): a sight's
+        /// reticle quad that hangs metres out in front (a collimated dot: 6 m off on a P220's RMR) is not part of the slide.
+        /// A laser module on the part is not the part either: its beam is a long thin mesh that can run far ahead of it, so
+        /// left in, it would stretch the box the racking grab point is taken from.
+        /// </summary>
+        public Bounds GunSpaceBoundsNear(Transform live, RigidPose gunIdle, float radius)
+        {
+            Vector3 centre = Idle(live).position;
+            Bounds near = GunSpaceBoundsWhere(live, gunIdle,
+                t => (Idle(t).position - centre).sqrMagnitude > radius * radius || t != live && IsLaserModule(t, live));
+            return near.size.sqrMagnitude > 1e-8f ? near : GunSpaceBounds(live, gunIdle);
+        }
+
+        /// <summary>One gun-space box per mesh under <paramref name="root"/> that <paramref name="skip"/> does not exclude.</summary>
+        public List<Bounds> GunSpaceBoxes(Transform root, RigidPose gunIdle, Func<Transform, bool> skip)
+        {
+            RigidPose gunInv = gunIdle.Inverse();
+            Func<Transform, Vector3, Vector3> toSpace = (t, p) => gunInv.TransformPoint(Idle(t).TransformPoint(Vector3.Scale(p, t.lossyScale)));
+            var boxes = new List<Bounds>();
+            void Add(Mesh mesh, Transform t)
+            {
+                if (mesh != null && !skip(t))
+                {
+                    bool any = false;
+                    var b = new Bounds();
+                    Encapsulate(ref b, ref any, mesh.bounds, t, toSpace);
+                    boxes.Add(b);
+                }
+            }
+            foreach (MeshFilter mf in root.GetComponentsInChildren<MeshFilter>(true))
+            {
+                Add(mf.sharedMesh, mf.transform);
+            }
+            foreach (SkinnedMeshRenderer smr in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                Add(smr.sharedMesh, smr.transform);
+            }
+            return boxes;
         }
 
         /// <summary>Gun-space bounds of the meshes under <paramref name="root"/> that <paramref name="skip"/> does not exclude.</summary>
@@ -543,19 +743,83 @@ namespace RavenfieldVR.Weapons
             return any ? b : new Bounds();
         }
 
-        /// <summary>Axis-aligned bounds in <paramref name="live"/>'s own (unscaled) space at idle.</summary>
         /// <summary>
         /// Bounds of the meshes under <paramref name="live"/> that show at idle, in its own idle space. Rigs often keep a
         /// second, hidden magazine (the fresh one their reload brings in) parked somewhere under the magazine bone; it is
         /// not part of the magazine's shape. All meshes count when none is visible at idle.
         /// </summary>
-        public Bounds LocalBounds(Transform live)
+        public Bounds LocalBounds(Transform live) => LocalBounds(live, null);
+
+        /// <summary>
+        /// <see cref="LocalBounds(Transform)"/> without the meshes under any of <paramref name="skip"/> (pieces that hang apart
+        /// from the part at rest: the PKM box's belt links under it).
+        /// </summary>
+        public Bounds LocalBounds(Transform live, ICollection<Transform> skip)
         {
             RigidPose selfInv = Idle(live).Inverse();
             Func<Transform, Vector3, Vector3> toSpace = (t, p) => selfInv.TransformPoint(Idle(t).TransformPoint(Vector3.Scale(p, t.lossyScale)));
-            Bounds shown = MeshBounds(live, toSpace, IdleVisible);
-            return shown.size.sqrMagnitude > 1e-8f ? shown : MeshBounds(live, toSpace);
+            // Pieces a mod parks far away at rest to hide them (the PKM/PKP box's belt links wait 25 m off until the
+            // reload brings them in) are not part of what is there: they made the box measure 25 m.
+            Func<Transform, bool> near = t => selfInv.TransformPoint(Idle(t).position).sqrMagnitude < ParkedAway * ParkedAway && !UnderAny(t, skip);
+            Bounds shown = MeshBounds(live, toSpace, t => IdleVisible(t) && near(t));
+            if (shown.size.sqrMagnitude > 1e-8f)
+            {
+                return shown;
+            }
+            Bounds nearby = MeshBounds(live, toSpace, near);
+            return nearby.size.sqrMagnitude > 1e-8f ? nearby : MeshBounds(live, toSpace);
         }
+
+        /// <summary>
+        /// Each mesh under <paramref name="live"/> that shows at rest and is not parked away, with its box in the part's own rest
+        /// space (as <see cref="LocalBounds(Transform)"/> measures them).
+        /// </summary>
+        public List<KeyValuePair<Transform, Bounds>> ShownMeshBoxes(Transform live)
+        {
+            RigidPose selfInv = Idle(live).Inverse();
+            Func<Transform, Vector3, Vector3> toSpace = (t, p) => selfInv.TransformPoint(Idle(t).TransformPoint(Vector3.Scale(p, t.lossyScale)));
+            var boxes = new List<KeyValuePair<Transform, Bounds>>();
+            void Add(Transform t, Mesh mesh)
+            {
+                if (mesh == null || !IdleVisible(t) || selfInv.TransformPoint(Idle(t).position).sqrMagnitude >= ParkedAway * ParkedAway)
+                {
+                    return;
+                }
+                bool any = false;
+                var b = new Bounds();
+                Encapsulate(ref b, ref any, mesh.bounds, t, toSpace);
+                boxes.Add(new KeyValuePair<Transform, Bounds>(t, b));
+            }
+            foreach (MeshFilter mf in live.GetComponentsInChildren<MeshFilter>(true))
+            {
+                Add(mf.transform, mf.sharedMesh);
+            }
+            foreach (SkinnedMeshRenderer smr in live.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                Add(smr.transform, smr.sharedMesh);
+            }
+            return boxes;
+        }
+
+        /// <summary>Whether <paramref name="t"/> is one of <paramref name="tops"/> or under one.</summary>
+        internal static bool UnderAny(Transform t, ICollection<Transform> tops)
+        {
+            if (tops == null || tops.Count == 0)
+            {
+                return false;
+            }
+            foreach (Transform top in tops)
+            {
+                if (top != null && (t == top || t.IsChildOf(top)))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>A piece further than this from its part at rest is parked out of sight, not part of the part.</summary>
+        private const float ParkedAway = 1.5f;
 
         private static Bounds MeshBounds(Transform live, Func<Transform, Vector3, Vector3> toSpace, Func<Transform, bool> include = null)
         {
@@ -670,15 +934,24 @@ namespace RavenfieldVR.Weapons
                     {
                         continue;
                     }
-                    float from = hadPrevious ? prev : -1e-4f;
+                    // First seen: only what it crossed in this step. A clip already playing when the tracker started (the
+                    // idle after the draw) replayed every event of its earlier loops, and the idle's sounds became shot or
+                    // reload cues.
+                    float stepped = Dt * Mathf.Max(1f, Mathf.Abs(state.speed * state.speedMultiplier));
+                    float from = hadPrevious ? prev : Mathf.Max(-1e-4f, now - stepped);
                     foreach (AnimationEvent e in events)
                     {
                         if (!CueFunctions.Contains(e.functionName))
                         {
                             continue;
                         }
-                        // Event times repeat every loop; check each loop crossing in (from, now].
-                        for (float loopStart = Mathf.Floor(Mathf.Max(0f, from) / length) * length; loopStart <= now; loopStart += length)
+                        // Event times repeat every loop; check each loop crossing in (from, now]. A clip that does not loop plays its
+                        // events once: still current past its end (crossfading out, held), its start-of-clip events were added again
+                        // at each length, a shot's sound read as a slide cue a clip later (unswept-areas hunt, 2026-10-24).
+                        // (A looping clip shorter than a step plays its events once: at 0.1 ms a loop it added hundreds of cues a step; sampler scout.)
+                        bool loops = clip.isLooping && clip.length > Dt;
+                        float lastLoop = loops ? now : 0f;
+                        for (float loopStart = loops ? Mathf.Floor(Mathf.Max(0f, from) / length) * length : 0f; loopStart <= lastLoop; loopStart += length)
                         {
                             float et = loopStart + e.time;
                             if (et > from && et <= now)

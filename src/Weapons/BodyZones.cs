@@ -7,19 +7,34 @@ using UnityEngine;
 namespace RavenfieldVR.Weapons
 {
     /// <summary>
-    /// Body-relative interaction points derived from the head pose and calibrated height: holsters
-    /// (long guns over the shoulders, handguns on the hips, gear on the chest, by what each weapon is rather than
-    /// which loadout slot it came in), the magazine pouch, the night-vision touch point beside the head and the
-    /// look-at-your-wrist gesture.
+    /// Body-relative interaction points derived from the head pose and calibrated height: holsters (by what each weapon is
+    /// rather than which loadout slot it came in), the magazine pouch, the night-vision touch point beside the head and the
+    /// look-at-your-wrist gesture. Two layouts (<see cref="HolsterLayout"/>): the Boneworks one (long guns behind the
+    /// shoulders, pistols under the arms, gear at the small of the back and on the belt, the pouch on the side of the hip)
+    /// and the mod's earlier one (pistols on the hips, gear on the chest, the pouch at the front of the belt).
     /// The torso yaw lags the head so glancing sideways doesn't swing the holsters away.
     /// </summary>
     public sealed class BodyZones
     {
         private readonly VRRig _rig;
-        private float _torsoYaw;
+        /// <summary>
+        /// The torso's yaw relative to the play space (the rig's root), not the world: a snap turn rotates the play space,
+        /// the player's body with it, at once. Kept in the world, the torso caught up with the turned head at 25 degrees a
+        /// second, so for a second after each 30-degree snap the holsters, the pouch and the stock's pocket hung 30 degrees
+        /// off the body (a shoulder holster 9 cm away from where the hand reached), and through a smooth turn they trailed
+        /// the full 35 degrees the neck is allowed (bug hunt, 2026-10-19).
+        /// </summary>
+        private float _torsoLocalYaw;
         private bool _hasYaw;
+        private bool _wasFrozen, _catchingUp;
 
         public Vector3 Chest, OffHip, DomHip, BackShoulder, OffBackShoulder, OffChest, DomChest, Pouch, HeadSide, Belt;
+        /// <summary>Boneworks layout: under each arm (pistols), the small of the back and the belt's front (gear).</summary>
+        public Vector3 DomUnderarm, OffUnderarm, LowerBack, DomBeltFront, OffBeltFront;
+        /// <summary>The shoulder pocket on the weapon-hand side, where a rifle's stock is set.</summary>
+        public Vector3 DomShoulder;
+
+        internal static bool StandardLayout => VRConfig.Holsters == null || VRConfig.Holsters.Value != HolsterLayout.Classic;
         public Vector3 TorsoForward, TorsoRight;
 
         public const float HolsterRadius = 0.2f;
@@ -35,30 +50,65 @@ namespace RavenfieldVR.Weapons
         public void Update()
         {
             Transform head = _rig.Head;
+            // The facing from the forward alone, and only while it says one: looking steeply down or up (past about 72 degrees)
+            // the torso keeps the facing it had. Near straight down the forward swung about with every tilt of the head (a
+            // magazine picked off the floor), and the old fallback took the up the wrong way round there: the torso turned 145
+            // degrees, the holsters and the pouch behind the back (bug hunt, 2026-10-20). Blending in the up instead let a rolled
+            // head (a cheek on the stock) turn them up to 12 degrees at a moderate pitch (review, 2026-10-20).
             Vector3 f = head.forward;
             f.y = 0f;
-            if (f.sqrMagnitude < 1e-4f)
+            bool frozen = !(f.sqrMagnitude > 0.3f * 0.3f || !_hasYaw);
+            if (_wasFrozen && !frozen)
             {
-                f = head.up * -1f;
-                f.y = 0f;
+                _catchingUp = true; // back from a steep look: the turn made meanwhile is caught up at a pace, not in one frame
             }
-            float headYaw = Quaternion.LookRotation(f.normalized).eulerAngles.y;
-            if (!_hasYaw)
+            _wasFrozen = frozen;
+            if (!frozen)
             {
-                _torsoYaw = headYaw;
-                _hasYaw = true;
+                if (f.sqrMagnitude < 1e-6f)
+                {
+                    f = _rig.Root.forward; // the very first frame straight down or up: the play space's facing
+                    f.y = 0f;
+                }
+                if (f.sqrMagnitude < 1e-6f)
+                {
+                    f = Vector3.forward;
+                }
+                float headYaw = Quaternion.LookRotation(f.normalized).eulerAngles.y - RootYaw();
+                if (!_hasYaw)
+                {
+                    _torsoLocalYaw = headYaw;
+                    _hasYaw = true;
+                }
+                // Torso follows the head only once it has turned past a comfortable neck angle.
+                float delta = Mathf.DeltaAngle(_torsoLocalYaw, headYaw);
+                if (Mathf.Abs(delta) > 35f)
+                {
+                    // Coming back from a steep look down (the facing frozen) after a turn, at most 150 degrees a second: the first
+                    // frame up moved the holsters and the pouch round the body by the whole turn at once, up to the other side of
+                    // it, and a reach in that moment landed on another holster (holster hunt, 2026-10-21). Otherwise as before.
+                    float excess = delta - Mathf.Sign(delta) * 35f;
+                    float most = _catchingUp ? 150f * Mathf.Max(Time.unscaledDeltaTime, 1e-3f) : float.MaxValue;
+                    _torsoLocalYaw += Mathf.Clamp(excess, -most, most);
+                }
+                else
+                {
+                    _catchingUp = false; // within the neck again: a normal head turn follows at once as before
+                }
+                _torsoLocalYaw = Mathf.MoveTowardsAngle(_torsoLocalYaw, headYaw, 25f * Time.unscaledDeltaTime);
             }
-            // Torso follows the head only once it has turned past a comfortable neck angle.
-            float delta = Mathf.DeltaAngle(_torsoYaw, headYaw);
-            if (Mathf.Abs(delta) > 35f)
-            {
-                _torsoYaw += delta - Mathf.Sign(delta) * 35f;
-            }
-            _torsoYaw = Mathf.MoveTowardsAngle(_torsoYaw, headYaw, 25f * Time.unscaledDeltaTime);
 
             ComputeSpots();
             UpdateGestures();
             DrawDebug();
+        }
+
+        /// <summary>The play space's turn about the vertical (the rig's root, which snap and smooth turns rotate).</summary>
+        private float RootYaw()
+        {
+            Vector3 f = _rig.Root.forward;
+            f.y = 0f;
+            return f.sqrMagnitude > 1e-6f ? Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg : 0f;
         }
 
         /// <summary>
@@ -68,14 +118,24 @@ namespace RavenfieldVR.Weapons
         public void ComputeSpots()
         {
             Transform head = _rig.Head;
-            Quaternion torso = Quaternion.Euler(0f, _torsoYaw, 0f);
+            // From the play space's yaw now: called again before rendering, after the rig has been placed for this frame, so a
+            // snap made this frame carries the spots with it before they are drawn.
+            Quaternion torso = Quaternion.Euler(0f, RootYaw() + _torsoLocalYaw, 0f);
             TorsoForward = torso * Vector3.forward;
             TorsoRight = torso * Vector3.right;
             float side = VRConfig.LeftHanded ? -1f : 1f;
-            float height = VRConfig.EyeHeight.Value > 0.3f ? VRConfig.EyeHeight.Value : 1.65f;
-            if (VRConfig.SeatedMode.Value)
+            // Holsters stay where they were set; the stock's pocket goes with the weapon's hand and the pouch with the hand
+            // that reaches for it (the weapon may have been passed to the other hand).
+            float gunSide = VRInput.GunHand == Hand.Left ? -1f : 1f;
+            float height = 1.65f;
+            if (VRConfig.EyeHeight.Value > 0.3f && VRConfig.EyeHeight.Value < 2.3f) // (a bad sample past any eye: the belt 70 cm below the neck; zones scout)
             {
-                height *= 1.35f; // seated calibration is lower than standing anatomy
+                // A seated calibration is lower than standing anatomy. Only a calibrated height: the 1.65 m default is a standing one
+                // already, and scaled it put the spots for a 2.23 m body, the pouch at the shins, until (or, for a seated head under
+                // 1 m, never) the calibration landed (round-2 scout, 2026-10-27).
+                // (Not one over 1.4 m: a standing calibration kept after Seated play was turned on, scaled, put the belt and holsters about
+                // 25 cm low; a seated head is at 1.1 to 1.3 m; holster scout, 2026-11-11.)
+                height = VRConfig.EyeHeight.Value * (VRConfig.SeatedMode.Value && VRConfig.EyeHeight.Value < 1.4f ? 1.35f : 1f);
             }
 
             // The neck pivot the head turns about (about 9 cm under and 8 cm behind the eyes): looking down at the pouch
@@ -92,71 +152,159 @@ namespace RavenfieldVR.Weapons
             OffBackShoulder = neck + Vector3.up * 0.05f - TorsoForward * 0.12f - TorsoRight * (0.17f * side);
             OffChest = Chest - TorsoRight * (0.13f * side);
             DomChest = Chest + TorsoRight * (0.13f * side) - Vector3.up * 0.08f;
-            HeadSide = head.position - head.right * (0.11f * side) + head.up * 0.02f;
+            // The free hand's side: after the weapon was passed to the other hand, the configured side could never be met
+            // together with BesideHead (night vision could not be switched at all).
+            HeadSide = head.position - head.right * (0.11f * gunSide) + head.up * 0.02f;
             Belt = belt;
+            // Boneworks: pistols high under the arms (against the ribs, just below the armpit), gear at the small of the
+            // back and at the front of the belt.
+            Vector3 underarm = neck - Vector3.up * 0.28f + TorsoForward * 0.02f;
+            DomUnderarm = underarm + TorsoRight * (0.17f * side);
+            DomShoulder = neck - Vector3.up * 0.06f + TorsoForward * 0.05f + TorsoRight * (0.15f * gunSide);
+            OffUnderarm = underarm - TorsoRight * (0.17f * side);
+            LowerBack = belt - TorsoForward * 0.29f;
+            DomBeltFront = belt + TorsoRight * (0.09f * side);
+            OffBeltFront = belt - TorsoRight * (0.09f * side);
+            // The side of the hip at belt height (the Boneworks belt pouch), a little ahead of the hip bone.
+            Vector3 hipSide = belt - TorsoForward * 0.1f;
 
             switch (VRConfig.Pouch.Value)
             {
-                // Each a hand's width from the nearest holster spot, so the holstered weapon and the pouch never overlap.
-                case PouchLocation.DominantHip: Pouch = belt + TorsoRight * (0.1f * side); break;
+                // Each a hand's width from the nearest holster spot's middle. Their grab zones still meet at the rims (the free hand's hip pouch
+                // and the belt-front holster's middles are about 13 cm apart, inside a holster's 20 cm): the pouch takes a squeeze nearer to
+                // it, the holster one nearer to the holster (HolsterNearerThanPouch; holsters scout, 2026-11-08).
+                case PouchLocation.DominantHip: Pouch = StandardLayout ? hipSide + TorsoRight * (0.17f * gunSide) : belt + TorsoRight * (0.1f * gunSide); break;
                 case PouchLocation.Chest: Pouch = Chest - Vector3.up * 0.13f; break;
-                case PouchLocation.OffHandChest: Pouch = OffChest - Vector3.up * 0.1f + TorsoForward * 0.03f; break;
-                default: Pouch = belt - TorsoRight * (0.1f * side); break; // front of the belt, off-hand side
+                // (The free hand's side of the chest, as the hip pouch below: from OffChest, the configured side, the pouch stayed on the gun arm's
+                // side once the gun was passed to the other hand, the free hand reaching across it; hands scout, 2026-11-08.)
+                case PouchLocation.OffHandChest: Pouch = Chest - TorsoRight * (0.13f * gunSide) - Vector3.up * 0.1f + TorsoForward * 0.03f; break;
+                default: Pouch = StandardLayout ? hipSide - TorsoRight * (0.17f * gunSide) : belt - TorsoRight * (0.1f * gunSide); break; // free hand's side
             }
+        }
+
+        /// <summary>Since when the wrist look has wanted to change state (-1: it agrees with what is shown).</summary>
+        private float _wristChangeSince = -1f;
+
+        /// <summary>How long the look at the wrist is held before the wrist view (map, scoreboard, match bar) opens.</summary>
+        public const float WristViewHold = 2f;
+
+        /// <summary>Since when the wrist has been looked at (-1: it is not).</summary>
+        private float _wristLookSince = -1f;
+
+        /// <summary>Autotest: the wrist counts as looked at (the null driver's hands cannot turn toward the eyes).</summary>
+        internal static bool TestWristLook;
+
+        private static void CloseWristView()
+        {
+            VRGameInput.WristLooking = false;
+            VRGameInput.WristLookGesture = false;
+            VRGameInput.WristLookProgress = 0f;
         }
 
         private void UpdateGestures()
         {
+            // The free hand's wrist: with the weapon passed to the other hand, that one holds it and its wrist is no watch.
             VRHand off = _rig.Off;
-            if (!off.Tracked)
+            if (!off.Tracked && !TestWristLook)
             {
-                VRGameInput.WristLookGesture = false;
+                CloseWristView();
+                _wristChangeSince = -1f;
+                _wristLookSince = -1f;
                 return;
             }
-            // Wrist watch: back of the off hand turned toward the face, raised in front of the chest.
+            // Wrist watch: back of the off hand turned toward the face, raised in front of the chest. It comes on after a
+            // steady moment and goes off only once the wrist is clearly turned away: on hard thresholds a hand held near them
+            // flipped the game's map and scoreboard (both follow this gesture) on and off every frame.
+            bool on = VRGameInput.WristLooking;
             Vector3 toHead = (_rig.Head.position - off.Raw.position);
             float dist = toHead.magnitude;
             Vector3 backOfHand = off.Palm.rotation * (off.IsLeft ? Vector3.left : Vector3.right);
-            bool facing = dist < 0.55f && Vector3.Dot(backOfHand, toHead / Mathf.Max(dist, 1e-3f)) > 0.6f;
-            bool inView = Vector3.Dot(_rig.Head.forward, -toHead.normalized) > 0.75f;
-            VRGameInput.WristLookGesture = facing && inView && off.Role == HandRole.Free;
+            bool facing = dist < (on ? 0.62f : 0.55f) && Vector3.Dot(backOfHand, toHead / Mathf.Max(dist, 1e-3f)) > (on ? 0.45f : 0.6f);
+            bool inView = Vector3.Dot(_rig.Head.forward, -toHead.normalized) > (on ? 0.6f : 0.75f);
+            bool want = TestWristLook || facing && inView && off.Role == HandRole.Free;
+            float now = Time.unscaledTime;
+            if (want == on)
+            {
+                _wristChangeSince = -1f;
+            }
+            else if (_wristChangeSince < 0f)
+            {
+                _wristChangeSince = now;
+            }
+            else if (now - _wristChangeSince >= (want ? 0.1f : 0.2f))
+            {
+                VRGameInput.WristLooking = want;
+                _wristChangeSince = -1f;
+            }
+            // The wrist view (the map, the scoreboard and the match bar) opens only after the look is held for two seconds,
+            // a ring filling on the wrist meanwhile, and closes as soon as the wrist is turned away: nothing of it shows
+            // in the middle of a fight because the hand passed the face.
+            if (!VRGameInput.WristLooking)
+            {
+                _wristLookSince = -1f;
+                VRGameInput.WristLookProgress = 0f;
+                VRGameInput.WristLookGesture = false;
+            }
+            else
+            {
+                if (_wristLookSince < 0f)
+                {
+                    _wristLookSince = now;
+                }
+                float progress = Mathf.Clamp01((now - _wristLookSince) / WristViewHold);
+                VRGameInput.WristLookProgress = progress;
+                if (progress >= 1f && !VRGameInput.WristLookGesture)
+                {
+                    VRGameInput.WristLookGesture = true;
+                    off.Haptic(0.03f, 160f, 0.45f);
+                }
+            }
 
             if (off.GrabPressed && off.Role == HandRole.Free && Vector3.Distance(off.Palm.position, HeadSide) < 0.13f && BesideHead(off.Palm.position))
             {
                 VRGameInput.GogglesGesturePressed = true;
                 VRInput.Consume(DigitalAction.Grab, off.Side);
                 off.Haptic(0.04f, 120f, 0.5f);
+                Log.Info("Goggles: the hand at the side of the head switched them."); // (the next play log tells a gesture that never came from a picture that never changed)
             }
         }
 
         // ---- holsters ---------------------------------------------------------------------------------
 
-        private enum Spot { BackDominant, BackOff, DominantHip, OffHip, Chest, OffChest, DominantChest }
+        /// <summary>
+        /// Holster spots. Classic layout: the two shoulders, the two hips (handguns), the middle and sides of the chest
+        /// (gear). Boneworks layout: the two shoulders, under the two arms (handguns), the small of the back and the two
+        /// sides of the belt's front (gear).
+        /// </summary>
+        private enum Spot { BackDominant, BackOff, HandgunDominant, HandgunOff, Gear, GearOff, GearDominant }
 
         private enum Carry { Long, Hand, Gear }
 
         private const int SpotCount = 7;
 
         // Where each kind of weapon is carried, best place first; a full place passes it on to the next.
-        private static readonly Spot[] LongSpots = { Spot.BackDominant, Spot.BackOff, Spot.Chest, Spot.OffChest, Spot.DominantChest, Spot.DominantHip, Spot.OffHip };
-        private static readonly Spot[] HandSpots = { Spot.DominantHip, Spot.OffHip, Spot.DominantChest, Spot.OffChest, Spot.Chest, Spot.BackOff, Spot.BackDominant };
-        private static readonly Spot[] GearSpots = { Spot.Chest, Spot.OffChest, Spot.DominantChest, Spot.OffHip, Spot.DominantHip, Spot.BackOff, Spot.BackDominant };
+        private static readonly Spot[] LongSpots = { Spot.BackDominant, Spot.BackOff, Spot.Gear, Spot.GearOff, Spot.GearDominant, Spot.HandgunDominant, Spot.HandgunOff };
+        private static readonly Spot[] HandSpots = { Spot.HandgunDominant, Spot.HandgunOff, Spot.GearDominant, Spot.GearOff, Spot.Gear, Spot.BackOff, Spot.BackDominant };
+        private static readonly Spot[] GearSpots = { Spot.Gear, Spot.GearOff, Spot.GearDominant, Spot.HandgunOff, Spot.HandgunDominant, Spot.BackOff, Spot.BackDominant };
+        // Boneworks: a second gear item goes on the belt at the weapon-hand side, away from the pouch on the other hip.
+        private static readonly Spot[] GearSpotsStandard = { Spot.Gear, Spot.GearDominant, Spot.GearOff, Spot.HandgunOff, Spot.HandgunDominant, Spot.BackOff, Spot.BackDominant };
 
         // Loadout slot carried at each spot (-1 = empty), rebuilt from the player's weapons when asked.
         private readonly int[] _spotSlot = new int[SpotCount];
 
         /// <summary>
         /// Loadout slot whose holster is under <paramref name="point"/>, or -1. Rifles, launchers and other long weapons
-        /// hang over the shoulders (dominant side first), handguns sit on the hips, grenades and gear on the chest.
+        /// hang behind the shoulders (dominant side first); handguns sit under the arms (Boneworks layout) or on the hips;
+        /// grenades and gear at the small of the back and on the belt, or on the chest.
         /// </summary>
-        public int HolsterAt(Vector3 point, bool includeChest = true)
+        public int HolsterAt(Vector3 point, bool includeChest = true, int skipSlot = -1)
         {
             AssignHolsters(GameContext.PlayerActor);
             float best = HolsterRadius;
             int slot = -1;
             for (int i = 0; i < SpotCount; i++)
             {
-                if (_spotSlot[i] < 0 || !includeChest && IsChest((Spot)i))
+                if (!Live(i) || _spotSlot[i] == skipSlot || !includeChest && IsChest((Spot)i))
                 {
                     // The chest sits where a shouldered rifle's grip hand is: callers leave it out while aiming.
                     continue;
@@ -166,8 +314,45 @@ namespace RavenfieldVR.Weapons
             return slot;
         }
 
+        /// <summary>
+        /// A spot with something to draw: not a thrown-out grenade (its spot kept, so the others do not move mid-match, but it is
+        /// shown empty), and for the pouch's test nor the weapon already in the free hand (it is put back by its own spot, so the draw
+        /// and put-back lookups keep it). Counted, the empty spot beat a live holster beside it and refused the pouch's squeezes near it
+        /// (holster scout, 2026-11-12).
+        /// </summary>
+        private bool Live(int i, bool skipSecond = false)
+        {
+            int slot = _spotSlot[i];
+            if (slot < 0)
+            {
+                return false;
+            }
+            Actor actor = GameContext.PlayerActor;
+            Weapon w = actor != null && actor.weapons != null && slot < actor.weapons.Length ? actor.weapons[slot] : null;
+            if (w == null || HolsterDisplay.Spent(w))
+            {
+                return false;
+            }
+            WeaponSystem sys = skipSecond ? WeaponSystem.Instance : null;
+            return sys == null || sys.Second == null || !ReferenceEquals(sys.Second.Weapon, w);
+        }
+
+        private int _assignedFrame = -1;
+        private Actor _assignedFor;
+
+        /// <summary>The loadout changed in this frame (a weapon picked up into a slot): the holsters are assigned again at the next ask.</summary>
+        internal void LoadoutChanged() => _assignedFrame = -1;
+
         private void AssignHolsters(Actor actor)
         {
+            // Once a frame: every holster query and every holster drawn asked again (the loadout does not change within a frame
+            // but by a pick-up, which says so: LoadoutChanged).
+            if (_assignedFrame == Time.frameCount && ReferenceEquals(_assignedFor, actor))
+            {
+                return;
+            }
+            _assignedFrame = Time.frameCount;
+            _assignedFor = actor;
             for (int i = 0; i < SpotCount; i++)
             {
                 _spotSlot[i] = -1;
@@ -183,7 +368,8 @@ namespace RavenfieldVR.Weapons
                 {
                     continue;
                 }
-                Spot[] order = CarryOf(w) == Carry.Long ? LongSpots : CarryOf(w) == Carry.Hand ? HandSpots : GearSpots;
+                Carry carry = CarryOf(w);
+                Spot[] order = carry == Carry.Long ? LongSpots : carry == Carry.Hand ? HandSpots : StandardLayout ? GearSpotsStandard : GearSpots;
                 foreach (Spot s in order)
                 {
                     if (_spotSlot[(int)s] < 0)
@@ -194,6 +380,9 @@ namespace RavenfieldVR.Weapons
                 }
             }
         }
+
+        /// <summary>A long weapon (rifles, launchers, the game's primary and large-gear slots): carried on the back.</summary>
+        internal static bool IsLong(Weapon w) => w != null && CarryOf(w) == Carry.Long;
 
         /// <summary>What a weapon is, from its own slot type (0 primary, 1 secondary, 2 gear, 3 large gear) and class.</summary>
         private static Carry CarryOf(Weapon w)
@@ -215,9 +404,13 @@ namespace RavenfieldVR.Weapons
             }
         }
 
-        private static bool IsChest(Spot s) => s == Spot.Chest || s == Spot.OffChest || s == Spot.DominantChest;
+        /// <summary>
+        /// In front of the chest, where a shouldered rifle's grip hand is (the classic layout's gear spots): left out while
+        /// aiming. The Boneworks layout has nothing there.
+        /// </summary>
+        private static bool IsChest(Spot s) => !StandardLayout && (s == Spot.Gear || s == Spot.GearOff || s == Spot.GearDominant);
 
-        public enum SpotKind { Back, Hip, Chest }
+        public enum SpotKind { Back, Hip, Chest, Underarm, LowerBack, Belt }
 
         public const int Spots = SpotCount;
 
@@ -240,11 +433,13 @@ namespace RavenfieldVR.Weapons
                 case Spot.BackDominant:
                 case Spot.BackOff:
                     return SpotKind.Back;
-                case Spot.DominantHip:
-                case Spot.OffHip:
-                    return SpotKind.Hip;
+                case Spot.HandgunDominant:
+                case Spot.HandgunOff:
+                    return StandardLayout ? SpotKind.Underarm : SpotKind.Hip;
+                case Spot.Gear:
+                    return StandardLayout ? SpotKind.LowerBack : SpotKind.Chest;
                 default:
-                    return SpotKind.Chest;
+                    return StandardLayout ? SpotKind.Belt : SpotKind.Chest;
             }
         }
 
@@ -255,12 +450,12 @@ namespace RavenfieldVR.Weapons
             switch ((Spot)spot)
             {
                 case Spot.BackDominant:
-                case Spot.DominantHip:
-                case Spot.DominantChest:
+                case Spot.HandgunDominant:
+                case Spot.GearDominant:
                     return dom;
                 case Spot.BackOff:
-                case Spot.OffHip:
-                case Spot.OffChest:
+                case Spot.HandgunOff:
+                case Spot.GearOff:
                     return -dom;
                 default:
                     return 0f;
@@ -269,14 +464,27 @@ namespace RavenfieldVR.Weapons
 
         private Vector3 Position(Spot s)
         {
+            if (StandardLayout)
+            {
+                switch (s)
+                {
+                    case Spot.BackDominant: return BackShoulder;
+                    case Spot.BackOff: return OffBackShoulder;
+                    case Spot.HandgunDominant: return DomUnderarm;
+                    case Spot.HandgunOff: return OffUnderarm;
+                    case Spot.Gear: return LowerBack;
+                    case Spot.GearOff: return OffBeltFront;
+                    default: return DomBeltFront;
+                }
+            }
             switch (s)
             {
                 case Spot.BackDominant: return BackShoulder;
                 case Spot.BackOff: return OffBackShoulder;
-                case Spot.DominantHip: return DomHip;
-                case Spot.OffHip: return OffHip + TorsoForward * 0.06f; // cross-draw, ahead of the hip
-                case Spot.Chest: return Chest;
-                case Spot.OffChest: return OffChest;
+                case Spot.HandgunDominant: return DomHip;
+                case Spot.HandgunOff: return OffHip + TorsoForward * 0.06f; // cross-draw, ahead of the hip
+                case Spot.Gear: return Chest;
+                case Spot.GearOff: return OffChest;
                 default: return DomChest;
             }
         }
@@ -292,6 +500,25 @@ namespace RavenfieldVR.Weapons
         }
 
         public bool InPouch(Vector3 point) => Vector3.Distance(point, Pouch) < PouchRadius;
+
+        /// <summary>
+        /// A holster with a weapon in it (not <paramref name="skipSlot"/>) is nearer <paramref name="point"/> than the pouch's
+        /// middle: a squeeze there draws that weapon. The pouch (17 cm round) took in the off-hip holster, which then could
+        /// not be drawn while a gun was held.
+        /// </summary>
+        public bool HolsterNearerThanPouch(Vector3 point, int skipSlot)
+        {
+            AssignHolsters(GameContext.PlayerActor);
+            float pouch = Vector3.Distance(point, Pouch);
+            for (int i = 0; i < SpotCount; i++)
+            {
+                if (Live(i, skipSecond: true) && _spotSlot[i] != skipSlot && Vector3.Distance(point, Position((Spot)i)) < Mathf.Min(pouch, HolsterRadius))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
 
         /// <summary>
         /// At the body: on a holster, or against the torso (within a forearm of the line from the neck to the hips). Letting
@@ -319,7 +546,7 @@ namespace RavenfieldVR.Weapons
         {
             Transform head = _rig.Head;
             Vector3 local = head.InverseTransformPoint(point);
-            float side = VRConfig.LeftHanded ? 1f : -1f; // the off hand's side of the head
+            float side = Input.VRInput.FreeHand == Input.Hand.Left ? -1f : 1f; // the free hand's side of the head
             return local.x * side > 0.06f && local.y > -0.04f && local.z < 0.08f;
         }
 
@@ -340,6 +567,18 @@ namespace RavenfieldVR.Weapons
             }
             // Holsters in use (blue), then the pouch (amber) and the night-vision point.
             AssignHolsters(GameContext.PlayerActor);
+            if (_debug != null && System.Array.Exists(_debug, g => g == null))
+            {
+                // The spheres went with the last scene (they are not kept across loads): made again below.
+                foreach (GameObject g in _debug)
+                {
+                    if (g != null)
+                    {
+                        Object.Destroy(g);
+                    }
+                }
+                _debug = null;
+            }
             if (_debug == null)
             {
                 _debug = new GameObject[SpotCount + 2];
@@ -364,10 +603,17 @@ namespace RavenfieldVR.Weapons
             Object.Destroy(g.GetComponent<Collider>());
             g.layer = 5;
             g.transform.localScale = Vector3.one * radius * 2f;
-            var mat = new Material(Shader.Find("Sprites/Default")) { color = c };
+            // One material per colour, kept: a new one per sphere stayed behind each time the spheres were made again.
+            if (!DebugMaterials.TryGetValue(c, out Material mat) || mat == null)
+            {
+                mat = new Material(Shader.Find("Sprites/Default")) { color = c };
+                DebugMaterials[c] = mat;
+            }
             g.GetComponent<Renderer>().sharedMaterial = mat;
             return g;
         }
+
+        private static readonly System.Collections.Generic.Dictionary<Color, Material> DebugMaterials = new System.Collections.Generic.Dictionary<Color, Material>();
 
         public void Destroy()
         {

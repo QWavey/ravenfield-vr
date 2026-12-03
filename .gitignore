@@ -13,3 +13,24 @@ dist/
 
 __pycache__/
 *.pyc
+
+# Pictures taken by tools/vrshots.py (re-made by every run)
+reports/shots/
+reports/grabs/
+
+# The sandbox (tools/sandbox): its exports, captures and build output
+reports/sandbox/
+tools/sandbox/build/
+tools/sandbox/bin/
+tools/sandbox/poses/history/
+
+# Agent worktrees (workflow runs)
+.claude/worktrees/
+
+# Showcase clips (media, kept out of git)
+showcase/*.mp4
+showcase/takes/
+showcase/stills/
+showcase/music/
+showcase/gameplay/
+tools/steam-art/options/

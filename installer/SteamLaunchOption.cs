@@ -40,15 +40,54 @@ namespace RavenfieldVR.Setup
         /// <summary>Adds the launcher in front of %command%, keeping the user's own options. Returns accounts changed.</summary>
         public static int Apply(string launcherPath, Action<string> log)
         {
-            int changed = LocalConfigs().Count(file => ApplyToFile(file, launcherPath, log));
-            log(changed > 0 ? $"Steam now opens the Ravenfield VR launcher when you press Play ({changed} Steam account(s))." : "Steam already opens the launcher.");
+            List<string> configs = LocalConfigs().ToList();
+            // (Each account on its own: one locked or broken settings file threw out of the count, the ones after it never written; installer
+            // scout, 2026-12-01.)
+            int changed = 0;
+            foreach (string file in configs)
+            {
+                try
+                {
+                    if (ApplyToFile(file, launcherPath, log))
+                    {
+                        changed++;
+                    }
+                }
+                catch (Exception e)
+                {
+                    log("Steam's settings in " + file + " could not be changed (" + e.GetType().Name + ": " + e.Message + "); the others are.");
+                }
+            }
+            // With no account's settings found (Steam elsewhere than the registry says, never signed in here) nothing was set:
+            // "already" claimed a launch option that does not exist (installer scout, 2026-10-23).
+            log(configs.Count == 0
+                ? "No Steam account settings were found under " + Path.Combine(Installer.SteamDir(), "userdata")
+                  + ", so Steam's launch option was not set. Start Ravenfield VR with " + Installer.LauncherName
+                  + ", or paste " + OptionFor(launcherPath) + " into Ravenfield's launch options in Steam."
+                : changed > 0 ? $"Steam now opens the Ravenfield VR launcher when you press Play ({changed} Steam account(s))." : "Steam already opens the launcher.");
             return changed;
         }
 
         /// <summary>Takes the launcher back out of the launch options; the user's own options stay.</summary>
         public static int Remove(Action<string> log)
         {
-            int changed = LocalConfigs().Count(file => RemoveFromFile(file, log));
+            // (Each account on its own, as Apply: one broken or locked settings file ended the count and the accounts after it kept the
+            // launcher in their options; installer scout, 2026-12-02.)
+            int changed = 0;
+            foreach (string file in LocalConfigs())
+            {
+                try
+                {
+                    if (RemoveFromFile(file, log))
+                    {
+                        changed++;
+                    }
+                }
+                catch (Exception e)
+                {
+                    log("Steam's settings in " + file + " could not be changed (" + e.GetType().Name + ": " + e.Message + "); the others are.");
+                }
+            }
             if (changed > 0)
             {
                 log($"Removed the launcher from Ravenfield's launch options ({changed} Steam account(s)).");
@@ -57,6 +96,21 @@ namespace RavenfieldVR.Setup
         }
 
         /// <summary>Ravenfield's current launch options in one localconfig.vdf ("" when none).</summary>
+        /// <summary>Whether every account's launch option already starts this launcher (nothing to change: Steam need not close).</summary>
+        public static bool IsCurrent(string launcherPath)
+        {
+            try
+            {
+                string quoted = "\"" + launcherPath + "\"";
+                List<string> files = LocalConfigs().ToList();
+                return files.Count > 0 && files.All(f => Read(f).IndexOf(quoted, StringComparison.OrdinalIgnoreCase) >= 0);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is FormatException)
+            {
+                return false;
+            }
+        }
+
         public static string Read(string file)
         {
             VdfNode opt = AppNode(Vdf.Parse(File.ReadAllText(file)), create: false)?.Child("LaunchOptions");
@@ -74,11 +128,27 @@ namespace RavenfieldVR.Setup
             }
             VdfNode opt = app.Child("LaunchOptions");
             string current = opt != null ? Vdf.Unescape(opt.RawValue) : "";
+            string ours = OptionFor(launcherPath);
             if (current.IndexOf(Installer.LauncherName, StringComparison.OrdinalIgnoreCase) >= 0)
             {
-                return false;
+                // Set already. After the game moved to another Steam library the option still named the old launcher, and Steam
+                // could not start it: an old path is replaced with this one (review, 2026-10-20).
+                string quoted = "\"" + launcherPath + "\"";
+                if (current.IndexOf(quoted, StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return false;
+                }
+                string moved = System.Text.RegularExpressions.Regex.Replace(current, "\"[^\"]*" + System.Text.RegularExpressions.Regex.Escape(Installer.LauncherName) + "\"",
+                    quoted.Replace("$", "$$"), System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                if (moved == current)
+                {
+                    return false; // named some other way (unquoted): left as the user wrote it
+                }
+                opt.RawValue = Vdf.Escape(moved);
+                Write(file, root);
+                log("Updated the launch option in " + file + " to the launcher's new place.");
+                return true;
             }
-            string ours = OptionFor(launcherPath);
             string updated = current.Contains("%command%") ? ReplaceFirst(current, "%command%", ours) : (ours + " " + current).Trim();
             if (opt == null)
             {
@@ -170,9 +240,47 @@ namespace RavenfieldVR.Setup
                 File.Copy(file, backup);
             }
             string temp = file + ".rfvr-tmp";
-            File.WriteAllText(temp, Vdf.Serialize(root), new UTF8Encoding(false));
-            File.Copy(temp, file, true);
-            File.Delete(temp);
+            string text = Vdf.Serialize(root);
+            File.WriteAllText(temp, text, new UTF8Encoding(false));
+            // Read back whole before it replaces Steam's, as the Play entry's app cache is.
+            bool readBack;
+            try
+            {
+                string back = File.ReadAllText(temp, Encoding.UTF8);
+                readBack = back == text && Vdf.Serialize(Vdf.Parse(back)) == text;
+            }
+            catch (FormatException)
+            {
+                readBack = false; // (the temp file went with it too: a parse that threw left it behind)
+            }
+            if (!readBack)
+            {
+                File.Delete(temp);
+                throw new InvalidDataException("the changed Steam config did not read back; Steam's file was left as it was.");
+            }
+            ReplaceFile(temp, file);
+        }
+
+        /// <summary>
+        /// <paramref name="temp"/> takes the place of <paramref name="file"/> in one step (Windows' ReplaceFile): copied over it, a
+        /// crash part way through left Steam's account config cut short (installer scout, 2026-10-23). A volume that cannot
+        /// replace in place (FAT, some network drives) gets the copy.
+        /// </summary>
+        internal static void ReplaceFile(string temp, string file)
+        {
+            try
+            {
+                File.Replace(temp, file, null);
+            }
+            catch (Exception e) when (e is IOException || e is PlatformNotSupportedException)
+            {
+                if (!File.Exists(temp))
+                {
+                    throw;
+                }
+                File.Copy(temp, file, true);
+                File.Delete(temp);
+            }
         }
 
         /// <summary>Asks Steam to exit and waits for it (Steam -shutdown).</summary>
@@ -238,6 +346,11 @@ namespace RavenfieldVR.Setup
                 }
                 if (t[i] == '}')
                 {
+                    if (top)
+                    {
+                        // Written back, the rest of the file after it was dropped.
+                        throw new FormatException("Unexpected '}' outside any block.");
+                    }
                     i++;
                     return;
                 }
@@ -280,16 +393,22 @@ namespace RavenfieldVR.Setup
         }
 
         /// <summary>A quoted string, returned raw (escape sequences kept as written).</summary>
+        // A truncated file (Steam stopped mid-write) ends in a FormatException, not an index error: the end was read past at the
+        // opening quote, after an escape at the very end, and an unclosed string was taken as whole (audit, issue #15).
         private static string ReadString(string t, ref int i)
         {
-            if (t[i] != '"')
+            if (i >= t.Length || t[i] != '"')
             {
-                throw new FormatException("Expected a quoted string at " + i + ".");
+                throw new FormatException("Expected a quoted string at " + i + (i >= t.Length ? " (the file ends there)." : "."));
             }
             int start = ++i;
             while (i < t.Length && t[i] != '"')
             {
                 i += t[i] == '\\' ? 2 : 1;
+            }
+            if (i >= t.Length)
+            {
+                throw new FormatException("A quoted string from " + (start - 1) + " is never closed (the file ends first).");
             }
             string raw = t.Substring(start, i - start);
             i++;

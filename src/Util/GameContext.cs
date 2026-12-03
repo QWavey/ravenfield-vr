@@ -26,7 +26,8 @@ namespace RavenfieldVR.Util
             }
         }
 
-        public static bool InGame => Player != null && !GameManager.IsSpectating();
+        // (No game manager or its parameters yet, at start or quitting: IsSpectating threw, read every frame from FramePhases; util scout.)
+        public static bool InGame => Player != null && GameManager.instance != null && GameManager.instance.gameModeParameters != null && !GameManager.IsSpectating();
 
         public static bool PlayerAlive
         {
@@ -69,8 +70,9 @@ namespace RavenfieldVR.Util
                     }
                     return IngameMenuUi.instance != null && IngameMenuUi.IsOpen();
                 }
-                catch (Exception)
+                catch (Exception e)
                 {
+                    Core.Log.ExceptionOnce("GameContext.GameMenuOpen", e); // (said once: it was silent every frame it threw; util scout)
                     return false;
                 }
             }
@@ -141,7 +143,9 @@ namespace RavenfieldVR.Util
                 }
                 if (v is AnimationDrivenVehicle adv)
                 {
-                    return adv.IsAircraft() ? VehicleKind.Airplane : VehicleKind.Ground;
+                    // IsAircraft is false for every one of these (only Airplane and Helicopter override it); one that reads the
+                    // airplane input (planeInput) flies on the stick, so the right stick must not turn the view too.
+                    return adv.planeInput || adv.IsAircraft() ? VehicleKind.Airplane : VehicleKind.Ground;
                 }
                 if (v is Car || v is ArcadeCar || v is Tank)
                 {
@@ -158,10 +162,24 @@ namespace RavenfieldVR.Util
             {
                 try
                 {
+                    // After "Quit to menu" the game still points at the destroyed player, and its getter (a ?. test, which a
+                    // destroyed object passes) threw every frame the rig asked: Unity's own test first, with the same fallbacks.
+                    // (No game manager yet, at the start before the menu: IsSpectating reads its parameters and threw some 165 times a start;
+                    // the log of 2026-12-01.)
+                    if (GameManager.instance == null || GameManager.instance.gameModeParameters == null)
+                    {
+                        return Camera.main;
+                    }
+                    if (LocalPlayer.controller == null && !GameManager.IsSpectating())
+                    {
+                        SpectatorCamera s = SpectatorCamera.instance;
+                        return s != null && s.camera != null && s.camera.enabled ? s.camera : Camera.main;
+                    }
                     return GameManager.GetMainCamera();
                 }
-                catch (Exception)
+                catch (Exception e)
                 {
+                    Core.Log.ExceptionOnce("GameContext.GameMainCamera", e);
                     return Camera.main;
                 }
             }

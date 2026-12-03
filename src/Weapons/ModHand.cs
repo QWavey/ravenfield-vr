@@ -48,7 +48,7 @@ namespace RavenfieldVR.Weapons
                 foreach (Transform f in fingers)
                 {
                     float d = (f.position - thumb.position).sqrMagnitude;
-                    if (d < nearD)
+                    if (d < nearD && f != _pinky) // (the nearest but the named little finger: the next one, not none; arms scout)
                     {
                         nearD = d;
                         near = f;
@@ -59,8 +59,16 @@ namespace RavenfieldVR.Weapons
                         far = f;
                     }
                 }
-                _index = near;
-                _pinky = far != near ? far : null;
+                // (Only the one not found by name: a named index was taken over by whichever finger sat nearest the thumb, and the palm's
+                // line across the knuckles turned with it; scout, 2026-12-01.)
+                if (_index == null)
+                {
+                    _index = near; // (never the named little finger, nearest the thumb on some rigs: the next nearest; poses scout)
+                }
+                if (_pinky == null)
+                {
+                    _pinky = far != _index ? far : null;
+                }
             }
         }
 
@@ -112,7 +120,7 @@ namespace RavenfieldVR.Weapons
         public bool TryPose(Transform weaponRoot, out RigidPose pose)
         {
             pose = default;
-            if (_hand == null || _thumb == null)
+            if (_hand == null || _thumb == null || !_hand.gameObject.activeInHierarchy || !_thumb.gameObject.activeInHierarchy) // (switched off by an animation: its pose stood frozen, and the glove kept to it; hand scout)
             {
                 return false;
             }
