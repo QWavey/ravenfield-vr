@@ -220,6 +220,7 @@ namespace RavenfieldVR.Weapons
         private void BeginRack(VRHand off)
         {
             _returning = false;
+            _returnSpeed = 0f; // (taken again mid-return: the next let-go began at the old speed; release scout)
             _rackStartGun = HandInGun(off);
             // How the hand takes a pistol's slide, for the whole stroke: the palm on it (over the top or on its side, the
             // fingers round it) when the palm faces the slide across it, else pinched (a slingshot from behind).

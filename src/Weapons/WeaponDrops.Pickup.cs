@@ -165,12 +165,13 @@ namespace RavenfieldVR.Weapons
         }
 
         /// <summary>A machine gun's feed cover lifted, and a box in with its belt not laid on the tray, as it is put down.</summary>
-        private static void BeltStateOf(Weapon w, out bool coverOpen, out bool beltUnlaid)
+        private static void BeltStateOf(Weapon w, out bool coverOpen, out bool beltUnlaid, out bool beltLifted)
         {
             AmmoState st = w != null && WeaponSystem.Instance != null ? WeaponSystem.Instance.StateFor(w, create: false) : null;
             bool cover = st != null && st.Participates && st.HasCover;
             coverOpen = cover && st.CoverOpen;
             beltUnlaid = cover && st.MagInserted && !st.BeltLaid && !st.BeltOnlyLifted; // (lifted only, it read as never laid: the counter said LAY BELT over the belt it had)
+            beltLifted = cover && st.MagInserted && st.BeltOnlyLifted && !st.BeltLaid; // (kept: restored as laid, the belt lay on the tray under the open cover; belt scout)
         }
 
         /// <summary>Nothing chambered, the action closed and not locked back, rounds left to feed: the next round needs a stroke.</summary>
@@ -279,12 +280,11 @@ namespace RavenfieldVR.Weapons
                 state.SlideLocked = false; // (AdoptWeaponAmmo catches an empty gun's slide, as for a spawn: this one was put down home)
                 state.Sync();
             }
-            if (state != null && state.HasCover && (d.CoverOpen || d.BeltUnlaid))
+            if (state != null && state.HasCover && (d.CoverOpen || d.BeltUnlaid || d.BeltLifted))
             {
                 // Its cover and belt as they were (AdoptWeaponAmmo shuts the cover over a laid belt).
                 state.CoverOpen = d.CoverOpen;
-                state.BeltLaid = !d.BeltUnlaid; // (no box in: a box put in sets it again)
-                state.Sync();
+                state.RestoreBelt(!d.BeltUnlaid && !d.BeltLifted, d.BeltLifted); // (no box in: a box put in sets it again; lifted off the tray kept so)
                 Log.InfoOnce("putdowncover:" + d.Entry.name, $"{d.Entry.name} comes back as it was put down: cover {(d.CoverOpen ? "open" : "shut")}, belt {(state.BeltLaid ? "laid" : "not laid")}.");
             }
         }
@@ -472,7 +472,7 @@ namespace RavenfieldVR.Weapons
                 swapped.SlideBack = swapSlideBack;
                 swapped.SlideHome = swapSlideHome;
                 swapped.EmptyChamber = EmptyChamberOf(current);
-                BeltStateOf(current, out swapped.CoverOpen, out swapped.BeltUnlaid);
+                BeltStateOf(current, out swapped.CoverOpen, out swapped.BeltUnlaid, out swapped.BeltLifted);
                 ChamberStateOf(current, out swapped.SpentCases, out swapped.ActionOpen);
                 BoltStateOf(current, swapped);
                 Net.NetGame.OnOwnDrop(swapped, Vector3.zero); // (shown on the other PCs as a gun let go is: a swapped-away one was not; scout)

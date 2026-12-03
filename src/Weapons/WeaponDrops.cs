@@ -58,7 +58,7 @@ namespace RavenfieldVR.Weapons
         /// Taken up again it came back shut over a laid belt (its state made anew) and fired without the belt reload (bug
         /// hunt, 2026-10-22).
         /// </summary>
-        public bool CoverOpen, BeltUnlaid;
+        public bool CoverOpen, BeltUnlaid, BeltLifted;
         /// <summary>A break action or revolver put down: its fired cases not yet thrown out, and whether it lay open. They came back gone, and it came back shut.</summary>
         public int SpentCases;
         public bool ActionOpen;

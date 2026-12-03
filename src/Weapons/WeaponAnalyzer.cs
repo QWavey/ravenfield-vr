@@ -188,6 +188,7 @@ namespace RavenfieldVR.Weapons
             {
                 data = Analyze(w, key, slot);
                 FailCounts.Remove(key); // (analysed cleanly: its earlier throws do not count toward giving up on it; analyzer scout)
+                Failed.Remove(key); // (nor its failed mark: sounds and the parked-parts cache skipped it; analyzer scout)
             }
             catch (Exception e)
             {
@@ -297,7 +298,7 @@ namespace RavenfieldVR.Weapons
                 return ActionType.Melee;
             }
             Weapon.Configuration c = w.configuration;
-            if (c.ammo <= 0)
+            if (c == null || c.ammo <= 0) // (none: the fallback threw too, and the weapon was analysed again at every draw; analyzer scout)
             {
                 return ActionType.NoAmmo;
             }

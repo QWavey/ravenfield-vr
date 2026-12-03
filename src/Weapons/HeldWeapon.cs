@@ -2953,15 +2953,15 @@ namespace RavenfieldVR.Weapons
                     Log.InfoOnce("gripsnapoff:" + Rig.Data.Key, $"{Rig.Data.Key}: the gun hand is not put on the weapon's own grip pose: its hand bone is {Vector3.Distance(grip.position, Rig.ToWorld(Rig.Data.GripPoint)) * 100f:0.0} cm from the grip point (6 cm at most).");
                 }
             }
+            if (off.Role != HandRole.Foregrip)
+            {
+                _supportHoldStarted = false; // (before the model test: a hold ended there kept its start and the next grip its stale pose; held scout)
+            }
             if (off.Model == null)
             {
                 return;
             }
-            if (off.Role != HandRole.Foregrip)
-            {
-                _supportHoldStarted = false;
-            }
-            else if (!_supportHoldStarted && Rig.GunBody != null)
+            if (off.Role == HandRole.Foregrip && !_supportHoldStarted && Rig.GunBody != null)
             {
                 _supportHoldStarted = true;
                 _supportSlideHeld = float.NaN;

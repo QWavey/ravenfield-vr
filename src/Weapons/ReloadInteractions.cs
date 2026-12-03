@@ -1265,6 +1265,7 @@ namespace RavenfieldVR.Weapons
             {
                 if (_palmed.Go == null)
                 {
+                    _palmed.Despawn(); // (its object gone: its rounds back, as PromotePalmed does; release scout)
                     _palmed = null;
                 }
                 else
@@ -1717,7 +1718,7 @@ namespace RavenfieldVR.Weapons
                 // (Not one a scene change already destroyed: dropping it threw and skipped everything below; bug hunt 251.6.)
                 palmed.Drop(off.ThrowVelocity(), off.AngularVelocity);
             }
-            else if (palmed != null && palmed.HeldBy == null)
+            else if (palmed != null) // (a palmed one is held by the hand: with HeldBy == null asked, this never ran; release scout)
             {
                 palmed.Despawn(); // (its object gone: its rounds back, as DropPalmed does; wells scout)
             }
@@ -1761,6 +1762,7 @@ namespace RavenfieldVR.Weapons
             }
             _held.SlideOffset = 0f;
             _returning = false; // (a rack ended here: the switch to a sub weapon gave the gun now in hand the old one's slam)
+            _returnSpeed = 0f; // (and its speed: the next return began at the old one's; release scout)
         }
     }
 }

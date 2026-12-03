@@ -110,7 +110,7 @@ namespace RavenfieldVR.Weapons
                 SlideHome = slideHome,
                 EmptyChamber = EmptyChamberOf(w)
             };
-            BeltStateOf(w, out drop.CoverOpen, out drop.BeltUnlaid);
+            BeltStateOf(w, out drop.CoverOpen, out drop.BeltUnlaid, out drop.BeltLifted);
             ChamberStateOf(w, out drop.SpentCases, out drop.ActionOpen);
             BoltStateOf(w, drop);
             drop.Reach = ReachOf(root.transform, colliders);
