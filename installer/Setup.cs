@@ -125,6 +125,7 @@ namespace RavenfieldVR.Setup
                     if ((option || entry) && SteamLaunchOption.SteamRunning())
                     {
                         write("Steam is running: Steam's Play options not changed (close Steam or use the setup window).");
+                        SteamLibraryShortcut.ApplyArt(write); // (the library pictures need no closed Steam)
                     }
                     else
                     {
@@ -1759,6 +1760,10 @@ namespace RavenfieldVR.Setup
                 && (!playEntry || SteamLibraryShortcut.IsCurrent(launcher)))
             {
                 Log("Steam is set up already (the launch option and the \"" + SteamLibraryShortcut.AppName + "\" library item): Steam is left running.");
+                if (playEntry)
+                {
+                    SteamLibraryShortcut.ApplyArt(Log); // (its pictures: written with Steam running, shown after its next start)
+                }
                 return;
             }
             // Nothing of the mod in Steam's files: an uninstall leaves Steam running (it closed it for nothing; installer scout).

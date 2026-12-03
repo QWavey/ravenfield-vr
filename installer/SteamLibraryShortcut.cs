@@ -38,6 +38,7 @@ namespace RavenfieldVR.Setup
         /// <summary>Adds (or refreshes) the library item starting <paramref name="launcher"/> with -vr in every account.</summary>
         public static void Apply(string launcher, Action<string> log)
         {
+            ApplyArt(log); // (the picture files: Steam reads them, it does not keep them, so they are written with it running too)
             if (SteamLaunchOption.SteamRunning())
             {
                 // (Steam holds the file and writes it back when it exits: written now, the item was lost at Steam's next exit.)
@@ -63,6 +64,7 @@ namespace RavenfieldVR.Setup
         /// <summary>Takes the library item out of every account.</summary>
         public static void Remove(Action<string> log)
         {
+            RemoveArt(log);
             if (SteamLaunchOption.SteamRunning())
             {
                 log("Steam is running: \"" + AppName + "\" stays in the Steam library (run the uninstall with Steam closed to take it out).");
@@ -83,6 +85,120 @@ namespace RavenfieldVR.Setup
             if (changed > 0)
             {
                 log("Took \"Ravenfield VR\" out of the Steam library.");
+            }
+        }
+
+        /// <summary>The library item's pictures (setup resources) and the names Steam's grid folder gives them for a non-Steam item's id.</summary>
+        private static readonly string[][] Art =
+        {
+            new[] { "hero.png", "{0}_hero.png" },     // the banner over the item's page
+            new[] { "logo.png", "{0}_logo.png" },     // the name laid over the banner
+            new[] { "portrait.png", "{0}p.png" },     // the library grid's tall capsule
+            new[] { "capsule.png", "{0}.png" },       // the wide capsule (recent games, big picture)
+        };
+
+        /// <summary>
+        /// The pictures written into every account's grid folder that has the item (Steam/userdata/&lt;id&gt;/config/grid, named by the
+        /// item's id): its page showed a grey banner and no picture in the library. Kept as they are where already the same.
+        /// </summary>
+        public static void ApplyArt(Action<string> log)
+        {
+            int written = 0;
+            foreach (string file in Files())
+            {
+                try
+                {
+                    uint? id = OurId(file);
+                    if (id == null)
+                    {
+                        continue;
+                    }
+                    string grid = Path.Combine(Path.GetDirectoryName(file), "grid");
+                    Directory.CreateDirectory(grid);
+                    foreach (string[] a in Art)
+                    {
+                        byte[] data = Resource(a[0]);
+                        if (data == null)
+                        {
+                            continue;
+                        }
+                        string target = Path.Combine(grid, string.Format(a[1], id.Value));
+                        if (File.Exists(target) && new FileInfo(target).Length == data.Length && File.ReadAllBytes(target).SequenceEqual(data))
+                        {
+                            continue;
+                        }
+                        File.WriteAllBytes(target + ".rfvr-tmp", data);
+                        if (File.Exists(target))
+                        {
+                            File.Delete(target);
+                        }
+                        File.Move(target + ".rfvr-tmp", target);
+                        written++;
+                    }
+                }
+                catch (Exception e) when (e is InvalidDataException || e is IOException || e is UnauthorizedAccessException)
+                {
+                    log("The \"" + AppName + "\" library pictures were not written for " + file + ": " + e.Message);
+                }
+            }
+            if (written > 0)
+            {
+                log("The \"" + AppName + "\" library pictures written (banner, logo, capsules): Steam shows them after its next start.");
+            }
+        }
+
+        /// <summary>The pictures taken out again with the item.</summary>
+        public static void RemoveArt(Action<string> log)
+        {
+            foreach (string file in Files())
+            {
+                try
+                {
+                    uint? id = OurId(file);
+                    if (id == null)
+                    {
+                        continue;
+                    }
+                    string grid = Path.Combine(Path.GetDirectoryName(file), "grid");
+                    foreach (string[] a in Art)
+                    {
+                        string target = Path.Combine(grid, string.Format(a[1], id.Value));
+                        if (File.Exists(target))
+                        {
+                            File.Delete(target);
+                        }
+                    }
+                }
+                catch (Exception e) when (e is InvalidDataException || e is IOException || e is UnauthorizedAccessException)
+                {
+                    log("The \"" + AppName + "\" library pictures were not taken out for " + file + ": " + e.Message);
+                }
+            }
+        }
+
+        /// <summary>The item's id in one account's shortcuts.vdf (as Steam names its pictures), or null where it has none.</summary>
+        internal static uint? OurId(string file)
+        {
+            if (!File.Exists(file))
+            {
+                return null;
+            }
+            Node mine = Read(File.ReadAllBytes(file)).Child("shortcuts")?.Children.FirstOrDefault(IsOurs);
+            Node id = mine?.Child("appid");
+            return id != null ? unchecked((uint)id.Number) : (uint?)null;
+        }
+
+        private static byte[] Resource(string name)
+        {
+            using (Stream s = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("RavenfieldVR.Setup.art." + name))
+            {
+                if (s == null)
+                {
+                    return null;
+                }
+                var ms = new MemoryStream();
+                s.CopyTo(ms);
+                return ms.ToArray();
             }
         }
 
