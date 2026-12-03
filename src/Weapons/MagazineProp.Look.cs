@@ -214,6 +214,10 @@ namespace RavenfieldVR.Weapons
             {
                 go = ProjectileCopy(rig, insertLocal, frontLocal, out bounds);
             }
+            if (go == null && kind == PropKind.Shell)
+            {
+                go = Casings.HeldOwnShell(rig, insertLocal, frontLocal, out bounds); // (the gun's own shell at the pouch too, as in the hand; round scout)
+            }
             if (go == null)
             {
                 go = new GameObject("RavenfieldVR Pouch " + kind);
