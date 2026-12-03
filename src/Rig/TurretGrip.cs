@@ -267,6 +267,10 @@ namespace RavenfieldVR.Rig
                         hand.Haptic(0.04f, 90f, 0.8f); // (the bolt's clack)
                         ReloadNow(_gun);
                     }
+                    else if (_cockPulled && Vector3.Dot(palm - _cockStart, -AimNow()) < CockPull * 0.3f)
+                    {
+                        _cockPulled = false; // (pushed back home: the next pull works again without letting go; turret scout)
+                    }
                 }
                 else if (squeeze && toHandle < Reach)
                 {
