@@ -779,6 +779,13 @@ namespace RavenfieldVR.Weapons
         /// </summary>
         public void ReturnRounds(MagazineProp prop, int rounds, AmmoState into = null)
         {
+            // Rounds pressed in from the pouch (without end) go to no reserve: an empty magazine filled there and put away made
+            // a full reserve out of nothing (hand-loading scout).
+            if (prop != null && prop.PouchRounds > 0)
+            {
+                int pouch = Mathf.Min(prop.PouchRounds, Mathf.Min(rounds, prop.Rounds));
+                rounds -= Mathf.Max(0, pouch);
+            }
             if (rounds <= 0)
             {
                 return;

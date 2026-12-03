@@ -814,7 +814,7 @@ namespace RavenfieldVR.Weapons
         /// <summary>A shotgun's pump (the R870s', the 76 EAGLE's, the ARS M500's bone): the only exported parts so named.</summary>
         private static readonly Regex PumpName = new Regex(@"pump|fore-?end", RegexOptions.IgnoreCase);
         /// <summary>A charging handle by its name (an AR's T-handle, a side cocking handle); never a magazine ("chargeur").</summary>
-        private static readonly Regex ChargingName = new Regex(@"charg|cocking ?handle|拉机柄|拉柄|上膛", RegexOptions.IgnoreCase);
+        private static readonly Regex ChargingName = new Regex(@"(?<!dis)charg|cocking ?handle|拉机柄|拉柄|上膛", RegexOptions.IgnoreCase);
 
         /// <summary>
         /// A charging handle the animations never move, found by its name: the M733's "mk18_拉机柄" sat still while its

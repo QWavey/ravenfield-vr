@@ -175,6 +175,10 @@ namespace RavenfieldVR.Weapons
                 // (Its casings and shadow-only parts were hidden before what can throw: given back, or they stayed off on the gun for good;
                 // second-weapon scout, 2026-12-02. BeginSecond frees the hand and holsters it.)
                 Log.Guard("SecondWeapon: set-up undone", FreeHand);
+                if (Armed && weapon is ThrowableWeapon back)
+                {
+                    sys.Throwables?.PutAwayPulled(back); // (its pin mark taken above: it came back a dud; second-weapon scout)
+                }
                 throw;
             }
             Log.Info($"Second weapon: {weapon.name} in the {hand.Side} hand beside {(sys.Held != null && sys.Held.Weapon != null ? sys.Held.Weapon.name : "nothing")}.");
@@ -281,7 +285,9 @@ namespace RavenfieldVR.Weapons
                     PullPin();
                 }
             }
-            if (!trigger && _triggerWas && Armed)
+            bool was = _triggerWas;
+            _triggerWas = trigger; // (before the throw: one that threw was tried again every frame; second-weapon scout)
+            if (!trigger && was && Armed)
             {
                 Vector3 v = ThrowableHandler.ReleasedSwing(Hand);
                 if (v.magnitude > 1.1f)
@@ -289,7 +295,6 @@ namespace RavenfieldVR.Weapons
                     Throw(v);
                 }
             }
-            _triggerWas = trigger;
         }
 
         /// <summary>

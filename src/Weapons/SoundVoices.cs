@@ -138,7 +138,7 @@ namespace RavenfieldVR.Weapons
         /// </summary>
         public bool PlayGameClip(AudioClip clip, float start, float length, Vector3 position, float volume, float pitch)
         {
-            if (clip == null || clip.loadState == AudioDataLoadState.Failed || length <= 0f)
+            if (clip == null || clip.loadState == AudioDataLoadState.Failed || length <= 0f || _host == null) // (disposed: its voices are gone; sound scout)
             {
                 return false;
             }

@@ -1592,8 +1592,13 @@ namespace RavenfieldVR.Rig
                 KeepSeatAnchor(seat);
                 return _lastSeatAnchor;
             }
-            // Ladder: camera root hangs off the actor; keep the actor's facing.
-            return new RigidPose(root.position, Quaternion.Euler(0f, player.actor.transform.eulerAngles.y, 0f));
+            // Ladder: camera root hangs off the actor; keep the actor's facing. (Its actor gone between Update and here: as last placed; rig scout.)
+            Actor climber = player.actor;
+            if (climber == null)
+            {
+                return new RigidPose(root.position, Quaternion.Euler(0f, Yaw, 0f));
+            }
+            return new RigidPose(root.position, Quaternion.Euler(0f, climber.transform.eulerAngles.y, 0f));
         }
 
         private Transform _shrunkHead;
@@ -1803,6 +1808,7 @@ namespace RavenfieldVR.Rig
         /// <summary>The player whose body was switched to shadow only for the view (see <see cref="UpdateBodyShadows"/>).</summary>
         private FpsActorController _bodyShadowsOwner;
         private static bool _bodyHiddenSaid;
+        private static bool _bodyShadowSaid;
 
         /// <summary>The body's renderers switched off with their shadows (BodyShadow off), to switch on again.</summary>
         private readonly List<Renderer> _hiddenBody = new List<Renderer>();
@@ -1849,7 +1855,11 @@ namespace RavenfieldVR.Rig
                 {
                     // Every frame, not once: the game switches the body back to drawn whenever it sets a camera.
                     player.EnableFirstPersonRenderingMode();
-                    Log.InfoOnce("Rig.BodyShadows", "On foot the body is kept out of the view (the game draws it for a third-person or override camera): shadow only.");
+                    if (!_bodyShadowSaid) // (a bool, as the hidden branch: InfoOnce's lock and hash every frame; rig scout)
+                    {
+                        _bodyShadowSaid = true;
+                        Log.InfoOnce("Rig.BodyShadows", "On foot the body is kept out of the view (the game draws it for a third-person or override camera): shadow only.");
+                    }
                 }
                 else
                 {

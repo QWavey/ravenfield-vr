@@ -177,7 +177,8 @@ namespace RavenfieldVR.Weapons
                 {
                     off.Haptic(0.006f, 200f, 0.15f);
                 }
-                _held.BoltTurn = Mathf.Max(_held.BoltTurn * 0.5f, turn); // (eased: no jump back on a twitch)
+                // (Eased: no jump back on a twitch. Halved every 1/20 s, not every frame: at 45 fps it fell twice as slowly; slide scout.)
+                _held.BoltTurn = Mathf.Max(_held.BoltTurn * Mathf.Pow(0.5f, Mathf.Min(Time.unscaledDeltaTime, 0.05f) / 0.011f), turn);
                 _held.SlideOffset = 0f;
                 if (turn >= 0.9f)
                 {
@@ -197,9 +198,11 @@ namespace RavenfieldVR.Weapons
                 _held.BoltTurn = Mathf.Min(_held.BoltTurn, Mathf.Max(turn, 0f));
                 if (turn <= 0.12f)
                 {
-                    // Down: locked shut.
+                    // Down: locked shut. It fires now with the hand still on the handle (left open until the let-go, the trigger only
+                    // clicked after a short pull pushed home and turned down; slide scout).
                     _held.BoltTurn = 0f;
                     _turningDown = false;
+                    Ammo.BoltOpen = false;
                     GameSounds.PlayPart(Data, MechSound.SlideForward, RackPointWorld, 0.7f, 0.3f, 0.3f);
                     off.Haptic(0.02f, 130f, 0.45f);
                 }

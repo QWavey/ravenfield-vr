@@ -1050,7 +1050,7 @@ namespace RavenfieldVR.Weapons
             {
                 if (!index.TryGetValue(t, out int i) || sampler.ReloadMax[i] > 0.01f || t == slide || t.IsChildOf(slide) || slide.IsChildOf(t)
                     || UnderOptic(t, gunBody)
-                    || MagName.IsMatch(t.name) || OpticName.IsMatch(t.name) || !sampler.IdleVisible(t) || !IsPartCandidate(t, root, gunBody, muzzle, armRelated, gunBones))
+                    || MagName.IsMatch(t.name) || OpticName.IsMatch(t.name) || NotSlideName.IsMatch(t.name) || !sampler.IdleVisible(t) || !IsPartCandidate(t, root, gunBody, muzzle, armRelated, gunBones))
                 {
                     continue;
                 }
@@ -1090,7 +1090,7 @@ namespace RavenfieldVR.Weapons
                 {
                     if (!index.TryGetValue(t, out int i) || sampler.ReloadMax[i] > 0.01f || t == slide || t.IsChildOf(slide) || slide.IsChildOf(t)
                         || UnderOptic(t, gunBody)
-                        || MagName.IsMatch(t.name) || OpticName.IsMatch(t.name) || !sampler.IdleVisible(t) || !IsPartCandidate(t, root, gunBody, muzzle, armRelated, gunBones))
+                        || MagName.IsMatch(t.name) || OpticName.IsMatch(t.name) || NotSlideName.IsMatch(t.name) || !sampler.IdleVisible(t) || !IsPartCandidate(t, root, gunBody, muzzle, armRelated, gunBones))
                     {
                         continue;
                     }
@@ -1155,7 +1155,7 @@ namespace RavenfieldVR.Weapons
             foreach (Transform t in all)
             {
                 if (!index.TryGetValue(t, out int i) || sampler.ReloadMax[i] > 0.01f || UnderOptic(t, gunBody) || MagName.IsMatch(t.name)
-                    || OpticName.IsMatch(t.name) || !sampler.IdleVisible(t) || !IsPartCandidate(t, root, gunBody, muzzle, armRelated, gunBones))
+                    || OpticName.IsMatch(t.name) || NotSlideName.IsMatch(t.name) || !sampler.IdleVisible(t) || !IsPartCandidate(t, root, gunBody, muzzle, armRelated, gunBones)) // (a latch or catch not the T, as the slide's own search; analyzer scout)
                 {
                     continue;
                 }
@@ -1250,7 +1250,7 @@ namespace RavenfieldVR.Weapons
                 // unrackable again; reverted.)
                 if (!index.TryGetValue(t, out _) || magazine != null && t.IsChildOf(magazine)
                     || UnderOptic(t, gunBody) || MagName.IsMatch(t.name)
-                    || OpticName.IsMatch(t.name) || !sampler.IdleVisible(t) || !IsPartCandidate(t, root, gunBody, muzzle, armRelated, gunBones))
+                    || OpticName.IsMatch(t.name) || NotSlideName.IsMatch(t.name) || !sampler.IdleVisible(t) || !IsPartCandidate(t, root, gunBody, muzzle, armRelated, gunBones)) // (a latch or catch not the T, as the slide's own search; analyzer scout)
                 {
                     continue;
                 }
@@ -1807,7 +1807,7 @@ namespace RavenfieldVR.Weapons
             }
             var chambers = new List<Transform> { mag };
             var centres = new List<Vector3> { magGun.center };
-            int capacity = w.configuration != null ? Mathf.Max(1, w.configuration.ammo) : 1;
+            int capacity = w != null && w.configuration != null ? Mathf.Max(1, w.configuration.ammo) : 1;
             foreach (Transform t in all)
             {
                 if (chambers.Count >= capacity)

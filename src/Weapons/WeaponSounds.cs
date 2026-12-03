@@ -628,7 +628,7 @@ namespace RavenfieldVR.Weapons
             }
             foreach (SoundCue c in home)
             {
-                if (c.Clip != null && c.Clip != back || c.Clips != null && c.Clips.Length > 0 && Array.IndexOf(c.Clips, back) < 0)
+                if (c != null && (c.Clip != null && c.Clip != back || c.Clips != null && c.Clips.Length > 0 && Array.IndexOf(c.Clips, back) < 0))
                 {
                     return true;
                 }
@@ -895,7 +895,7 @@ namespace RavenfieldVR.Weapons
             src.volume = cue.Start > 0.03f ? 0f : _sliceBaseVolume[i];
             src.Play();
             _sliceStartDsp[i] = now;
-            _sliceStopDsp[i] = now + cue.Length;
+            _sliceStopDsp[i] = now + cue.Length / Math.Max(0.5f, Math.Abs(src.pitch)); // (clip seconds at its pitch, as SoundVoices: a pitched gun's slice ran past its cut; sound scout)
             src.SetScheduledEndTime(_sliceStopDsp[i] + FadeTime);
             return true;
         }

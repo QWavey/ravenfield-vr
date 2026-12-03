@@ -966,7 +966,8 @@ namespace RavenfieldVR.Local
                 // holding "fire" fired a pistol or a shotgun once; the local check of 2026-11-14).
                 Weapon w = __instance.actor.activeWeapon;
                 bool auto = w == null || w.configuration == null || w.configuration.auto;
-                __result = p.Fire && (auto || Time.frameCount % 6 < 3);
+                // (Ten pulls a second by the clock: by frames it was 24 at 144 fps and 5 at 30; split scout.)
+                __result = p.Fire && (auto || Mathf.Repeat(Time.unscaledTime, 0.1f) < 0.05f);
             }
         }
 

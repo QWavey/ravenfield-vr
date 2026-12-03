@@ -81,7 +81,9 @@ namespace RavenfieldVR.Weapons
                            && (held != null || Util.GameContext.PlayerOnFoot); // (empty-handed in an armed seat nothing is taken: no lift or tick then; pouch scout)
             // (Not where a holster is nearer: a squeeze there draws the holster (HandLoading), and the lift and tick promised a magazine; holster
             // scout, 2026-12-01.)
-            bool reaching = answers && off.Tracked && off.Role == HandRole.Free && zones.InPouch(off.Palm.position) && !zones.HolsterNearerThanPouch(off.Palm.position, -1);
+            // (The drawn gun's own holster is empty: not counted, as the reload's own pouch test; zones scout.)
+            int drawnSlot = held != null && held.Weapon != null && held.Weapon.user != null ? held.Weapon.user.activeWeaponSlot : -1;
+            bool reaching = answers && off.Tracked && off.Role == HandRole.Free && zones.InPouch(off.Palm.position) && !zones.HolsterNearerThanPouch(off.Palm.position, drawnSlot);
             if (held == null && answers && !reaching)
             {
                 // (With the gun away the other hand reaches it as well.)

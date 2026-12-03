@@ -49,6 +49,8 @@ namespace RavenfieldVR.Weapons
         /// <summary>Its weapon's analysis (its game sounds: MagazineClatter), when it was made from one.</summary>
         internal WeaponRigData Data;
         public int Rounds;
+        /// <summary>Of <see cref="Rounds"/>, those loaded by hand from the pouch (no one's, without end): never given to a reserve.</summary>
+        public int PouchRounds;
         /// <summary>
         /// The ammo the rounds came from. A dropped magazine keeps its rounds (pick it up and seat it to use them);
         /// if it despawns first they go back to this reserve with ReturnRoundsOnMagDrop on (the default), so leaving a half-full magazine behind costs nothing; off, they are lost with it.

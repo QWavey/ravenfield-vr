@@ -449,7 +449,8 @@ namespace RavenfieldVR.Weapons
                 // The free hand's gun mid-reload: the rounds it took for that reload go with it.
                 bool reloading = _sys.Second != null && _sys.Second.Weapon == current;
                 int inReload = reloading ? _sys.Second.ReloadRounds : 0;
-                DroppedWeapon swapped = Spawn(current.weaponEntry, pose, Vector3.one, Vector3.down * 0.3f, RoundsIn(current), Mathf.Max(0, current.spareAmmo) + inReload, keep: true);
+                DroppedWeapon swapped = Spawn(current.weaponEntry, pose, Vector3.one, Vector3.down * 0.3f, RoundsIn(current), Mathf.Max(0, current.spareAmmo) + inReload, keep: true,
+                    open: _sys.Rig.Head.position); // (the ground test: on a slope or a stair edge it started in the ground and fell through; drops scout)
                 if (swapped == null)
                 {
                     hand.Haptic(0.08f, 40f, 0.4f);

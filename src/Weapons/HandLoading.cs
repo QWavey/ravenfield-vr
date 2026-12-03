@@ -151,10 +151,15 @@ namespace RavenfieldVR.Weapons
                     continue;
                 }
                 mag.Rounds--;
+                bool fromPouch = mag.PouchRounds > 0; // (the last in, the first out: a pouch round goes to no reserve at the pouch)
+                if (fromPouch)
+                {
+                    mag.PouchRounds--;
+                }
                 Transform t = mag.Go.transform;
                 Vector3 top = t.TransformPoint(mag.TipLocal), up = t.TransformDirection(mag.InsertDirLocal), front = t.TransformDirection(mag.FrontLocal);
                 // Out over the top and forward off the feed lips, as a thumb pushes it; at the hand's own speed besides.
-                Casings.RoundOut(mag.Owner != null ? mag.Owner.Rig : null, mag.WeaponKey, mag.Owner, top + up * 0.012f,
+                Casings.RoundOut(mag.Owner != null ? mag.Owner.Rig : null, mag.WeaponKey, fromPouch ? null : mag.Owner, top + up * 0.012f,
                     Quaternion.LookRotation(front, up), h.Velocity + up * 0.7f + front * 0.35f);
                 // (The start of its gun's magazine-out sound, as the round leaves the lips: game audio only, GameSounds.)
                 float fullness = mag.Owner != null && mag.Owner.Weapon != null && mag.Owner.Capacity > 0 ? (float)mag.Rounds / mag.Owner.Capacity : 0.5f;
@@ -345,6 +350,10 @@ namespace RavenfieldVR.Weapons
                     if (Vector3.Distance(Casings.CentreOf(c), top) < LoadReach)
                     {
                         mag.Rounds++;
+                        if (c.Owner == null)
+                        {
+                            mag.PouchRounds++;
+                        }
                         Casings.LoadedAway(c);
                         Free(h);
                         // Clicked in a little higher with each round, as the spring under them is pressed down (idea 7: counted by ear):

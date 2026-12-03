@@ -2292,6 +2292,10 @@ namespace RavenfieldVR.Net
             }
             bool ended = r.Bool();
             int winner = r.Byte() - 2;
+            if (winner < -1 || winner > 1)
+            {
+                winner = -1; // (the host sends 1 to 3: anything else is no team; net scout)
+            }
             if (r.Remaining > 0 && r.Byte() == 1)
             {
                 int[] battalions = new int[2], tickets = new int[2];

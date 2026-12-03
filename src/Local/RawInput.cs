@@ -297,9 +297,12 @@ namespace RavenfieldVR.Local
             ClearHeld();
             // (The devices forgotten: one unplugged between sessions kept its number, and the one plugged in after it got none a player read;
             // split scout, 2026-12-01.)
-            Devices.Clear();
-            FreeOrders.Clear();
-            _keyboards = _mice = 0;
+            lock (Gate) // (the window procedure reads them on its own thread under this lock; split scout)
+            {
+                Devices.Clear();
+                FreeOrders.Clear();
+                _keyboards = _mice = 0;
+            }
         }
 
         /// <summary>

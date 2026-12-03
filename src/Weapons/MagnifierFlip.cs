@@ -198,7 +198,10 @@ namespace RavenfieldVR.Weapons
         {
             if (Time.unscaledTime - _shotAt < ShotSettle)
             {
-                Rebase(off);
+                if (!_latched)
+                {
+                    Rebase(off); // (latched it keeps where it was taken: a shot re-armed it, and the next slide flipped it back; scope scout)
+                }
                 return;
             }
             Vector3 axis = _held.Rig.Data.AimAxis.normalized;

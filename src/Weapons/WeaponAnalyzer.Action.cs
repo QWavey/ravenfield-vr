@@ -41,6 +41,10 @@ namespace RavenfieldVR.Weapons
                     {
                         continue; // a round the fire animation feeds or throws (the MP9's loose 单独子弹) is not the bolt
                     }
+                    if (IsMagName(t.name) || OpticName.IsMatch(t.name))
+                    {
+                        continue; // a magazine or sight the fire clip jolts along the bore (it won over a slide that barely moves; analyzer scout)
+                    }
                     Vector3 v = sampler.FireVec[i];
                     float along = Mathf.Abs(Vector3.Dot(v.normalized, d.AimAxis));
                     if (along < 0.6f)
