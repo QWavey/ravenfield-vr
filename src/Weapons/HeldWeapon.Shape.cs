@@ -631,7 +631,7 @@ namespace RavenfieldVR.Weapons
         {
             WeaponRigData d = Rig.Data;
             if (Rig.Slide == null || _boltPiece != null || d.HandlePath != null || d.CarveHandle || d.AddedHandle
-                || Rig.SlideCompanions.Length > 0 || d.SlideMethod == null || !d.SlideMethod.StartsWith("fire motion", System.StringComparison.Ordinal))
+                || Rig.SlideCompanions.Length > 0 && !d.PumpBoltCompanion || d.SlideMethod == null || !d.SlideMethod.StartsWith("fire motion", System.StringComparison.Ordinal))
             {
                 return;
             }
@@ -1232,7 +1232,7 @@ namespace RavenfieldVR.Weapons
                         renderers.Add(r);
                     }
                 }
-                if (part == Rig.Slide)
+                if (part == Rig.Slide && !Rig.Data.PumpBoltCompanion) // (a pump's bolt in the receiver is no place for the hand; pump scout)
                 {
                     // The slide's companions (the Vector's knob beside its bolt) move with it: the hand closes on them too.
                     foreach (Transform c in Rig.SlideCompanions)

@@ -445,17 +445,18 @@ namespace RavenfieldVR.Weapons
                 for (int i = 0; i < mesh.subMeshCount; i++)
                 {
                     Bounds b = mesh.GetSubMesh(i).bounds;
-                    if (b.size[axis] <= 0f || b.size[axis] > 0.6f * len)
+                    // A bullet's share of a round's length: 15-60% (a primer or a rim ring at the base is less, and is no bullet).
+                    if (b.size[axis] < 0.15f * len || b.size[axis] > 0.6f * len)
                     {
                         continue;
                     }
                     float off = (b.center[axis] - all.center[axis]) / len; // -0.5..0.5
-                    // At an end: its far side within 5% of the round's end.
+                    // At an end: its far side within 5% of the round's end. The longest such piece.
                     float far = off > 0f ? all.max[axis] - b.max[axis] : b.min[axis] - all.min[axis];
-                    if (Mathf.Abs(off) > 0.15f && far < 0.05f * len && Mathf.Abs(off) > bestOut)
+                    if (Mathf.Abs(off) > 0.15f && far < 0.05f * len && b.size[axis] > bestOut)
                     {
                         best = i;
-                        bestOut = Mathf.Abs(off);
+                        bestOut = b.size[axis];
                         tipSign = off > 0f ? 1f : -1f;
                     }
                 }

@@ -219,6 +219,7 @@ namespace RavenfieldVR.Weapons
                         // The analysed companions belonged to the analysed slide.
                         d.SlideCompanionPaths.Clear();
                         d.SlideCompanionRest.Clear();
+                        d.PumpBoltCompanion = false;
                         d.SlidePath = WeaponRig.PathOf(w.transform, t);
                         d.SlideRestLocal = t.localPosition;
                     }

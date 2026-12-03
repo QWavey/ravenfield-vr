@@ -1505,6 +1505,7 @@ namespace RavenfieldVR.Weapons
             PoseSampler sampler, RigidPose gunIdle)
         {
             d.SlideCompanionPaths.Clear();
+            d.PumpBoltCompanion = false;
             d.SlideCompanionRest.Clear();
             Transform slide = WeaponRig.Resolve(root, d.SlidePath);
             if (slide == null || gunBody == null || d.HandlePath != null || d.BoltPath != null || d.CarveHandle || d.AddedHandle
@@ -1644,6 +1645,11 @@ namespace RavenfieldVR.Weapons
                 {
                     continue;
                 }
+                // Moved by the fire animation: the animator and the mod would fight over it every frame (pump scout).
+                if (sampler.FireMax[i] > 0.002f || sampler.FireRotMax[i] > 2f)
+                {
+                    continue;
+                }
                 // Behind the pump along the bore, and no farther than 45 cm behind it (the receiver, not the stock).
                 float behind = Vector3.Dot(pumpAt - sampler.RelIdle[i].position, aim);
                 if (behind < 0.02f || behind > 0.45f)
@@ -1698,6 +1704,7 @@ namespace RavenfieldVR.Weapons
             }
             d.SlideCompanionPaths.Add(WeaponRig.PathOf(root, bolt));
             d.SlideCompanionRest.Add(sampler.IdleLocalPosition(bolt));
+            d.PumpBoltCompanion = true;
             string how = named != null ? "by its name" : $"its reload moves it {movedBack * 100f:0.0} cm back";
             d.Notes += $"bolt '{bolt.name}' behind the pump ({how}): moves with the pump ";
             d.SlideMethod += $" + its bolt '{bolt.name}' moving with the pump";
