@@ -873,6 +873,8 @@ namespace RavenfieldVR.Rig
                 if (!SnapPose.HasValue)
                 {
                     _snapBlend = 0f; // (let go while untracked: back in view it eased toward the dropped gun's grip; glove scout)
+                    _graspOffset = Vector3.zero; // (and its settle offset: back in view the glove glided up to 5 cm; hand scout)
+                    _keptOffsetTaken = false;
                 }
                 return;
             }
@@ -1625,7 +1627,8 @@ namespace RavenfieldVR.Rig
             {
                 for (int f = 0; f < 5; f++)
                 {
-                    _goal[f] = VRInput.GetCurl(side, f);
+                    float curl = VRInput.GetCurl(side, f);
+                    _goal[f] = float.IsNaN(curl) || float.IsInfinity(curl) ? _goal[f] : curl; // (one broken reading kept the glove NaN for good; hand scout)
                 }
             }
             else
@@ -1768,7 +1771,7 @@ namespace RavenfieldVR.Rig
         }
 
         /// <summary>A measured curl, kept within what still reads as holding something; the fallback when unmeasured.</summary>
-        private static float Pose(float measured, float fallback) => measured < 0f ? fallback : Mathf.Clamp(measured, 0.15f, 0.92f);
+        private static float Pose(float measured, float fallback) => !(measured >= 0f) ? fallback : Mathf.Clamp(measured, 0.15f, 0.92f); // (NaN: the fallback; it stayed NaN in the curl's ease for good)
 
         private void Minimum(float thumb, float index, float middle, float ring, float pinky)
         {

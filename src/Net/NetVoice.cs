@@ -212,9 +212,10 @@ namespace RavenfieldVR.Net
         private static void SendFrame(NetSession session)
         {
             double sum = 0;
+            float gain = VRConfig.VoiceMicGain.Value; // (read once a frame, not per sample)
             for (int i = 0; i < FrameSamples; i++)
             {
-                float s = Mathf.Clamp(Pending[i] * VRConfig.VoiceMicGain.Value, -1f, 1f);
+                float s = Mathf.Clamp(Pending[i] * gain, -1f, 1f);
                 sum += s * s;
                 FrameIn[i] = (short)(s * 32767f);
             }

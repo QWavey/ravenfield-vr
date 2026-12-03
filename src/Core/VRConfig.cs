@@ -672,7 +672,7 @@ namespace RavenfieldVR.Core
             }
             if (!TryParseVector(text, out Vector3 v))
             {
-                Log.WarnOnce("vec:" + entry.Definition.Key, $"Config {entry.Definition.Section}.{entry.Definition.Key} = '{text}' is not 'x, y, z'; using {fallback}.");
+                Log.WarnOnce("vec:" + entry.Definition.Key + ":" + text, $"Config {entry.Definition.Section}.{entry.Definition.Key} = '{text}' is not 'x, y, z'; using {fallback}.");
                 v = fallback;
             }
             ParsedVectors[entry] = new KeyValuePair<string, Vector3>(text, v);

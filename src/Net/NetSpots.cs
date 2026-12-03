@@ -104,10 +104,14 @@ namespace RavenfieldVR.Net
                 {
                     continue;
                 }
-                if (Time.unscaledTime > m.Until || eye == null)
+                if (Time.unscaledTime > m.Until)
                 {
                     m.Go.SetActive(false);
                     continue;
+                }
+                if (eye == null)
+                {
+                    continue; // (no camera for a moment: the mark waits, not hidden for good; spots scout)
                 }
                 Vector3 eyeAt = eye.transform.position;
                 float distance = Vector3.Distance(eyeAt, m.At);

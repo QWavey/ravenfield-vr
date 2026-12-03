@@ -69,12 +69,30 @@ namespace RavenfieldVR.Weapons
                 {
                     continue; // (a part hidden by scale has a box of nothing at its waiting place)
                 }
-                // (All eight corners: in a turned space the two extremes' box was the diagonal's, not the part's; review.)
-                var local = new Bounds(At(space, wb.center), Vector3.zero);
+                // (All eight corners: in a turned space the two extremes' box was the diagonal's, not the part's; review.) The part's own box
+                // where it has one (a mesh's, a skinned mesh's): the world box of a part turned against the model is fatter than the part,
+                // and a tilted laser beam came out too thick to be told for a beam and stretched the box again (holster scout).
+                Bounds own = wb;
+                Transform frame = null;
+                if (r is MeshRenderer)
+                {
+                    Mesh mesh = r.GetComponent<MeshFilter>()?.sharedMesh;
+                    if (mesh != null)
+                    {
+                        own = mesh.bounds;
+                        frame = r.transform;
+                    }
+                }
+                else if (r is SkinnedMeshRenderer smr)
+                {
+                    own = smr.localBounds;
+                    frame = smr.rootBone != null ? smr.rootBone : smr.transform;
+                }
+                var local = new Bounds(At(space, frame != null ? frame.TransformPoint(own.center) : own.center), Vector3.zero);
                 for (int c = 0; c < 8; c++)
                 {
-                    local.Encapsulate(At(space, new Vector3((c & 1) == 0 ? wb.min.x : wb.max.x, (c & 2) == 0 ? wb.min.y : wb.max.y,
-                        (c & 4) == 0 ? wb.min.z : wb.max.z)));
+                    Vector3 corner = new Vector3((c & 1) == 0 ? own.min.x : own.max.x, (c & 2) == 0 ? own.min.y : own.max.y, (c & 4) == 0 ? own.min.z : own.max.z);
+                    local.Encapsulate(At(space, frame != null ? frame.TransformPoint(corner) : corner));
                 }
                 if (IsBeam(local.size))
                 {
