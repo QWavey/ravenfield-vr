@@ -1139,7 +1139,6 @@ namespace RavenfieldVR.Net
                 {
                     return null;
                 }
-                part = best;
                 Vector3 scale = best.lossyScale;
                 copy = Object.Instantiate(best.gameObject);
                 copy.name = "RavenfieldVR Net Magazine";
@@ -1183,6 +1182,7 @@ namespace RavenfieldVR.Net
                     return null;
                 }
                 middle = box.center; // (the copy at the origin, unturned: its middle in its own frame)
+                part = best; // (only for a made copy: set before, a failed one hid the gun's own magazine; net scout)
                 return copy;
             }
             catch (System.Exception e)

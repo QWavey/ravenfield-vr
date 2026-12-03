@@ -259,6 +259,8 @@ namespace RavenfieldVR.Weapons
         private static Transform _turned;
         private static Quaternion _turnedBack;
 
+        private static readonly System.Collections.Generic.HashSet<WeaponRigData> ShotLogged = new System.Collections.Generic.HashSet<WeaponRigData>();
+
         private static void AlongTheSights(Weapon w, Transform muzzle)
         {
             if (_turned != null)
@@ -285,14 +287,15 @@ namespace RavenfieldVR.Weapons
             }
             float off = Vector3.Angle(muzzle.forward, aim);
             Projectile bullet = w.configuration.projectilePrefab != null ? w.configuration.projectilePrefab.GetComponent<Projectile>() : null;
-            string shotKey = "shot:" + rig.Data.Key;
-            if (!Log.Logged(shotKey)) // (the line built only for the first shot: at every shot before, then thrown away; patches scout)
+            bool firstOfRig = ShotLogged.Add(rig.Data); // (the keys built once per gun, not at every shot; patches scout)
+            string shotKey = firstOfRig ? "shot:" + rig.Data.Key : null;
+            if (firstOfRig && !Log.Logged(shotKey)) // (the line built only for the first shot: at every shot before, then thrown away; patches scout)
             Log.InfoOnce(shotKey, $"{rig.Data.Key}: first shot: its muzzle part '{muzzle.name}' (under '{(muzzle.parent != null ? muzzle.parent.name : "nothing")}') points {off:0.0} deg off the gun's aim line; "
                                               + $"its bullet {(bullet != null && bullet.configuration != null ? $"{bullet.configuration.speed:0} m/s, gravity x{bullet.configuration.gravityMultiplier:0.00}" : "unknown")}; {(w.configuration.muzzles != null ? w.configuration.muzzles.Length : 0)} muzzle(s).");
             bool one = !w.configuration.fireFromAllMuzzles && w.configuration.muzzles != null && w.configuration.muzzles.Length == 1;
             if (!one || off < 1f || off > 40f)
             {
-                if (off >= 1f)
+                if (off >= 1f && firstOfRig)
                 {
                     Log.InfoOnce("shot-off-left:" + rig.Data.Key, $"{rig.Data.Key}: its muzzle part points {off:0.0} deg off the aim line and is left so ({(one ? "too far off to be a pose" : "several muzzles")}).");
                 }

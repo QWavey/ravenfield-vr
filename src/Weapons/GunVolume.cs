@@ -1013,6 +1013,19 @@ namespace RavenfieldVR.Weapons
                         fr * Quaternion.LookRotation(-s.Dirs[d].Item1, s.Dirs[d].Item2), v.W, v.H, s.Shader);
                 }
             }
+            catch
+            {
+                // (The pictures already made go back: left, a render failing at its second view kept the first ones' GPU memory; warm-up scout.)
+                for (int i = 0; i < targets.Length; i++)
+                {
+                    if (targets[i] != null)
+                    {
+                        RenderTexture.ReleaseTemporary(targets[i]);
+                        targets[i] = null;
+                    }
+                }
+                throw;
+            }
             finally
             {
                 for (int i = 0; i < renderers.Count; i++)
