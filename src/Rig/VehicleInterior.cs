@@ -2778,7 +2778,7 @@ namespace RavenfieldVR.Rig
         /// </summary>
         private static Vector3 InMount(Transform wheel, Vector3 world)
         {
-            Quaternion mount = wheel.parent.rotation * Quaternion.Euler(-30f, 0f, 0f);
+            Quaternion mount = (wheel.parent != null ? wheel.parent.rotation : Quaternion.identity) * Quaternion.Euler(-30f, 0f, 0f);
             return Quaternion.Inverse(mount) * (world - wheel.position);
         }
 
@@ -2887,7 +2887,7 @@ namespace RavenfieldVR.Rig
                 if (_onWheel[h] >= 0 && WheelOf(_onWheel[h]) != null)
                 {
                     Transform wheel = WheelOf(_onWheel[h]);
-                    Vector3 axis = wheel.parent.rotation * Quaternion.Euler(-30f, 0f, 0f) * Vector3.forward;
+                    Vector3 axis = (wheel.parent != null ? wheel.parent.rotation : Quaternion.identity) * Quaternion.Euler(-30f, 0f, 0f) * Vector3.forward;
                     at = CockpitPin.OnRim(wheel.position, axis, WheelRadius, hand.PalmCentre);
                     along = CockpitPin.RimTangent(wheel.position, axis, at.Value);
                 }
