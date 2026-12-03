@@ -96,6 +96,21 @@ namespace RavenfieldVR.Setup
         }
 
         /// <summary>Ravenfield's current launch options in one localconfig.vdf ("" when none).</summary>
+        /// <summary>Whether every account's launch option already starts this launcher (nothing to change: Steam need not close).</summary>
+        public static bool IsCurrent(string launcherPath)
+        {
+            try
+            {
+                string quoted = "\"" + launcherPath + "\"";
+                List<string> files = LocalConfigs().ToList();
+                return files.Count > 0 && files.All(f => Read(f).IndexOf(quoted, StringComparison.OrdinalIgnoreCase) >= 0);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is FormatException)
+            {
+                return false;
+            }
+        }
+
         public static string Read(string file)
         {
             VdfNode opt = AppNode(Vdf.Parse(File.ReadAllText(file)), create: false)?.Child("LaunchOptions");

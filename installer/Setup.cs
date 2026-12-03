@@ -1706,6 +1706,15 @@ namespace RavenfieldVR.Setup
                     }
                 }
             }
+            // Set up already (the launch option and the library item, which Steam keeps): Steam is left running. Every install closed it
+            // for a moment, a game in it too (the user, 2026-12-02: "you closed it while i was playing"). The Play-list entry alone is
+            // not worth it: Steam drops it with every refresh of Ravenfield's app info, and the library item does its work.
+            if (add && SteamLaunchOption.SteamRunning() && (!launchOption || SteamLaunchOption.IsCurrent(launcher))
+                && (!playEntry || SteamLibraryShortcut.IsCurrent(launcher)))
+            {
+                Log("Steam is set up already (the launch option and the \"" + SteamLibraryShortcut.AppName + "\" library item): Steam is left running.");
+                return;
+            }
             if (SteamLaunchOption.SteamRunning())
             {
                 string what = add ? "set up" : "take back out";

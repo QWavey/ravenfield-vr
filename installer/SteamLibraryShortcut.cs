@@ -38,6 +38,12 @@ namespace RavenfieldVR.Setup
         /// <summary>Adds (or refreshes) the library item starting <paramref name="launcher"/> with -vr in every account.</summary>
         public static void Apply(string launcher, Action<string> log)
         {
+            if (SteamLaunchOption.SteamRunning())
+            {
+                // (Steam holds the file and writes it back when it exits: written now, the item was lost at Steam's next exit.)
+                log(IsCurrent(launcher) ? "\"" + AppName + "\" is in the Steam library." : "Steam is running: \"" + AppName + "\" is added to the Steam library at the next install with Steam closed.");
+                return;
+            }
             int changed = 0;
             foreach (string file in Files())
             {
@@ -57,6 +63,11 @@ namespace RavenfieldVR.Setup
         /// <summary>Takes the library item out of every account.</summary>
         public static void Remove(Action<string> log)
         {
+            if (SteamLaunchOption.SteamRunning())
+            {
+                log("Steam is running: \"" + AppName + "\" stays in the Steam library (run the uninstall with Steam closed to take it out).");
+                return;
+            }
             int changed = 0;
             foreach (string file in Files())
             {
@@ -75,8 +86,21 @@ namespace RavenfieldVR.Setup
             }
         }
 
-        /// <summary>One file: the item added or brought up to date. Returns whether the file changed.</summary>
-        internal static bool ApplyToFile(string file, string launcher)
+        /// <summary>Whether every account has the item as Setup would write it (nothing to change: Steam need not close).</summary>
+        public static bool IsCurrent(string launcher)
+        {
+            try
+            {
+                return Files().All(f => !ApplyToFile(f, launcher, dryRun: true));
+            }
+            catch (Exception e) when (e is InvalidDataException || e is IOException || e is UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>One file: the item added or brought up to date. Returns whether the file changed (would change, dry run).</summary>
+        internal static bool ApplyToFile(string file, string launcher, bool dryRun = false)
         {
             Node root = File.Exists(file) ? Read(File.ReadAllBytes(file)) : NewRoot();
             Node list = root.Child("shortcuts");
@@ -94,6 +118,10 @@ namespace RavenfieldVR.Setup
             if (mine != null && SameAs(mine, wanted))
             {
                 return false;
+            }
+            if (dryRun)
+            {
+                return true;
             }
             if (mine != null)
             {

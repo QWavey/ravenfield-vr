@@ -1099,6 +1099,7 @@ namespace RavenfieldVR.Net
             {
                 return null;
             }
+            GameObject copy = null;
             try
             {
                 Transform best = null;
@@ -1127,7 +1128,7 @@ namespace RavenfieldVR.Net
                 }
                 part = best;
                 Vector3 scale = best.lossyScale;
-                GameObject copy = Object.Instantiate(best.gameObject);
+                copy = Object.Instantiate(best.gameObject);
                 copy.name = "RavenfieldVR Net Magazine";
                 copy.SetActive(true);
                 foreach (MonoBehaviour script in copy.GetComponentsInChildren<MonoBehaviour>(true))
@@ -1174,6 +1175,10 @@ namespace RavenfieldVR.Net
             catch (System.Exception e)
             {
                 Log.WarnOnce("net-magcopy", "Multiplayer: a player's magazine could not be copied: " + e.Message);
+                if (copy != null)
+                {
+                    Object.Destroy(copy); // (net scout)
+                }
                 return null;
             }
         }
@@ -1281,11 +1286,12 @@ namespace RavenfieldVR.Net
             {
                 return null;
             }
+            GameObject copy = null;
             try
             {
                 Transform model = w.thirdPersonTransform;
                 Vector3 size = model.lossyScale;
-                GameObject copy = Object.Instantiate(model.gameObject);
+                copy = Object.Instantiate(model.gameObject);
                 copy.name = "RavenfieldVR Net Carried " + (onBack ? "long gun" : "sidearm");
                 copy.SetActive(true);
                 foreach (MonoBehaviour script in copy.GetComponentsInChildren<MonoBehaviour>(true))
@@ -1345,6 +1351,10 @@ namespace RavenfieldVR.Net
             catch (System.Exception e)
             {
                 Log.WarnOnce("net-carried", "Multiplayer: a carried weapon could not be shown on a player's soldier: " + e.Message);
+                if (copy != null)
+                {
+                    Object.Destroy(copy); // (left at the origin, one more every 0.5 s retry; net scout)
+                }
                 return null;
             }
         }
