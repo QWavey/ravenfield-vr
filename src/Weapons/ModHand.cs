@@ -48,7 +48,7 @@ namespace RavenfieldVR.Weapons
                 foreach (Transform f in fingers)
                 {
                     float d = (f.position - thumb.position).sqrMagnitude;
-                    if (d < nearD)
+                    if (d < nearD && f != _pinky) // (the nearest but the named little finger: the next one, not none; arms scout)
                     {
                         nearD = d;
                         near = f;
@@ -63,7 +63,7 @@ namespace RavenfieldVR.Weapons
                 // line across the knuckles turned with it; scout, 2026-12-01.)
                 if (_index == null)
                 {
-                    _index = near != _pinky ? near : null; // (not the named little finger, nearest the thumb on some rigs; poses scout)
+                    _index = near; // (never the named little finger, nearest the thumb on some rigs: the next nearest; poses scout)
                 }
                 if (_pinky == null)
                 {

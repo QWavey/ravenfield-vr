@@ -344,6 +344,13 @@ namespace RavenfieldVR.Weapons
             return 1f / s;
         }
 
+        /// <summary>A body's own spin limit, not the one a slowed flight has raised for now (read as the game's own, it stayed raised).</summary>
+        internal static float OwnMaxSpin(Rigidbody body)
+        {
+            RealTimeFlight f = body != null ? body.GetComponent<RealTimeFlight>() : null;
+            return f != null && f.enabled && f._scale < 0.999f ? f._maxSpin : body != null ? body.maxAngularVelocity : 7f;
+        }
+
         /// <summary>The velocity made out for time scale <paramref name="to"/> instead of the one it was made out for.</summary>
         private void Rescale(float to)
         {

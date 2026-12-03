@@ -1675,6 +1675,27 @@ namespace RavenfieldVR.Setup
                 Process.Start(new ProcessStartInfo("notepad.exe", "\"" + cfg + "\"") { UseShellExecute = true });
             }
         }
+        /// <summary>Whether Steam's files hold any piece of the mod to take out (true when unsure).</summary>
+        private static bool SteamHasOurPieces(bool launchOption, bool playEntry)
+        {
+            try
+            {
+                if (launchOption && SteamLaunchOption.LocalConfigs().Any(f => SteamLaunchOption.Read(f).IndexOf("RavenfieldVR-Launcher", StringComparison.OrdinalIgnoreCase) >= 0))
+                {
+                    return true;
+                }
+                if (playEntry && (SteamLibraryShortcut.AnyPresent() || File.Exists(SteamPlayEntry.CachePath()) && SteamPlayEntry.IsPresent(SteamPlayEntry.CachePath()) == true))
+                {
+                    return true;
+                }
+                return false;
+            }
+            catch (Exception)
+            {
+                return true;
+            }
+        }
+
 
         /// <summary>
         /// Adds or removes the launcher in Ravenfield's Steam launch options and the "Ravenfield VR" entry in Steam's
@@ -1713,6 +1734,12 @@ namespace RavenfieldVR.Setup
                 && (!playEntry || SteamLibraryShortcut.IsCurrent(launcher)))
             {
                 Log("Steam is set up already (the launch option and the \"" + SteamLibraryShortcut.AppName + "\" library item): Steam is left running.");
+                return;
+            }
+            // Nothing of the mod in Steam's files: an uninstall leaves Steam running (it closed it for nothing; installer scout).
+            if (!add && SteamLaunchOption.SteamRunning() && !SteamHasOurPieces(launchOption, playEntry))
+            {
+                Log("Nothing of Ravenfield VR in Steam's settings: Steam is left running.");
                 return;
             }
             if (SteamLaunchOption.SteamRunning())

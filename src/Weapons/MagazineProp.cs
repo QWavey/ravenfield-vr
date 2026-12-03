@@ -998,6 +998,11 @@ namespace RavenfieldVR.Weapons
             ForgetHeldShapes();
             if (Go == null)
             {
+                if (Rounds > 0 && VRConfig.ReturnRoundsOnMagDrop.Value && WeaponSystem.Instance != null)
+                {
+                    WeaponSystem.Instance.ReturnRounds(this, Rounds); // (as Cull's gone-object path: lost here; magazine scout)
+                    Rounds = 0;
+                }
                 Destroy(); // (its object already gone: the hand freed, nothing to drop; every caller checks first, this is the guard)
                 return;
             }
@@ -1132,7 +1137,10 @@ namespace RavenfieldVR.Weapons
                         if (c.enabled && Physics.ComputePenetration(c, ct.position, ct.rotation, level, lt.position, lt.rotation, out _, out _))
                         {
                             Physics.IgnoreCollision(c, level, true);
-                            _passedHulls.Add(level);
+                            if (!_passedHulls.Contains(level))
+                            {
+                                _passedHulls.Add(level); // (once per hull, not per collider of the magazine; magazine scout)
+                            }
                         }
                     }
                     continue;

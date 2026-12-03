@@ -168,6 +168,19 @@ namespace RavenfieldVR.Setup
             return true;
         }
 
+        /// <summary>Whether any account has the item (an uninstall with nothing to take out need not close Steam). True when unsure.</summary>
+        public static bool AnyPresent()
+        {
+            try
+            {
+                return Files().Any(IsPresent);
+            }
+            catch (Exception e) when (e is InvalidDataException || e is IOException || e is UnauthorizedAccessException)
+            {
+                return true;
+            }
+        }
+
         /// <summary>Whether a shortcut is this one: named so and starting a Ravenfield VR launcher.</summary>
         internal static bool IsPresent(string file)
         {

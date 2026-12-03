@@ -1703,7 +1703,7 @@ namespace RavenfieldVR.Weapons
                         _limited = true;
                         _depenetration = _body.maxDepenetrationVelocity;
                         _body.maxDepenetrationVelocity = ArmedDepenetration;
-                        _maxSpin = _body.maxAngularVelocity;
+                        _maxSpin = RealTimeFlight.OwnMaxSpin(_body); // (thrown in slow motion the flight had raised it: kept 5x for good; melee scout)
                         _body.maxAngularVelocity = ArmedMaxSpin;
                         _iterations = _body.solverIterations;
                         _velocityIterations = _body.solverVelocityIterations;

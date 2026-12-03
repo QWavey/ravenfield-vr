@@ -439,7 +439,9 @@ namespace RavenfieldVR.Weapons
         /// <summary>A release held to <see cref="MaxReleaseSpeed"/> against the body's own motion (a grenade from a fast car keeps the car's speed).</summary>
         private static Vector3 Capped(VRHand hand, Vector3 v)
         {
-            Vector3 body = hand.BodyThrowVelocity();
+            // The body's own motion: the hand's world velocity less its swing against the body (BodyThrowVelocity is that swing:
+            // taken as the body, a still hand in a 60 m/s car had the car's speed capped to 35; melee scout).
+            Vector3 body = hand.ThrowVelocity() - hand.BodyThrowVelocity();
             return body + Vector3.ClampMagnitude(v - body, MaxReleaseSpeed);
         }
 

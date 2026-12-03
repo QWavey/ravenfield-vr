@@ -1163,6 +1163,8 @@ namespace RavenfieldVR.Weapons
         }
 
         private static GameObject _chamber;
+
+        private static MeshFilter _chamberFilter;
         private static bool _chamberLive;
         private static OwnShell _chamberOwn;
 
@@ -1185,13 +1187,18 @@ namespace RavenfieldVR.Weapons
             Kind kind = KindOf(held);
             if (_chamber == null)
             {
+                _chamberFilter = null;
+            }
+            if (_chamber == null)
+            {
                 _chamber = new GameObject("RavenfieldVR Chambered Round") { layer = MagazineProp.DisplayLayer };
                 Object.DontDestroyOnLoad(_chamber);
-                _chamber.AddComponent<MeshFilter>();
+                _chamberFilter = _chamber.AddComponent<MeshFilter>();
                 var mr = _chamber.AddComponent<MeshRenderer>();
                 mr.shadowCastingMode = ShadowCastingMode.Off;
             }
-            MeshFilter mf = _chamber.GetComponent<MeshFilter>();
+            // (Kept: looked up every frame of a press check; perf scout.)
+            MeshFilter mf = _chamberFilter != null ? _chamberFilter : _chamberFilter = _chamber.GetComponent<MeshFilter>();
             // The gun's own shell, as the ones it throws out (the port showed the made 12-gauge shell while the gun ejected its
             // own; props scout, 2026-10-24).
             OwnShell own = OwnShellOf(held.ActiveRig, kind, live);
