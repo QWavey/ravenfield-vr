@@ -495,17 +495,42 @@ namespace RavenfieldVR.Setup
                 // record of what the install added and replaced, so Uninstall can still put the game back (bug hunt
                 // 2026-10-19: deleted with the folder first, a failed update left no record and Uninstall refused).
                 string pluginDir = Path.Combine(game, @"BepInEx\plugins\RavenfieldVR");
-                foreach (string f in Directory.GetFiles(pluginDir))
+                try
                 {
-                    if (!string.Equals(Path.GetFileName(f), Path.GetFileName(ManifestRelative), StringComparison.OrdinalIgnoreCase))
+                    foreach (string f in Directory.GetFiles(pluginDir))
                     {
-                        File.SetAttributes(f, FileAttributes.Normal); // (a read-only file stopped the update half way; installer scout)
-                        File.Delete(f);
+                        if (!string.Equals(Path.GetFileName(f), Path.GetFileName(ManifestRelative), StringComparison.OrdinalIgnoreCase))
+                        {
+                            File.SetAttributes(f, FileAttributes.Normal); // (a read-only file stopped the update half way; installer scout)
+                            File.Delete(f);
+                        }
+                    }
+                    foreach (string dir in Directory.GetDirectories(pluginDir))
+                    {
+                        Directory.Delete(dir, true);
                     }
                 }
-                foreach (string dir in Directory.GetDirectories(pluginDir))
+                catch (Exception)
                 {
-                    Directory.Delete(dir, true);
+                    // A locked file (antivirus, a preview): part of the mod gone, and the record still named the old version as whole, so
+                    // Setup said "up to date" with no DLL. Marked incomplete: the next install or Uninstall finishes it (installer scout).
+                    try
+                    {
+                        string[] record = File.ReadAllLines(manifestPath);
+                        for (int i = 0; i < record.Length; i++)
+                        {
+                            if (record[i].StartsWith("version=", StringComparison.Ordinal) && record[i].IndexOf("(incomplete", StringComparison.Ordinal) < 0)
+                            {
+                                record[i] += " (incomplete: the update stopped while removing the old files)";
+                            }
+                        }
+                        File.WriteAllLines(manifestPath, record);
+                    }
+                    catch (Exception recordError)
+                    {
+                        _log("The update stopped, and its record could not be marked either: " + recordError.Message);
+                    }
+                    throw;
                 }
             }
             // An update backs up into the install's own backup folder: the record names one folder, and a file this update
