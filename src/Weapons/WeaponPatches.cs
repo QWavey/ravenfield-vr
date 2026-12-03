@@ -286,7 +286,7 @@ namespace RavenfieldVR.Weapons
                 return;
             }
             float off = Vector3.Angle(muzzle.forward, aim);
-            Projectile bullet = w.configuration.projectilePrefab != null ? w.configuration.projectilePrefab.GetComponent<Projectile>() : null;
+            Projectile bullet = HeldWeapon.ProjectileOf(w.configuration.projectilePrefab);
             bool firstOfRig = ShotLogged.Add(rig.Data); // (the keys built once per gun, not at every shot; patches scout)
             string shotKey = firstOfRig ? "shot:" + rig.Data.Key : null;
             if (firstOfRig && !Log.Logged(shotKey)) // (the line built only for the first shot: at every shot before, then thrown away; patches scout)

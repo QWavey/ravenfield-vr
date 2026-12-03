@@ -1978,11 +1978,32 @@ namespace RavenfieldVR.Weapons
         /// fire animation instead, which VR does not play: their pistols and sniper rifles hardly moved in the hand.
         /// <paramref name="climbShare"/>: how much of it is muzzle flip (1 as before; a pistol more, a bolt rifle less).
         /// </summary>
+        private static readonly Dictionary<GameObject, Projectile> Projectiles = new Dictionary<GameObject, Projectile>();
+
+        /// <summary>A projectile prefab's Projectile, looked up once a prefab (it was asked at every shot; perf scout).</summary>
+        internal static Projectile ProjectileOf(GameObject prefab)
+        {
+            if (prefab == null)
+            {
+                return null;
+            }
+            if (!Projectiles.TryGetValue(prefab, out Projectile p) || p == null && Projectiles.Count > 256)
+            {
+                if (Projectiles.Count > 256)
+                {
+                    Projectiles.Clear(); // (prefabs of content unloaded since: started anew)
+                }
+                p = prefab.GetComponent<Projectile>();
+                Projectiles[prefab] = p;
+            }
+            return p;
+        }
+
         internal static float ShotKick(Weapon.Configuration c, WeaponRigData d, WeaponClass kind, out float climbShare)
         {
             float flat = Mathf.Clamp(c.kickback, 0f, 10f);
             float round = 0f;
-            Projectile p = c.projectilePrefab != null ? c.projectilePrefab.GetComponent<Projectile>() : null;
+            Projectile p = ProjectileOf(c.projectilePrefab);
             if (p != null && p.configuration != null)
             {
                 float pellets = Mathf.Pow(Mathf.Max(1, c.projectilesPerShot), 0.7f);
