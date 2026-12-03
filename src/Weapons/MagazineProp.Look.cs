@@ -98,7 +98,7 @@ namespace RavenfieldVR.Weapons
                 child.localPosition = bounds.center + flip * (child.localPosition - bounds.center);
                 child.localRotation = flip * child.localRotation;
             }
-            Log.InfoOnce("shell-rim:" + key, $"{key}: its shell was drawn rim first along its way in (the leading end {lead * 200f:0.0} mm across, the trailing {trail * 200f:0.0}): turned end for end.");
+            Log.InfoOnce("shell-rim:" + key, $"{key}: its shell was drawn rim first along its way in (the leading end {lead * 2000f:0.0} mm across, the trailing {trail * 2000f:0.0}): turned end for end.");
         }
 
         private static MagazineProp CreateNow(WeaponRig rig, PropKind kind, int rounds)
@@ -218,6 +218,10 @@ namespace RavenfieldVR.Weapons
             {
                 go = Casings.HeldOwnShell(rig, insertLocal, frontLocal, out bounds); // (the gun's own shell at the pouch too, as in the hand; round scout)
             }
+            if (go != null && kind == PropKind.Shell)
+            {
+                RimLast(go, insertLocal, frontLocal, bounds, d.Key); // (as in the hand: the pouch showed a rim-first shell the wrong way round; look scout)
+            }
             if (go == null)
             {
                 go = new GameObject("RavenfieldVR Pouch " + kind);
@@ -317,11 +321,7 @@ namespace RavenfieldVR.Weapons
             {
                 return null;
             }
-            bool drawn = false;
-            foreach (Renderer r in go.GetComponentsInChildren<Renderer>(true))
-            {
-                drawn |= r.enabled && r.transform.lossyScale.sqrMagnitude > 1e-8f;
-            }
+            bool drawn = DrawsAnything(go); // (active pieces only, as the kept copy's test: one under switched-off parents was handed out unseen; look scout)
             float expected = d.MagBounds.size.magnitude;
             Bounds raw = MeasureCopy(go, out bool any);
             if (drawn && any && expected > 0.02f && raw.size.magnitude > 1e-4f

@@ -114,7 +114,7 @@ namespace RavenfieldVR.Util
                         nrm.Add(new Vector3(-F(w[1]), F(w[2]), F(w[3])));
                         break;
                     case "mtllib":
-                        foreach (KeyValuePair<string, Material> m in ReadMtl(Path.Combine(dir, line.Substring(7).Trim())))
+                        foreach (KeyValuePair<string, Material> m in ReadMtl(Path.Combine(dir, line.Length > 7 ? line.Substring(7).Trim() : "")))
                         {
                             materials[m.Key] = m.Value;
                         }
