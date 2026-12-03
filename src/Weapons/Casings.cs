@@ -820,7 +820,8 @@ namespace RavenfieldVR.Weapons
             for (int i = 0; i < Mathf.Min(count, 8); i++)
             {
                 Vector3 at = chambers + Random.insideUnitSphere * 0.012f;
-                Case c = Spawn(kind, live, at, Quaternion.LookRotation(-aim, Vector3.up), Vector3.down * Random.Range(0.3f, 0.9f) - aim * 0.4f, Random.insideUnitSphere * 8f, own);
+                // (As they sat in the chambers: mouth or bullet toward the muzzle, as ShowChamber draws them; -aim dropped them turned round; round scout.)
+                Case c = Spawn(kind, live, at, Quaternion.LookRotation(aim, Vector3.up), Vector3.down * Random.Range(0.3f, 0.9f) - aim * 0.4f, Random.insideUnitSphere * 8f, own);
                 if (c != null && live && VRConfig.LoseRoundOnRack.Value && (HandLoading.Enabled || HandLoading.ChamberEnabled))
                 {
                     // Lost to the count as a racked-out round is, so it is the gun's again when picked up, as an ejected one is: a
