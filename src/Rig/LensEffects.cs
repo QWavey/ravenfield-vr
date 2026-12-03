@@ -594,13 +594,12 @@ namespace RavenfieldVR.Rig
             bool joined = true;
             try
             {
-                // (One deadline for all four: one after the other a busy worker held a VR restart up to 0.6 s; review.)
-                var deadline = System.Diagnostics.Stopwatch.StartNew();
-                int Left() => Math.Max(0, 150 - (int)deadline.ElapsedMilliseconds);
-                joined &= _thread == null || !_thread.IsAlive || _thread.Join(Left());
+                // (Each its own 150 ms: with one deadline for all, a busy worker left the others no time and their events open; review.
+                // Only at a VR restart, and they stop at once when idle.)
+                joined &= _thread == null || !_thread.IsAlive || _thread.Join(150);
                 for (int b = 1; b < Bands; b++)
                 {
-                    joined &= _bandThreads[b] == null || !_bandThreads[b].IsAlive || _bandThreads[b].Join(Left());
+                    joined &= _bandThreads[b] == null || !_bandThreads[b].IsAlive || _bandThreads[b].Join(150);
                 }
                 if (joined)
                 {

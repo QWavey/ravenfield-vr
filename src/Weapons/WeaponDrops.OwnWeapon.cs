@@ -40,6 +40,13 @@ namespace RavenfieldVR.Weapons
                 if (!CopyHeldModel(rig, root.transform, magIn, baked))
                 {
                     UnityEngine.Object.Destroy(root);
+                    foreach (Mesh m in baked)
+                    {
+                        if (m != null)
+                        {
+                            UnityEngine.Object.Destroy(m); // (any it had baked before it gave up; review)
+                        }
+                    }
                     return null;
                 }
                 int layer = PropPhysics.Layer;

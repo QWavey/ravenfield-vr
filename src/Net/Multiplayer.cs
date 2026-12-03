@@ -376,7 +376,7 @@ namespace RavenfieldVR.Net
                     End("Not joined: " + e.Message);
                     return;
                 }
-                Invitations.RemoveAll(i => i.Lobby == lobby); // (joined from the overlay, its invitation stayed in the list for a rejoin of a gone game; only once joined; panel scout, review)
+                Invitations.RemoveAll(i => i.Lobby == lobby); // (joined from the overlay, its invitation stayed in the list for a rejoin of a gone game; dropped once the join is under way; panel scout)
                 Say("Joining the host ...");
             });
         }

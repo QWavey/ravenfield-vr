@@ -251,7 +251,7 @@ namespace RavenfieldVR.Weapons
             {
                 return false; // (refunded already: a second call on a destroyed dud credited it again; dud scout)
             }
-            Weapon target = _source != null && _source.user == actor ? _source : null;
+            Weapon target = _source != null && actor != null && _source.user == actor ? _source : null; // (no player: null == null credited a weapon nobody holds; dud scout)
             if (target == null && actor != null && actor.weapons != null)
             {
                 foreach (Weapon w in actor.weapons)
@@ -417,6 +417,7 @@ namespace RavenfieldVR.Weapons
             body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
             body.velocity = velocity;
             body.angularVelocity = Random.insideUnitSphere * 8f;
+            RealTimeFlight.Begin(body); // (the hand's speed is real time: in slow motion the ring hung in the air; dud scout)
             PropPhysics.IgnorePlayer(c);
             Object.Destroy(ring, 8f);
         }
