@@ -746,6 +746,7 @@ namespace RavenfieldVR.Weapons
                 Guarded(d, "outstanding piece", () => RackOnOutstandingPiece(d, root, sampler, gunIdle));
                 Guarded(d, "slide companions", () => FindSlideCompanions(d, all, index, root, gunBody, sampler, gunIdle));
                 Guarded(d, "bolt beside handle", () => BoltBesideHandle(d, root, sampler, gunIdle));
+                Guarded(d, "bolt behind pump", () => BoltBehindPump(d, all, index, root, gunBody, armRelated, sampler, gunIdle));
                 Guarded(d, "reload rounds", () => CollectReloadRounds(d, all, index, root, gunBody, muzzle, armRelated, gunBones, sampler, gunIdle)); // after every part is chosen
                 Guarded(d, "parked ammo", () => ParkedAmmo(d, w, all, root, gunBody, muzzle, armRelated, gunBones, sampler, gunIdle));
                 // Last: only where the hands go. Run right after the hands, the moved grip point changed the rules that measure

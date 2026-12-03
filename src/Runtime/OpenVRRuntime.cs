@@ -253,6 +253,20 @@ namespace RavenfieldVR.Runtime
                 {
                     return;
                 }
+                // The Steam library item "Ravenfield VR" (Setup's shortcut, OpenVR on) is a VR application to SteamVR already, as
+                // steam.app.<id>: this process is told to be that one. A manifest of the mod's own as well showed "Ravenfield VR" twice in
+                // Steam's library (the user, 2026-12-02: "there are 2 entrys").
+                string shortcut = LibraryShortcutKey();
+                if (shortcut != null)
+                {
+                    EVRApplicationError asShortcut = OpenVR.Applications.IdentifyApplication((uint)System.Diagnostics.Process.GetCurrentProcess().Id, shortcut);
+                    if (asShortcut == EVRApplicationError.None)
+                    {
+                        Log.Info($"SteamVR told this is the VR application {shortcut} (the Steam library item Ravenfield VR).");
+                        return;
+                    }
+                    Log.Info($"SteamVR did not take this as {shortcut} ({asShortcut}): the mod's own manifest instead.");
+                }
                 string dir = System.IO.Path.Combine(VRPlugin.PluginDir, "input");
                 System.IO.Directory.CreateDirectory(dir);
                 string manifest = System.IO.Path.Combine(dir, "ravenfieldvr.vrmanifest");
@@ -276,6 +290,43 @@ namespace RavenfieldVR.Runtime
             {
                 Log.Warn("SteamVR not told this is a VR application: " + e.Message);
             }
+        }
+
+        /// <summary>SteamVR's key for the Steam library item that starts the launcher (steam.app.N), or null where there is none.</summary>
+        private static string LibraryShortcutKey()
+        {
+            try
+            {
+                CVRApplications apps = OpenVR.Applications;
+                uint count = apps.GetApplicationCount();
+                var key = new System.Text.StringBuilder(256);
+                var path = new System.Text.StringBuilder(1024);
+                for (uint i = 0; i < count && i < 4096; i++)
+                {
+                    key.Length = 0;
+                    if (apps.GetApplicationKeyByIndex(i, key, (uint)key.Capacity) != EVRApplicationError.None)
+                    {
+                        continue;
+                    }
+                    string k = key.ToString();
+                    if (!k.StartsWith("steam.app.", System.StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+                    path.Length = 0;
+                    EVRApplicationError err = EVRApplicationError.None;
+                    apps.GetApplicationPropertyString(k, EVRApplicationProperty.BinaryPath_String, path, (uint)path.Capacity, ref err);
+                    if (err == EVRApplicationError.None && path.ToString().EndsWith("RavenfieldVR-Launcher.exe", System.StringComparison.OrdinalIgnoreCase))
+                    {
+                        return k;
+                    }
+                }
+            }
+            catch (System.Exception e)
+            {
+                Log.Warn("SteamVR's applications not read: " + e.Message);
+            }
+            return null;
         }
 
         private static int _dashboardHides;

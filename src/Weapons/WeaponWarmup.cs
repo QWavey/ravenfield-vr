@@ -81,6 +81,10 @@ namespace RavenfieldVR.Weapons
             // Only the loadout's weapons: each cut keeps a copy of the receiver's mesh, and hundreds of mod weapons would keep
             // hundreds of them.
             // (No cut when the model's own handle is the one taken: HeldWeapon, task 299.)
+            if (Loadout.Contains(entry.nameHash))
+            {
+                Casings.PrewarmOwn(rig, weapon); // its own round and case ready for the pouch and the hand before its first shot
+            }
             if (Loadout.Contains(entry.nameHash)
                 && (data.SlidePath == null && data.HandlePath == null && (action == ActionType.SelfLoading || action == ActionType.Manual || action == ActionType.ShellFed)
                     || data.CarveHandle && data.HandlePath == null))

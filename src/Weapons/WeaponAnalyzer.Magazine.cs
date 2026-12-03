@@ -1610,6 +1610,103 @@ namespace RavenfieldVR.Weapons
             }
         }
 
+        /// <summary>
+        /// The bolt of a pump gun, seen in its ejection port: the pump (the slide, at the support hand) was worked and the bolt stayed shut
+        /// in the receiver (the user, 2026-12-02: "some shotguns still not go back correctly"; before, 2026-10-19: "the bolt seen in the
+        /// ejection port" does not go back). Taken by its name (bolt, 枪机, breech, carrier), else the part the gun's own reload moves
+        /// back the farthest along the bore while it sits behind the pump (a bolt bone of a skinned gun too). It rides with the pump as a
+        /// companion; the hand still works the pump.
+        /// </summary>
+        private static void BoltBehindPump(WeaponRigData d, Transform[] all, Dictionary<Transform, int> index, Transform root, Transform gunBody,
+            HashSet<Transform> armRelated, PoseSampler sampler, RigidPose gunIdle)
+        {
+            Transform slide = WeaponRig.Resolve(root, d.SlidePath);
+            if (slide == null || gunBody == null || !d.HasSupportPoint || d.BoltPath != null || d.SlideCompanionPaths.Count > 0
+                || d.Action != ActionType.Manual && d.Action != ActionType.ShellFed || d.Handgun)
+            {
+                return;
+            }
+            bool pump = PumpName.IsMatch(slide.name) || Vector3.Distance(d.RackPoint, d.SupportPoint) < 0.03f;
+            if (!pump || !index.TryGetValue(slide, out int si))
+            {
+                return;
+            }
+            Vector3 aim = d.AimAxis.normalized;
+            Vector3 pumpAt = sampler.RelIdle[si].position;
+            Transform magazine = WeaponRig.Resolve(root, d.MagazinePath);
+            Transform named = null, moved = null;
+            float namedSize = 0f, movedBack = 0f;
+            foreach (Transform t in all)
+            {
+                if (t == slide || t == gunBody || !t.IsChildOf(gunBody) || t.IsChildOf(slide) || slide.IsChildOf(t)
+                    || armRelated != null && armRelated.Contains(t) || !index.TryGetValue(t, out int i)
+                    || magazine != null && (t.IsChildOf(magazine) || magazine.IsChildOf(t)) || BoltPumpNot.IsMatch(t.name))
+                {
+                    continue;
+                }
+                // Behind the pump along the bore, and no farther than 45 cm behind it (the receiver, not the stock).
+                float behind = Vector3.Dot(pumpAt - sampler.RelIdle[i].position, aim);
+                if (behind < 0.02f || behind > 0.45f)
+                {
+                    continue;
+                }
+                if (BoltGroupName.IsMatch(t.name) || BoltPumpName.IsMatch(t.name))
+                {
+                    if (BoltGroupNot.IsMatch(t.name))
+                    {
+                        continue;
+                    }
+                    Transform self = t;
+                    Bounds b = sampler.GunSpaceBoundsWhere(t, gunIdle, x => false);
+                    float size = b.size.magnitude;
+                    bool bone = !t.GetComponentsInChildren<Renderer>(true).Any();
+                    if (bone || size >= 0.01f && size <= 0.3f && size > namedSize)
+                    {
+                        named = t;
+                        namedSize = bone ? 0.011f : size;
+                    }
+                    continue;
+                }
+                if (sampler.HasReload && sampler.ReloadTrajectory != null && i < sampler.ReloadTrajectory.Length && sampler.ReloadTrajectory[i] != null
+                    && sampler.ReloadMax[i] >= 0.02f && sampler.ReloadMax[i] <= 0.2f)
+                {
+                    float back = 0f, aside = 0f;
+                    Vector3 rest = sampler.RelIdle[i].position;
+                    foreach (Vector3 p in sampler.ReloadTrajectory[i])
+                    {
+                        Vector3 off = p - rest;
+                        float along = -Vector3.Dot(off, aim);
+                        if (along > back)
+                        {
+                            back = along;
+                            aside = Vector3.ProjectOnPlane(off, aim).magnitude;
+                        }
+                    }
+                    // Straight back along the bore (a shell pushed in goes forward or up; a hand or a flying part goes every way).
+                    if (back >= 0.02f && aside < 0.5f * back && back > movedBack)
+                    {
+                        moved = t;
+                        movedBack = back;
+                    }
+                }
+            }
+            Transform bolt = named ?? moved;
+            if (bolt == null)
+            {
+                d.Notes += "no bolt found behind the pump (none named, none the reload moves back) ";
+                return;
+            }
+            d.SlideCompanionPaths.Add(WeaponRig.PathOf(root, bolt));
+            d.SlideCompanionRest.Add(sampler.IdleLocalPosition(bolt));
+            string how = named != null ? "by its name" : $"its reload moves it {movedBack * 100f:0.0} cm back";
+            d.Notes += $"bolt '{bolt.name}' behind the pump ({how}): moves with the pump ";
+            d.SlideMethod += $" + its bolt '{bolt.name}' moving with the pump";
+        }
+
+        private static readonly Regex BoltPumpName = new Regex(@"breech|bolt[ _-]?carrier|carrier|枪栓", RegexOptions.IgnoreCase);
+        private static readonly Regex BoltPumpNot = new Regex(
+            @"shell|round|bullet|ammo|mag|弹|hand|finger|arm|trigger|hammer|safety|sight|scope|optic|stock|grip|sling|lod[1-9]", RegexOptions.IgnoreCase);
+
         private static readonly Regex HandleSlideName = new Regex(@"charg(e|ing)?[ _-]?handle|cocking[ _-]?handle|拉机柄", RegexOptions.IgnoreCase);
         private static readonly Regex BoltGroupName = new Regex(@"(^|[^a-z])bolt($|[^a-z])|枪机", RegexOptions.IgnoreCase);
         private static readonly Regex BoltGroupNot = new Regex(@"catch|release|stop|lock|button|cover|knob", RegexOptions.IgnoreCase);

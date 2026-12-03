@@ -175,6 +175,38 @@ namespace RavenfieldVR.Weapons
             return kase;
         }
 
+        private static readonly System.Text.RegularExpressions.Regex BulletWord = new System.Text.RegularExpressions.Regex(
+            @"\b(bullets?|rounds?|ammo)\b|子弹|弹头", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+        /// <summary>
+        /// The gun's own round (or shell) and its case looked for when the weapon is warmed up for the loadout: a round taken from the pouch
+        /// or loaded by hand before the gun's first shot was the made one (only ejects looked for the gun's own; round scout, 2026-12-03).
+        /// </summary>
+        internal static void PrewarmOwn(WeaponRig rig, Weapon weapon)
+        {
+            if (rig == null || rig.GunBody == null || weapon == null || weapon.configuration == null)
+            {
+                return;
+            }
+            try
+            {
+                Kind kind = KindOf(rig, weapon);
+                if (kind == Kind.Shell)
+                {
+                    OwnShellOf(rig, kind);
+                }
+                else
+                {
+                    OwnRoundOf(rig, true);
+                    OwnRoundOf(rig, false);
+                }
+            }
+            catch (System.Exception e)
+            {
+                Log.ExceptionOnce("ownround-prewarm", e);
+            }
+        }
+
         private static OwnShell FindOwnRound(WeaponRig rig, string key)
         {
             var places = new List<Transform>();
@@ -235,6 +267,10 @@ namespace RavenfieldVR.Weapons
                         if (length < 0.015f || length > 0.09f)
                         {
                             continue;
+                        }
+                        if (places[i] == rig.GunBody && ((size.x + size.y + size.z - length) * 0.5f > 0.016f || ShellPieceName.IsMatch(f.name) && !BulletWord.IsMatch(f.name)))
+                        {
+                            continue; // (on the gun at large: no shotgun shell of an underbarrel launcher; round scout)
                         }
                         // A named round first, then the longest (a round over a stray small part).
                         if (best == null || named && !bestNamed || named == bestNamed && length > bestLength)
@@ -468,58 +504,90 @@ namespace RavenfieldVR.Weapons
             };
         }
 
+        /// <summary>A shotgun shell's name (the BRYSON's '霰弹' = shotgun shell).</summary>
+        private static readonly System.Text.RegularExpressions.Regex ShellPieceName = new System.Text.RegularExpressions.Regex(
+            @"\b(shells?|buck(shot)?|slugs?|12ga|12g|cartridges?)\b|霰弹|弹壳", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
         private static OwnShell OwnShellOf(WeaponRig rig, Kind kind)
         {
-            if (kind != Kind.Shell || rig.Magazine == null || !WeaponAnalyzer.ShellSized(rig.Data.MagBounds))
+            if (kind != Kind.Shell || rig == null || rig.GunBody == null)
             {
                 return null;
             }
-            string key = rig.Data.Key ?? "#" + rig.Magazine.GetInstanceID(); // (no key: its own part's, not one shell for every keyless gun; scout)
+            bool fromPart = rig.Magazine != null && WeaponAnalyzer.ShellSized(rig.Data.MagBounds);
+            string key = rig.Data.Key ?? "#" + (rig.Magazine != null ? rig.Magazine : rig.GunBody).GetInstanceID(); // (no key: its own part's; scout)
             if (OwnShells.TryGetValue(key, out OwnShell known) && (known == null || known.Mesh != null))
             {
                 return known; // (made again when a content reload destroyed its mesh)
             }
             OwnShell own = null;
-            MeshFilter best = null;
-            float size = 0f;
-            foreach (MeshFilter f in rig.Magazine.GetComponentsInChildren<MeshFilter>(true))
+            Renderer best = null;
+            Mesh bestMesh = null;
+            Vector3 bestScale = Vector3.one;
+            Vector3[] hidden = rig.ShowMagazineForCopy(); // (read at its real size: hidden while held, it is scaled to nothing)
+            try
             {
-                if (f.sharedMesh != null && f.GetComponent<MeshRenderer>() != null && f.sharedMesh.bounds.size.magnitude > size)
+                // First the shell part (the reload's), its biggest piece (the hull, not its crimp or head); then, where it has none (the ARS
+                // M500 threw the made 12-gauge shell, the user 2026-12-02), a piece named as a shell anywhere on the gun. Plain or skinned.
+                for (int pass = fromPart ? 0 : 1; pass < 2 && best == null; pass++)
                 {
-                    size = f.sharedMesh.bounds.size.magnitude;
-                    best = f;
+                    Transform where = pass == 0 ? rig.Magazine : rig.GunBody;
+                    float size = 0f;
+                    foreach (Renderer r in where.GetComponentsInChildren<Renderer>(true))
+                    {
+                        Mesh m = r is MeshRenderer ? r.GetComponent<MeshFilter>()?.sharedMesh : r is SkinnedMeshRenderer smr ? smr.sharedMesh : null;
+                        if (m == null || rig.ArmRenderers != null && System.Array.IndexOf(rig.ArmRenderers, r) >= 0)
+                        {
+                            continue;
+                        }
+                        Vector3 lossy = r.transform.lossyScale;
+                        lossy = new Vector3(Mathf.Abs(lossy.x), Mathf.Abs(lossy.y), Mathf.Abs(lossy.z));
+                        Vector3 sized = Vector3.Scale(m.bounds.size, lossy);
+                        float length = Mathf.Max(sized.x, Mathf.Max(sized.y, sized.z));
+                        if (length <= 0.03f || length >= 0.15f)
+                        {
+                            continue;
+                        }
+                        if (pass == 1)
+                        {
+                            float width = (sized.x + sized.y + sized.z - length) * 0.5f;
+                            // Named so, a shell's girth (12-gauge about 2-2.3 cm, 20-gauge 1.7) and longer than wide.
+                            if (!(ShellPieceName.IsMatch(r.name) || ShellPieceName.IsMatch(m.name)) || width < 0.012f || width > 0.03f || length < width * 1.4f)
+                            {
+                                continue;
+                            }
+                        }
+                        if (sized.magnitude > size)
+                        {
+                            size = sized.magnitude;
+                            best = r;
+                            bestMesh = m;
+                            bestScale = lossy;
+                        }
+                    }
                 }
+            }
+            finally
+            {
+                rig.RestoreMagazineScales(hidden);
             }
             if (best != null)
             {
-                Vector3[] hidden = rig.ShowMagazineForCopy();
-                Vector3 lossy;
-                try
-                {
-                    lossy = best.transform.lossyScale;
-                }
-                finally
-                {
-                    rig.RestoreMagazineScales(hidden);
-                }
-                Vector3 sized = Vector3.Scale(best.sharedMesh.bounds.size, new Vector3(Mathf.Abs(lossy.x), Mathf.Abs(lossy.y), Mathf.Abs(lossy.z)));
+                Vector3 sized = Vector3.Scale(bestMesh.bounds.size, bestScale);
                 int axis = sized.x >= sized.y && sized.x >= sized.z ? 0 : sized.y >= sized.z ? 1 : 2;
-                if (sized[axis] > 0.03f && sized[axis] < 0.15f)
+                Vector3 along = Vector3.zero;
+                along[axis] = 1f;
+                own = new OwnShell
                 {
-                    Vector3 along = Vector3.zero;
-                    along[axis] = 1f;
-                    own = new OwnShell
-                    {
-                        Mesh = best.sharedMesh, Materials = best.GetComponent<MeshRenderer>().sharedMaterials,
-                        Scale = new Vector3(Mathf.Abs(lossy.x), Mathf.Abs(lossy.y), Mathf.Abs(lossy.z)), // (a mirrored gun's: inside out otherwise)
-                        Turn = Quaternion.FromToRotation(along, Vector3.forward), Axis = axis,
-                    };
-                }
+                    Mesh = bestMesh, Materials = best.sharedMaterials,
+                    Scale = bestScale, // (a mirrored gun's: inside out otherwise)
+                    Turn = Quaternion.FromToRotation(along, Vector3.forward), Axis = axis,
+                };
             }
             OwnShells[key] = own;
             Log.InfoOnce("ownshell:" + key, own != null
-                ? $"Shells thrown by {key}: its own ('{best.name}', {own.Mesh.bounds.size[own.Axis] * Mathf.Abs(own.Scale[own.Axis]) * 100f:0.0} cm long)."
-                : $"Shells thrown by {key}: the made 12-gauge shell (its shell part has no plain mesh of a shell's size).");
+                ? $"Shells thrown by {key}: its own ('{best.name}', {bestMesh.bounds.size[own.Axis] * own.Scale[own.Axis] * 100f:0.0} cm long{(fromPart ? "" : ", found on the gun by its name")})."
+                : $"Shells thrown by {key}: the made 12-gauge shell (no shell part or piece named as a shell of a shell's size).");
             return own;
         }
 
@@ -769,7 +837,14 @@ namespace RavenfieldVR.Weapons
             go.name = live ? "RavenfieldVR Round" : "RavenfieldVR Case";
             int layer = PropPhysics.Layer;
             go.layer = layer >= 0 ? layer : 0; // bullets pass through it
-            go.transform.SetPositionAndRotation(position, own != null ? rotation * own.Turn : rotation);
+            // An own round's model may have its origin far from itself (a magazine's round at the gun's origin): its drawn middle is put
+            // where it was asked for, as Follow and the pouch do; it came out away from the port (round scout, 2026-12-03).
+            Quaternion placed = own != null ? rotation * own.Turn : rotation;
+            if (own != null)
+            {
+                position -= placed * Vector3.Scale(own.Drawn.center, own.Scale);
+            }
+            go.transform.SetPositionAndRotation(position, placed);
             go.transform.localScale = own != null ? own.Scale : Vector3.one; // (a pooled case may have been another gun's shell)
             c.Turn = own != null ? own.Turn : Quaternion.identity;
             Mesh mesh = own != null ? own.Mesh : live ? _liveMeshes[(int)kind] : _meshes[(int)kind];
