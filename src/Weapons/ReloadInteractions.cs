@@ -1763,6 +1763,7 @@ namespace RavenfieldVR.Weapons
             _held.SlideOffset = 0f;
             _returning = false; // (a rack ended here: the switch to a sub weapon gave the gun now in hand the old one's slam)
             _returnSpeed = 0f; // (and its speed: the next return began at the old one's; release scout)
+            _seatChamber = 0; // (a sub weapon's switch kept the last barrel's seat: cases dropped at the wrong barrel; parts scout)
         }
     }
 }

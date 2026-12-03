@@ -585,6 +585,30 @@ namespace RavenfieldVR.Rig
             {
                 _bandWake[b]?.Set();
             }
+            // The threads let finish (a picture is a few ms) and their events given back: left, every VR restart ran the old ones beside
+            // the new for a moment and kept seven kernel handles (lens scout). One still busy past the wait keeps its events.
+            bool joined = true;
+            try
+            {
+                joined &= _thread == null || !_thread.IsAlive || _thread.Join(150);
+                for (int b = 1; b < Bands; b++)
+                {
+                    joined &= _bandThreads[b] == null || !_bandThreads[b].IsAlive || _bandThreads[b].Join(150);
+                }
+                if (joined)
+                {
+                    _wake.Close();
+                    for (int b = 1; b < Bands; b++)
+                    {
+                        _bandWake[b]?.Close();
+                        _bandDone[b]?.Close();
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                Log.WarnOnce("lens-join", "Lens effects: the picture threads not let finish: " + e.Message);
+            }
             foreach (GameObject q in _quads)
             {
                 if (q != null)

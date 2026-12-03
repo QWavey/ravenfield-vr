@@ -932,6 +932,18 @@ namespace RavenfieldVR.Net
                         Actor claimant = remote != null ? remote.Actor : null;
                         bool otherPlayer = occupant != null && occupant != claimant
                                            && (occupant == LocalPlayer.actor || NetGame.RemoteOfActor(occupant)?.Id == 0);
+                        // Two claims in the same moment, before either is seated here: the first one in keeps it (the seat's occupant is
+                        // written only at the next frame's seating, so both passed and the second PC kept its player seated; net scout).
+                        int seatKey = vehicle * 256 + seat;
+                        if (!otherPlayer && occupant == null && SeatClaims.TryGetValue(seatKey, out KeyValuePair<byte, float> first)
+                            && first.Key != sender && Time.unscaledTime - first.Value < 1f)
+                        {
+                            otherPlayer = true;
+                        }
+                        else if (!otherPlayer)
+                        {
+                            SeatClaims[seatKey] = new KeyValuePair<byte, float>(sender, Time.unscaledTime);
+                        }
                         if (otherPlayer)
                         {
                             if (remote != null)
@@ -1371,9 +1383,13 @@ namespace RavenfieldVR.Net
             }
         }
 
+        /// <summary>The host's last seat claims (vehicle * 256 + seat: the claiming PC and when), to refuse a second claim in the same moment.</summary>
+        private static readonly Dictionary<int, KeyValuePair<byte, float>> SeatClaims = new Dictionary<int, KeyValuePair<byte, float>>();
+
         /// <summary>The match or the session over: everything forgotten; a copy left in a match that goes on alone moves by its own physics again.</summary>
         internal static void Clear()
         {
+            SeatClaims.Clear();
             foreach (Shared s in ById.Values)
             {
                 if (s.V != null && s.V.rigidbody != null && !s.V.dead)
