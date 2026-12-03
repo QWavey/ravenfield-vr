@@ -1621,7 +1621,7 @@ namespace RavenfieldVR.Weapons
             Log.Guard("Scene: driving weapons", DrivingWeapons.Reset); // (a new level begun in a seat with no gun kept the last one's armed flag)
             Log.Guard("Scene: body grab", () => _bodyGrab?.ReleaseAll());
             Log.Guard("Scene: body impacts", BodyImpacts.Clear);
-            SoldierGuns.ForgetUnloaded();
+            Log.Guard("Scene: unloaded soldier guns", SoldierGuns.ForgetUnloaded); // (bare, a throw skipped the rest; core scout)
             Log.Guard("Scene: soldier guns", SoldierGuns.Clear);
             Log.Guard("Scene: gun volumes", GunVolume.OnSceneLoaded);
             Log.Guard("Scene: hand bodies", HandBody.OnSceneLoaded);
@@ -1631,7 +1631,7 @@ namespace RavenfieldVR.Weapons
             Log.Guard("Scene: holsters", () => _holsters?.Destroy());
             if (Held != null)
             {
-                ReleaseHeld();
+                Log.Guard("Scene: held weapon", ReleaseHeld);
             }
             if (Second != null)
             {
@@ -1640,12 +1640,12 @@ namespace RavenfieldVR.Weapons
                 Log.Guard("Second.PutAway", Second.PutAway);
                 Second = null;
             }
-            MagazineProp.DestroyAll();
-            GrenadeDud.DestroyAll();
-            Casings.DestroyAll();
-            Drops.Clear();
-            WeaponDrops.ForgetFailures();
-            FireSelector.Clear();
+            Log.Guard("Scene: magazines", MagazineProp.DestroyAll);
+            Log.Guard("Scene: duds", GrenadeDud.DestroyAll);
+            Log.Guard("Scene: casings", Casings.DestroyAll);
+            Log.Guard("Scene: drops", () => Drops?.Clear());
+            Log.Guard("Scene: drop failures", WeaponDrops.ForgetFailures);
+            Log.Guard("Scene: fire selector", FireSelector.Clear);
             _ammo.Clear();
             _rigs.Clear();
             _lastHeldWeapon = _lastFedWeapon = null; // (the pouch's feed of the last scene: its state was just cleared; scout)
