@@ -1,0 +1,6 @@
+Ravenfield VR library pictures and launcher icon
+
+- The launcher icon's headset: "Meta Quest 3" by Elin (ElinHohler on Sketchfab),
+  licensed under Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/).
+  Placed on the soldier and rendered by tools/steam-art/render_eagle.py (scaled, turned, brightened).
+- The soldier, the Ravenfield logo and the trailer frames are Ravenfield's own (SteelRaven7).

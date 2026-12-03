@@ -14,4 +14,12 @@ Ravenfield VR ships or builds on the following. Their licenses apply to their pa
 | Mono.Cecil | Build tool only (publicizer), not shipped | MIT | https://github.com/jbevain/cecil |
 | ILSpy (ilspycmd) | Optional development tool, not shipped | MIT | https://github.com/icsharpcode/ILSpy |
 
-Ravenfield is © SteelRaven7. This mod contains no game code or assets; it patches the game at runtime.
+Ravenfield is © SteelRaven7. This mod contains no game code; it patches the game at runtime. The Steam library pictures
+and the launcher icon the setup installs show Ravenfield's own logo, soldier and gameplay (frames of the mod's trailer and
+a render of the game's soldier), used only to mark the mod's own library item.
+
+## Launcher icon: Meta Quest 3 model
+
+The headset in the launcher icon (`installer/app.ico`) is rendered from "Meta Quest 3" by Elin (ElinHohler on Sketchfab),
+licensed under Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/). Changes: scaled, turned,
+brightened and placed on Ravenfield's soldier (`tools/steam-art/render_eagle.py`).
