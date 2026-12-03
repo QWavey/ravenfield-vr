@@ -208,7 +208,11 @@ namespace RavenfieldVR.Weapons
                 Vector3 center = mf.transform.InverseTransformPoint(rackWorld);
                 float scale = Mathf.Max(1e-5f, Mathf.Abs(mf.transform.lossyScale.x)); // a mirrored mesh (negative x) took the whole receiver
                 float r = radius / scale;
-                if ((mf.sharedMesh.bounds.ClosestPoint(center) - center).magnitude > r)
+                // Each axis by its own scale against x's (1,1,1 for an even one): by x alone a mesh scaled 0.1 x 1 x 1 lost ten times the
+                // receiver along y and z (bolt scout).
+                Vector3 lossyAbs = mf.transform.lossyScale;
+                Vector3 k = new Vector3(1f, Mathf.Abs(lossyAbs.y) / scale, Mathf.Abs(lossyAbs.z) / scale);
+                if (Vector3.Scale(mf.sharedMesh.bounds.ClosestPoint(center) - center, k).magnitude > r)
                 {
                     far++;
                     continue;
@@ -219,11 +223,11 @@ namespace RavenfieldVR.Weapons
                     if (pumpBox)
                     {
                         Matrix4x4 gunFromMesh = Matrix4x4.TRS(rig.GunBody.position, rig.GunBody.rotation, Vector3.one).inverse * mf.transform.localToWorldMatrix;
-                        result = Carve(mf.sharedMesh, center, r, PumpBox(d, gunFromMesh));
+                        result = Carve(mf.sharedMesh, center, r, k, PumpBox(d, gunFromMesh));
                     }
                     else
                     {
-                        result = Carve(mf.sharedMesh, center, r);
+                        result = Carve(mf.sharedMesh, center, r, k);
                     }
                     CarveCache[key] = result;
                 }
@@ -332,7 +336,7 @@ namespace RavenfieldVR.Weapons
         }
 
         /// <summary>Splits off the triangles around <paramref name="center"/> (mesh space), or those inside <paramref name="box"/> when given.</summary>
-        private static CarveResult Carve(Mesh mesh, Vector3 center, float r, System.Func<Vector3, bool> box = null)
+        private static CarveResult Carve(Mesh mesh, Vector3 center, float r, Vector3 k, System.Func<Vector3, bool> box = null)
         {
             CarveVerts.Clear();
             mesh.GetVertices(CarveVerts);
@@ -348,7 +352,7 @@ namespace RavenfieldVR.Weapons
             var near = new bool[verts.Count];
             for (int v = 0; v < near.Length; v++)
             {
-                near[v] = (verts[v] - center).sqrMagnitude < loose2;
+                near[v] = Vector3.Scale(verts[v] - center, k).sqrMagnitude < loose2;
             }
             for (int sm = 0; sm < mesh.subMeshCount; sm++)
             {
@@ -374,7 +378,7 @@ namespace RavenfieldVR.Weapons
                     {
                         Vector3 a = verts[ia], b = verts[ib], c = verts[ic];
                         Vector3 centroid = (a + b + c) / 3f;
-                        inside = box != null ? box(a) && box(b) && box(c) : (centroid - center).sqrMagnitude < r2;
+                        inside = box != null ? box(a) && box(b) && box(c) : Vector3.Scale(centroid - center, k).sqrMagnitude < r2;
                     }
                     if (inside)
                     {

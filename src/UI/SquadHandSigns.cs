@@ -36,6 +36,7 @@ namespace RavenfieldVR.UI
 
         private static HandSign _candidate;
         private static float _candidateSince;
+        private static float _untrackedSince = -1f;
         private static HandSign _given;
 
         /// <summary>
@@ -61,8 +62,20 @@ namespace RavenfieldVR.UI
             }
             if (!rig.Off.Tracked)
             {
-                return; // (a moment out of tracking is no letting go: the held sign ordered again on its return; signs scout, 2026-12-02)
+                // (A moment out of tracking is no letting go: the held sign ordered again on its return; signs scout, 2026-12-02. A long one
+                // is: the hold's clock kept running, and a flat hand back after seconds ordered at once; squad scout.)
+                if (_untrackedSince < 0f)
+                {
+                    _untrackedSince = now;
+                }
+                else if (now - _untrackedSince > 0.25f && _given == HandSign.None)
+                {
+                    _candidate = HandSign.None;
+                    _candidateSince = now;
+                }
+                return;
             }
+            _untrackedSince = -1f;
             HandSign sign = Detect(rig.Off, rig);
             if (sign != _candidate)
             {

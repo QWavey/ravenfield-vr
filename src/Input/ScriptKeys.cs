@@ -351,7 +351,7 @@ namespace RavenfieldVR.Input
             new Rule(ScriptKeyPurpose.Suppressor, "Suppressor", @"suppress|silenc"),
             new Rule(ScriptKeyPurpose.Inspect, "Inspect", @"inspect"),
             new Rule(ScriptKeyPurpose.Skin, "Skin", @"skin|camo"),
-            new Rule(ScriptKeyPurpose.Sprint, "Sprint", @"sprint|dash"),
+            new Rule(ScriptKeyPurpose.Sprint, "Sprint", @"sprint|dash(?!board)"),
             new Rule(ScriptKeyPurpose.Hud, "HUD", @"hud|feed|killcam|minimap|overlay|scoreboard|crosshair|damageindicator"),
         };
 

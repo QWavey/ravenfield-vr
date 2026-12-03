@@ -265,10 +265,22 @@ namespace RavenfieldVR.Net
                     Say("No lobby: " + problem + ".");
                     return;
                 }
-                var transport = new SteamTransport { Accept = id => _lobbies != null && _lobbies.IsMember(id) };
-                NetSession session = NetSession.Host(transport, OwnInfo());
-                session.MaxPlayers = maxPlayers;
-                Begin(session, transport);
+                SteamTransport transport = null;
+                try
+                {
+                    transport = new SteamTransport { Accept = id => _lobbies != null && _lobbies.IsMember(id) };
+                    NetSession session = NetSession.Host(transport, OwnInfo());
+                    session.MaxPlayers = maxPlayers;
+                    Begin(session, transport);
+                }
+                catch (System.Exception e)
+                {
+                    // (Thrown into Steam's callback: the lobby stayed listed with no game behind it; panel scout.)
+                    transport?.Dispose();
+                    _lobbies?.LeaveStale(lobby);
+                    Say("Not hosted: " + e.Message);
+                    return;
+                }
                 _nextDescribe = 0f;
                 Say(friendsOnly ? "Hosting for friends. Invite them, or they join from their friends list." : "Hosting: the game is in the list.");
             }, hidden);
@@ -319,6 +331,7 @@ namespace RavenfieldVR.Net
             }
             End("Joining ...");
             OwnJoin();
+            Invitations.RemoveAll(i => i.Lobby == lobby); // (joined from the overlay, its invitation stayed in the list for a rejoin of a gone game; panel scout)
             _rejoinLobby = lobby;
             _rejoinAddress = null;
             _busy = true;
@@ -345,8 +358,19 @@ namespace RavenfieldVR.Net
                     }
                     return;
                 }
-                var transport = new SteamTransport { Accept = id => _lobbies != null && _lobbies.IsMember(id) };
-                Begin(NetSession.Join(transport, host, OwnInfo()), transport);
+                SteamTransport transport = null;
+                try
+                {
+                    transport = new SteamTransport { Accept = id => _lobbies != null && _lobbies.IsMember(id) };
+                    Begin(NetSession.Join(transport, host, OwnInfo()), transport);
+                }
+                catch (System.Exception e)
+                {
+                    transport?.Dispose();
+                    _lobbies?.LeaveStale(lobby); // (panel scout)
+                    Say("Not joined: " + e.Message);
+                    return;
+                }
                 Say("Joining the host ...");
             });
         }
