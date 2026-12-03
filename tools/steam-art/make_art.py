@@ -13,14 +13,15 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 CLIP = os.path.join(ROOT, "showcase", "clips", "20-trailer-v1.mp4")
+V8 = os.path.join(ROOT, "showcase", "clips", "27-trailer-v8-2min.mp4")
 STEAM_LOGO = r"C:\Program Files (x86)\Steam\appcache\librarycache\636480\logo.png"
 OUT = os.path.join(ROOT, "installer", "art")
 BLUE = (58, 102, 255)
 
 
-def frame(seconds):
-    path = os.path.join(tempfile.gettempdir(), f"rfvr_art_{seconds}.png")
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(seconds), "-i", CLIP, "-frames:v", "1", path], check=True)
+def frame(seconds, clip=CLIP):
+    path = os.path.join(tempfile.gettempdir(), f"rfvr_art_{os.path.basename(clip)}_{seconds}.png")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(seconds), "-i", clip, "-frames:v", "1", path], check=True)
     return Image.open(path).convert("RGB")
 
 
@@ -84,11 +85,10 @@ def shade(im, bottom=0.55, left=0.0):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    desert = frame(8)    # the HK416 in hand, cases in the air
-    coast = frame(20)    # firing over the cover at the coast
+    brass = frame(19, V8)  # the canyon, rifle up, brass flying (the user's pick "D" from options.py)
     canyon = frame(45)   # the rifle shouldered in the canyon
 
-    hero = cover(desert, 3840, 1240, 0.55, 0.45)
+    hero = cover(brass, 3840, 1240, 0.5, 0.6)
     hero = shade(ImageEnhance.Contrast(hero).enhance(1.05), bottom=0.4, left=0.35)  # (Steam lays the logo over its lower left)
     hero.save(os.path.join(OUT, "hero.png"), optimize=True)
 
@@ -103,7 +103,7 @@ def main():
     portrait.alpha_composite(pl, ((600 - pl.width) // 2, 900 - pl.height - 60))
     portrait.convert("RGB").save(os.path.join(OUT, "portrait.png"), optimize=True)
 
-    capsule = shade(cover(coast, 920, 430, 0.62, 0.5), bottom=0.5)
+    capsule = shade(cover(brass, 920, 430, 0.5, 0.6), bottom=0.5)
     cl = logo(64)
     if cl.width > 600:
         cl = cl.resize((600, round(cl.height * 600 / cl.width)), Image.LANCZOS)
