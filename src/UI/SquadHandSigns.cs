@@ -228,7 +228,15 @@ namespace RavenfieldVR.UI
             // refused squeeze gives, not the same buzz (signs scout, 2026-12-01).
             if (ordered)
             {
-                hand.Haptic(0.09f, 150f, 0.6f);
+                // A fist (stay) gets a longer, lower buzz than the flat hand's go, so the two read apart by feel (Tasks 431)
+                if (sign == HandSign.Fist)
+                {
+                    hand.Haptic(0.16f, 70f, 0.6f);
+                }
+                else
+                {
+                    hand.Haptic(0.09f, 150f, 0.6f);
+                }
             }
             else
             {

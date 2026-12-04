@@ -557,7 +557,9 @@ namespace RavenfieldVR.Weapons
             if (!off.GrabHeld)
             {
                 // Let go short of the tray: it hangs from the box, still there to take (it vanished; 255.I3-1).
+                // A light tick as it drops from the fingers, so the letting go is felt as the slip at full length is (Tasks 431)
                 LetBeltHang(off);
+                off.Haptic(0.02f, 120f, 0.3f);
                 return;
             }
             float pull = Vector3.Distance(off.Palm.position + off.Palm.Forward * 0.02f, BeltStartWorld);

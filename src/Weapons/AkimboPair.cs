@@ -627,7 +627,8 @@ namespace RavenfieldVR.Weapons
             prop.Rounds = 0;
             Ammo.MagInserted = true;
             Ammo.MagRounds = rounds;
-            if ((Ammo.SlideLocked || !Ammo.Chambered) && Ammo.MagRounds > 0 && !Ammo.Chambered)
+            bool slam = (Ammo.SlideLocked || !Ammo.Chambered) && Ammo.MagRounds > 0 && !Ammo.Chambered;
+            if (slam)
             {
                 Ammo.SlideLocked = false; // (seated with a push, as a slam: the slide goes home and chambers)
                 Ammo.MagRounds--;
@@ -636,6 +637,11 @@ namespace RavenfieldVR.Weapons
             a.Sync();
             Vector3 at = MagWellB;
             _held.Sounds?.Play(MechSound.MagIn, at);
+            if (slam)
+            {
+                // The slide going home on the push is heard, as SeatB's slam is; once per seat. (Tasks 431)
+                _held.Sounds?.Play(MechSound.SlideForward, at);
+            }
             prop.Destroy();
             _sys.Rig.Off?.Haptic(0.05f, 110f, 0.8f);
             Log.InfoOnce("akimbo-hand:" + Rig.Data.Key, $"{Rig.Data.Key}: akimbo: a magazine of {rounds} pushed into the second pistol by hand.");

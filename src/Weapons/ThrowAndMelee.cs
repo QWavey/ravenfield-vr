@@ -586,6 +586,11 @@ namespace RavenfieldVR.Weapons
                     {
                         // Let go before it came out; or the hand lost tracking (its pose stays where it last was: a jump back
                         // read as a tug), or the grenade went with its body.
+                        if (!off.GrabHeld && off.Tracked && _pinRig != null && _pinRig.GunBody != null)
+                        {
+                            // A light tick as the grip opens before the pin came out: the grab did not take, so the hand feels the reset. (Tasks 431)
+                            off.Haptic(0.01f, 120f, 0.2f);
+                        }
                         _holdingPin = false;
                         off.Role = HandRole.Free;
                     }
@@ -1187,7 +1192,7 @@ namespace RavenfieldVR.Weapons
             return best;
         }
 
-        private static bool Cast(MeleeWeapon melee, Ray ray, float distance, float radius, Vector3 direction)
+        private bool Cast(MeleeWeapon melee, Ray ray, float distance, float radius, Vector3 direction) // (instance: the wall knock below buzzes the hand, Tasks 431)
         {
             melee.SphereCast(ray, radius, distance, GameMeleeMask, out RaycastHit hitWall, out MeleeWeapon.RaycastHitHitbox hitEnemy,
                 out MeleeWeapon.RaycastHitHitbox hitAlly, out RaycastHit hitVehicle);
@@ -1222,6 +1227,13 @@ namespace RavenfieldVR.Weapons
                 if (destructible != null)
                 {
                     melee.HitDestructible(direction, hitWall, destructible);
+                }
+                if (body == null && destructible == null && Time.unscaledTime - _lastHit > 0.28f)
+                {
+                    // A blade stopped by plain wall gets one short dull knock, so the stop is felt rather than read as a miss; once per
+                    // stop, not every frame of the swing (Tasks 431).
+                    _sys.Rig.Dominant.Haptic(0.03f, 90f, 0.5f);
+                    _lastHit = Time.unscaledTime;
                 }
                 return body != null || destructible != null;
             }

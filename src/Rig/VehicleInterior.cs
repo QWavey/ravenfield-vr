@@ -915,6 +915,17 @@ namespace RavenfieldVR.Rig
                         }
                     }
                 }
+                else if (_lastSeat == null && raw != null && _rig != null)
+                {
+                    // A seat taken by the game's Use button (touch entry buzzes already): one soft tick in each tracked hand (Tasks 431).
+                    foreach (VRHand sitHand in _rig.Hands)
+                    {
+                        if (sitHand != null && sitHand.Tracked)
+                        {
+                            sitHand.Haptic(0.03f, 90f, 0.4f);
+                        }
+                    }
+                }
                 _lastSeat = raw;
                 _wanted = false;
                 _hatchFrames = 0; // (the seat left at the first of the hatch's three frames: the rest threw him out of the next seat)

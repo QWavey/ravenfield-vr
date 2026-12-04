@@ -107,6 +107,7 @@ namespace RavenfieldVR.Weapons
             }
             gun.EquipSubWeapon(_launcherReturn.Value);
             _launcherReturn = null;
+            _sys.Rig.Dominant.Haptic(0.02f, 150f, 0.3f); // the gun is back on the rifle: one tick in the gun hand, once per return, not per frame (Tasks 431)
         }
 
         /// <summary>Lights and lasers per weapon type: 0 off, 1 laser, 2 light, 3 both (as the support hand's trigger left them).</summary>
