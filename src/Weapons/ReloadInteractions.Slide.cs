@@ -531,6 +531,12 @@ namespace RavenfieldVR.Weapons
                     off.Haptic(0.04f, 120f, 0.3f + 0.3f * slam);
                     _sys.Rig.Dominant.Haptic(0.04f, 120f, 0.5f * slam);
                 }
+                else
+                {
+                    // Let go onto its catch (an empty magazine): it settled there in silence. A quiet click and a light pulse (idea scout).
+                    _held.Sounds.Play(MechSound.SlideBack, RackPointWorld, 0.3f);
+                    off.Haptic(0.02f, 120f, 0.25f);
+                }
             }
             else if (Fraction > 0.15f)
             {
