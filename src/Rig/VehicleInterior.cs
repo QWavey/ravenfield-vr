@@ -2560,7 +2560,12 @@ namespace RavenfieldVR.Rig
                         {
                             // The steering wheel: a third of a turn each way is full lock. Clockwise from the seat (its top to the right)
                             // grows the rim angle and steers right, the car input's positive.
+                            bool atLockBefore = Mathf.Abs(_steerTurned) >= 119.5f;
                             _steerTurned = Mathf.Clamp(_steerTurned + turned, -120f, 120f);
+                            if (!atLockBefore && Mathf.Abs(_steerTurned) >= 119.5f)
+                            {
+                                hand.Haptic(0.03f, 90f, 0.5f); // (the wheel met its stop: felt in the hand turning it; Tasks 430)
+                            }
                             VehicleInput.WheelSteer = _steerTurned / 120f;
                         }
                         else
