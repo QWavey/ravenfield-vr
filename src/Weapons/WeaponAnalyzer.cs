@@ -844,7 +844,9 @@ namespace RavenfieldVR.Weapons
                 Transform slide = WeaponRig.Resolve(root, d.SlidePath);
                 float forward = Vector3.Dot(d.RackPoint - d.GripPoint, d.AimAxis);
                 float toSupport = Mathf.Abs(Vector3.Dot(d.RackPoint - d.SupportPoint, d.AimAxis));
-                if (slide != null && PumpName.IsMatch(slide.name) || forward >= 0.12f && toSupport <= 0.16f)
+                // (Clear margins only, from the exported shotguns: forends at 22, 25.5 and 38 cm ahead of the grip, the M1014's bolt
+                // handle at 17 and the M500's pump at 16.5; between the two the name decides, else the earlier rule.)
+                if (slide != null && PumpName.IsMatch(slide.name) || forward >= 0.20f && toSupport <= 0.16f)
                 {
                     d.CyclesByHand = true;
                     why = $"its moving part{(slide != null ? $" '{slide.name}'" : "")} is the forend, {forward * 100f:0} cm ahead of the grip";
