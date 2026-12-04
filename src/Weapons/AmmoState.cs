@@ -301,7 +301,9 @@ namespace RavenfieldVR.Weapons
             AdoptWeaponAmmo();
         }
 
-        public int Capacity => Mathf.Max(1, Weapon.configuration.ammo);
+        // (A fire-mode variant's room is the physical gun's, as its count is: its own ammo setting could overfill or refuse the shared tube;
+        // shell scout, 2026-12-04.)
+        public int Capacity => Shared ? MagazineOf.Capacity : Mathf.Max(1, Weapon.configuration.ammo);
 
         /// <summary>
         /// Rounds the magazine or tube still takes. Without chamber +1 the chambered round counts in the capacity: shells and
