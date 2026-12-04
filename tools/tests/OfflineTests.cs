@@ -1562,6 +1562,14 @@ namespace RavenfieldVR.Tests
                 Check(Section(0.0095f, 0.057f, 0.0095f) && Section(0.011f, 0.031f, 0.0105f), "Round section: a rifle's round and a pistol's are round across");
                 Check(!Section(0.012f, 0.035f, 0.003f) && !Section(0.004f, 0.03f, 0.012f), "Round section: a follower plate and a magazine lip are flat");
             }
+            System.Reflection.MethodInfo tilted = mod.GetType("RavenfieldVR.Weapons.Casings")?.GetMethod("TiltedRoundShaped", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            Check(tilted != null, "Tilted round: TiltedRoundShaped found");
+            if (tilted != null)
+            {
+                bool Tilted(float x, float y, float z) => (bool)tilted.Invoke(null, new object[] { new UnityEngine.Vector3(x, y, z) });
+                Check(Tilted(0.0137f, 0.0351f, 0.0235f), "Tilted round: the FNX-45's .45 round lying nose up in its magazine");
+                Check(!Tilted(0.023f, 0.096f, 0.196f) && !Tilted(0.03f, 0.035f, 0.03f), "Tilted round: a magazine and a cube are not");
+            }
         }
 
         /// <summary>

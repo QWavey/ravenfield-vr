@@ -263,6 +263,18 @@ namespace RavenfieldVR.Weapons
             return middle > 0f && shortest >= middle * 0.5f;
         }
 
+        /// <summary>
+        /// A round named so, measured by its box while it lies tilted in the magazine as pistol rounds do: the FNX-45's 'Bullet .45 Auto'
+        /// (3.2 cm long, 1.2 across, nose up about 20 degrees) has a 3.5 x 2.35 x 1.4 cm box and failed the slim-box test, so the
+        /// follower beside it was taken. Up to 2.8 cm across its tilt, still clearly longer than that. Pure: the offline tests check it.
+        /// </summary>
+        internal static bool TiltedRoundShaped(Vector3 size)
+        {
+            float a = Mathf.Abs(size.x), b = Mathf.Abs(size.y), c = Mathf.Abs(size.z);
+            float longest = Mathf.Max(a, Mathf.Max(b, c)), shortest = Mathf.Min(a, Mathf.Min(b, c)), middle = a + b + c - longest - shortest;
+            return shortest > 0.004f && shortest < 0.016f && middle < 0.028f && longest >= middle * 1.3f && longest < 0.09f;
+        }
+
         private static OwnShell FindOwnRound(WeaponRig rig, string key)
         {
             var places = new List<Transform>();
@@ -315,7 +327,7 @@ namespace RavenfieldVR.Weapons
                         Vector3 size = Vector3.Scale(m.bounds.size, lossy);
                         bool named = RoundPieceName.IsMatch(f.name) || RoundPieceName.IsMatch(m.name);
                         // (On the bolt only one named as a round: its carrier's small pieces are round-shaped too.)
-                        if (!MagazineProp.RoundShaped(size) || i >= fromMagazine && !named
+                        if (!(MagazineProp.RoundShaped(size) || named && TiltedRoundShaped(size)) || i >= fromMagazine && !named
                             || !named && (NotRoundPieceName.IsMatch(f.name) || NotRoundPieceName.IsMatch(m.name) || !RoundSection(size)))
                         {
                             continue;
@@ -1256,7 +1268,7 @@ namespace RavenfieldVR.Weapons
         /// </summary>
         public static void ShowChamber(HeldWeapon held, bool show, bool live)
         {
-            show &= held != null && Ejects(held) && held.ActiveRig.GunBody != null;
+            show &= held != null && (Ejects(held) || held.ActiveRig != null && FiresCartridges(held.ActiveRig.Data)) && held.ActiveRig.GunBody != null; // (as Eject: review)
             if (held != null)
             {
                 held.ChamberShownByMod = show;

@@ -278,14 +278,15 @@ namespace RavenfieldVR.Weapons
         internal bool KnobLockedAlone => Rig.Bolt == null && Rig.Slide != null && (Rig.Data.CarveHandle || Rig.Data.AddedHandle) && Reload != null
                                          && (ActiveAmmo ?? Ammo) is AmmoState a && a.SlideLocked && ReferenceEquals(ActiveRig, Rig);
 
+        /// <summary>The slide hangs under the handle part (moved with it), so its own offset is taken off the handle's.</summary>
+        private bool SlideRidesHandle => Rig.Handle != null && Rig.Slide != null && Rig.Slide != Rig.Handle && Rig.Slide.IsChildOf(Rig.Handle);
+
         /// <summary>
         /// Locked open with a charging handle of its own (an M4's T): the T is drawn home (ApplyPartOverrides) while the carrier
         /// waits back on its catch, so the grab zone and the stroke start at the T. They started 7.5 cm behind it with the carrier,
         /// so after the last round the T was hardly in reach, the sight switch or the magnifier took the grab, and a rack that did
         /// start drew the T jumping back out of the hand (user, 2026-10-20: "some m4a1 racks got unrackable again"; rack hunt).
         /// </summary>
-        /// <summary>The slide hangs under the handle part (moved with it), so its own offset is taken off the handle's.</summary>
-        private bool SlideRidesHandle => Rig.Handle != null && Rig.Slide != null && Rig.Slide != Rig.Handle && Rig.Slide.IsChildOf(Rig.Handle);
 
         internal bool HandleLockedAlone => Rig.Handle != null && !Rig.Data.HandleCycles && !BoltLockedAlone && !KnobLockedAlone && Reload != null
                                            && (ActiveAmmo ?? Ammo) is AmmoState a && a.SlideLocked && ReferenceEquals(ActiveRig, Rig);

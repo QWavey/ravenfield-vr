@@ -748,7 +748,6 @@ namespace RavenfieldVR.Weapons
                 Guarded(d, "slide companions", () => FindSlideCompanions(d, all, index, root, gunBody, sampler, gunIdle));
                 Guarded(d, "bolt beside handle", () => BoltBesideHandle(d, root, sampler, gunIdle));
                 Guarded(d, "bolt behind pump", () => BoltBehindPump(d, all, index, root, gunBody, armRelated, sampler, gunIdle));
-                Guarded(d, "pump or self-loader", () => ShellGunCycling(d, root, w)); // after the moving part and the hands are known
                 Guarded(d, "reload rounds", () => CollectReloadRounds(d, all, index, root, gunBody, muzzle, armRelated, gunBones, sampler, gunIdle)); // after every part is chosen
                 Guarded(d, "parked ammo", () => ParkedAmmo(d, w, all, root, gunBody, muzzle, armRelated, gunBones, sampler, gunIdle));
                 // Last: only where the hands go. Run right after the hands, the moved grip point changed the rules that measure
@@ -759,6 +758,7 @@ namespace RavenfieldVR.Weapons
                     d.GripCurls = FingerCurls(handR, sampler);
                     d.SupportCurls = FingerCurls(handL, sampler);
                 });
+                Guarded(d, "pump or self-loader", () => ShellGunCycling(d, root)); // after the moving part and the hands' final places (review)
                 Guarded(d, "arm chains", () =>
                 {
                     d.ArmRight = ArmChainOf(root, handR, handL, armBones, sampler, gunIdle, d);
@@ -815,12 +815,12 @@ namespace RavenfieldVR.Weapons
 
         /// <summary>Pump shotguns by name, for a tube gun whose moving part does not tell (no part found, or between forend and bolt).</summary>
         private static readonly Regex PumpGunName = new Regex(
-            @"pump|(?<![0-9])870|(?<![a-z0-9])m ?500|(?<![a-z0-9])m ?590|mossberg ?5|super ?nova|(?<![a-z])nova(?![a-z])|ks-?23|m1897|trench|ithaca|model ?37|toz-?194|(?<![a-z])ksg|dp-?12|(?<![a-z])fp-?6|(?<![a-z])m ?37",
+            @"pump|(?<![0-9])870(?![0-9])|(?<![a-z0-9])m ?500(?![0-9])|(?<![a-z0-9])m ?590(?![0-9])|mossberg ?5|(?<![a-z])(super ?)?nova(?![a-z])|(?<![a-z])ks-?23|m1897|trench ?gun|ithaca|model ?37|toz-?194|(?<![a-z])ksg(?![a-z])|(?<![a-z])dp-?12|(?<![a-z])fp-?6(?![0-9])",
             RegexOptions.IgnoreCase);
 
         /// <summary>Self-loading shotguns by name (a tube or a box), for the same undecided case.</summary>
         private static readonly Regex SelfLoadingShotgunName = new Regex(
-            @"m1014|(?<![a-z])m4 ?super|super ?90|benelli ?m4|saiga|(?<![a-z])aa-?12|usas|vepr|m2 ?super|(?<![a-z])sps|(?<![a-z])mps|jackhammer|(?<![a-z])srm|1216|(?<![a-z])fx-?12",
+            @"m1014|(?<![a-z])m4 ?super|super ?90|benelli ?m4|saiga|(?<![a-z])aa-?12(?![0-9])|(?<![a-z])usas|vepr ?12|m2 ?super|jackhammer|(?<![a-z])srm ?1216",
             RegexOptions.IgnoreCase);
 
         /// <summary>
@@ -830,7 +830,7 @@ namespace RavenfieldVR.Weapons
         /// for a self-loader (its forend sprang home and never stayed back): the user's "some shotguns dont rack, some dont go back"
         /// (2026-12-04). The part decides; the name decides when the part does not; else the earlier rule stands.
         /// </summary>
-        private static void ShellGunCycling(WeaponRigData d, Transform root, Weapon w)
+        private static void ShellGunCycling(WeaponRigData d, Transform root)
         {
             if (d.Action != ActionType.ShellFed || d.Handgun || d.EnBloc)
             {

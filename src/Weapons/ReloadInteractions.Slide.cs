@@ -296,6 +296,13 @@ namespace RavenfieldVR.Weapons
             _rackMoved |= Mathf.Abs(pull) > 0.006f;
             float fraction = Mathf.Clamp01(_rackBase + pull / StrokeLength);
             _strokeOut |= fraction > 0.25f;
+            if (_rackFromBoltLock && fraction >= 0.8f)
+            {
+                // Pulled to the back from the bolt catch, the carrier comes off its catch and rides with the handle from here: a rack
+                // like any other. Ridden home by the hand it chambers; it stayed on the catch and nothing was chambered, as EndRack took
+                // it for one let go short of the back (rack scout, 2026-12-04: part of "some dont rack").
+                _rackFromBoltLock = false;
+            }
             _held.SlideOffset = fraction * Travel;
             if (HandDriven && fraction > 0.1f)
             {
@@ -459,6 +466,12 @@ namespace RavenfieldVR.Weapons
                 // closing (a tenth of the travel): let go between the two, a chambered pump counted as open and clicked.
                 Ammo.BoltOpen = _held.SlideOffset > Travel * 0.1f;
                 Ammo.BoltLeftAt = Ammo.BoltOpen ? Fraction : 0f;
+                if (!Ammo.BoltOpen)
+                {
+                    // Let go within the first tenth: it is shut, so it is drawn shut. It stayed drawn a few millimetres back, and the
+                    // next grab skipped the lift and snapped a turning bolt's handle up (rack scout, 2026-12-04).
+                    _held.SlideOffset = 0f;
+                }
                 _returning = false;
                 if (_turningDown)
                 {
