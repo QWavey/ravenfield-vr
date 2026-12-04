@@ -821,6 +821,10 @@ namespace RavenfieldVR.Weapons
         /// </summary>
         private void ApplyBoltTurn(WeaponRigData d, float slideShare, float handle)
         {
+            if (d.LeverTurns)
+            {
+                return; // (a lever is turned by TurnLever on the same part: the bolt lift wrote its rotation too; review)
+            }
             float angle = Reload != null ? BoltTurn * ReloadInteractions.BoltLiftAngle * Reload.BoltLiftSign : 0f;
             bool turned = Mathf.Abs(angle) > 0.05f;
             if (!turned && !_boltTurned)

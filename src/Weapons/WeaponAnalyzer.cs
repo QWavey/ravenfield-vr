@@ -835,7 +835,9 @@ namespace RavenfieldVR.Weapons
             }
             float turn = sampler.ReloadRotMax[i], moved = sampler.ReloadMax[i];
             bool under = Vector3.Dot(d.RackPoint - d.MuzzlePoint, d.Up) < -0.01f;
-            if (turn < 25f || moved > 0.04f || !(LeverName.IsMatch(slide.name) || under) || sampler.ReloadRotAxis[i].sqrMagnitude < 1e-6f)
+            if (turn < 25f || moved > 0.04f || !(LeverName.IsMatch(slide.name) || under) || sampler.ReloadRotAxis[i].sqrMagnitude < 1e-6f
+                // A lever's pin lies across the gun; a bolt rolling in place or a cylinder turns about the bore (review, 2026-12-04).
+                || Mathf.Abs(Vector3.Dot(sampler.ReloadRotAxis[i].normalized, d.AimAxis.normalized)) > 0.5f)
             {
                 return;
             }
