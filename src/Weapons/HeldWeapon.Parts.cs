@@ -22,7 +22,9 @@ namespace RavenfieldVR.Weapons
             // release while the pump stayed back (2026-10-19, ARS M500: handleTravel 7.5 cm, slideTravel 12.4 cm).
             bool heldOpenByHand = ActiveAmmo != null && ActiveAmmo.BoltOpen && !ActiveAmmo.SlideLocked;
             // (An operating rod, HandleCycles, is no such handle: it stays back with the bolt.)
-            float handle = Reload != null && !Reload.IsRacking && !heldOpenByHand && !d.HandleCycles
+            // (Springing home it rides with the carrier, as the carrier pushes it: it was home in one frame while the carrier ran 7.5 cm
+            // after it; charging-handle scout, 2026-12-04.)
+            float handle = Reload != null && !Reload.IsRacking && !Reload.IsReturning && !heldOpenByHand && !d.HandleCycles
                            && (Rig.Handle != null || (d.CarveHandle || d.AddedHandle) && d.SlidePath != null) ? 0f : fraction;
             // Locked open with the bolt under the racked handle: the handle home (or where the hand has it), the bolt back.
             bool boltAlone = BoltLockedAlone;

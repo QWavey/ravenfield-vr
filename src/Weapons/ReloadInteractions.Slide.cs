@@ -56,6 +56,9 @@ namespace RavenfieldVR.Weapons
         /// <summary>A hand is working the slide, bolt or handle right now.</summary>
         internal bool IsRacking => _racking;
 
+        /// <summary>The slide or carrier springing home after the hand let go (not on its catch).</summary>
+        internal bool IsReturning => _returning;
+
         /// <summary>The rack in progress started with the bolt locked back and its handle at home (an AR's, a CZ Bren 2's knob).</summary>
         internal bool RackFromLock => _racking && _rackFromBoltLock;
 
