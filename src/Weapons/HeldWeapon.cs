@@ -843,9 +843,15 @@ namespace RavenfieldVR.Weapons
                 // (Or a few centimetres off it looking the same way: the CZ Bren 2 BR Assault's scope camera sits off its line, and its
                 // lens never showed: "the scope there doesnt work", the user, 2026-11-14. A camera flipped out with a magnifier looks
                 // aside and stays off.)
-                bool cameraOnLine = cam == null || sight == null || OffSightLine(sight, cam.transform.position) < 0.015f
-                                    || OffSightLine(sight, cam.transform.position) < 0.06f
-                                    && Vector3.Dot(cam.transform.forward, Rig.DirToWorld(sight.EyeDirection).normalized) > 0.95f;
+                // (The camera's distance off the sight line is worked out once a frame, not up to three times. Tasks 433)
+                bool cameraOnLine = cam == null || sight == null;
+                if (!cameraOnLine)
+                {
+                    float camOff = OffSightLine(sight, cam.transform.position);
+                    cameraOnLine = camOff < 0.015f
+                                   || camOff < 0.06f
+                                   && Vector3.Dot(cam.transform.forward, Rig.DirToWorld(sight.EyeDirection).normalized) > 0.95f;
+                }
                 foreach (Renderer r in _scopeLenses)
                 {
                     if (r == null)

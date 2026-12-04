@@ -144,6 +144,17 @@ namespace RavenfieldVR.Weapons
 
         private static readonly Dictionary<string, OwnShell> OwnRounds = new Dictionary<string, OwnShell>();
         private static readonly Dictionary<string, OwnShell> OwnCases = new Dictionary<string, OwnShell>();
+        // A keyless gun's key is built once per id, not every frame of a press check (Tasks 433)
+        private static readonly Dictionary<int, string> FallbackKeys = new Dictionary<int, string>();
+        private static string FallbackKey(int id)
+        {
+            if (!FallbackKeys.TryGetValue(id, out string key))
+            {
+                key = "#" + id;
+                FallbackKeys[id] = key;
+            }
+            return key;
+        }
 
         /// <summary>
         /// A gun where no own round (or shell) was found: looked for again after 15 s, four times at most. Kept as none for good, one look made
@@ -193,7 +204,7 @@ namespace RavenfieldVR.Weapons
         /// </summary>
         private static OwnShell OwnRoundOf(WeaponRig rig, bool live)
         {
-            string key = rig.Data.Key ?? "#" + rig.GunBody.GetInstanceID();
+            string key = rig.Data.Key ?? FallbackKey(rig.GunBody.GetInstanceID()); // (built once per gun, not every frame of a press check; Tasks 433)
             Dictionary<string, OwnShell> cache = live ? OwnRounds : OwnCases;
             // (None cached: kept where the round was found and only its case could not be made (no use cutting it again every shot), else
             // looked for again a few times.)
@@ -624,7 +635,7 @@ namespace RavenfieldVR.Weapons
                 return null;
             }
             bool fromPart = rig.Magazine != null && WeaponAnalyzer.ShellSized(rig.Data.AnalysedMagBounds); // (the analysed box, as KindOf: a copy's box classed it a shell gun and missed its own shell; round scout)
-            string key = rig.Data.Key ?? "#" + (rig.Magazine != null ? rig.Magazine : rig.GunBody).GetInstanceID(); // (no key: its own part's; scout)
+            string key = rig.Data.Key ?? FallbackKey((rig.Magazine != null ? rig.Magazine : rig.GunBody).GetInstanceID()); // (built once per gun, not every frame of a press check; Tasks 433) // (no key: its own part's; scout)
             if (OwnShells.TryGetValue(key, out OwnShell known) && (known != null ? known.Mesh != null : !LookAgain(NoneFoundShell, key)))
             {
                 return known; // (made again when a content reload destroyed its mesh; none found looked for again a few times)

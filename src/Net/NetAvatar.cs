@@ -1230,7 +1230,9 @@ namespace RavenfieldVR.Net
                     // fresh; remote visuals scout, 2026-11-12). The next life starts from its own first word.
                     p.Heard = -10f;
                 }
-                if (!Usable(kv.Value, out Actor _, out Pose _) && p.Eased)
+                // (One Usable check for the two tests below: nothing it reads changes between them.) (Tasks 433)
+                bool usable = Usable(kv.Value, out Actor _, out Pose _);
+                if (!usable && p.Eased)
                 {
                     // (No pose told any more: the soldier's arms are his own again, with a gun or without.)
                     p.Eased = false;
@@ -1253,7 +1255,7 @@ namespace RavenfieldVR.Net
                         }
                     }
                 }
-                if (!Usable(kv.Value, out Actor _, out Pose _) || !p.Is(HasGun))
+                if (!usable || !p.Is(HasGun))
                 {
                     if (p.Model != null)
                     {

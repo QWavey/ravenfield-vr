@@ -921,6 +921,9 @@ namespace RavenfieldVR.Weapons
             }
         }
 
+        /// <summary>The gun last said OVERHEATED of: its log line is built once a gun, not every frame the trigger is held (Tasks 433).</summary>
+        private Weapon _overheatLogged;
+
         /// <summary>
         /// A trigger pulled on a gun too hot to fire: the game's Fire returns before anything is asked, so the pull did nothing at all, and the
         /// flat game's heat bar is no part of VR.
@@ -931,7 +934,11 @@ namespace RavenfieldVR.Weapons
             if (w != null && w.isOverheating && VRInput.GetPressed(DigitalAction.Fire, VRInput.GunHand) && !VRGameInput.GunInputBlocked)
             {
                 FlashMessage("OVERHEATED");
-                Log.InfoOnce("overheated:" + w.name, $"{w.name}: trigger pulled while overheated.");
+                if (w != _overheatLogged) // (the key and text built once per gun, not each frame; Tasks 433)
+                {
+                    _overheatLogged = w;
+                    Log.InfoOnce("overheated:" + w.name, $"{w.name}: trigger pulled while overheated.");
+                }
                 Rig.Dominant.Haptic(0.01f, 250f, 0.25f);
             }
         }
