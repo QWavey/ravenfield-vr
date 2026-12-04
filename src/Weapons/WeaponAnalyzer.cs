@@ -845,6 +845,14 @@ namespace RavenfieldVR.Weapons
             d.LeverAxis = sampler.ReloadRotAxis[i].normalized;
             d.LeverAngle = Mathf.Min(turn, 75f);
             Vector3 pivot = sampler.RelIdle[i].position;
+            // Its pin, where the origin swings round with the lever (up to 4 cm here): turned about its origin it swung about the wrong
+            // point (review, 2026-12-04).
+            if (CranePin(sampler, i, d.LeverAxis, out Vector3 pin))
+            {
+                pivot = pin;
+                d.LeverPinApart = true;
+                d.LeverPivot = pin;
+            }
             Vector3 swept = pivot + Quaternion.AngleAxis(d.LeverAngle, d.LeverAxis) * (d.RackPoint - pivot);
             if ((swept - d.RackPoint).sqrMagnitude > 0.02f * 0.02f)
             {

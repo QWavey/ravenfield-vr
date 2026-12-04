@@ -358,6 +358,7 @@ namespace RavenfieldVR.Weapons
             Swing(Rig.HingeCatch, d.HingeCatchAxis, d.HingeCatchAngle, ref _catchRestLocal, ref _catchOverridden);
         }
 
+        private Vector3 _leverRestPos;
         private Vector3 _hingeRestPos;
         private bool _hingePosKept;
 
@@ -408,6 +409,10 @@ namespace RavenfieldVR.Weapons
                 if (_leverOverridden)
                 {
                     part.localRotation = _leverRest;
+                    if (d.LeverPinApart)
+                    {
+                        part.localPosition = _leverRestPos;
+                    }
                     _leverOverridden = false;
                 }
                 return;
@@ -415,11 +420,21 @@ namespace RavenfieldVR.Weapons
             if (!_leverOverridden)
             {
                 _leverRest = part.localRotation;
+                _leverRestPos = part.localPosition;
                 _leverOverridden = true;
             }
             Vector3 axisWorld = Rig.DirToWorld(d.LeverAxis);
             Vector3 axisLocal = part.parent != null ? part.parent.InverseTransformDirection(axisWorld) : axisWorld;
             part.localRotation = Quaternion.AngleAxis(d.LeverAngle * share, axisLocal) * _leverRest;
+            if (d.LeverPinApart)
+            {
+                // Its place turned about the pin with it (as a crane's, SwingAboutPin).
+                Transform parent = part.parent;
+                Vector3 restWorld = parent != null ? parent.TransformPoint(_leverRestPos) : _leverRestPos;
+                Vector3 pinWorld = Rig.ToWorld(d.LeverPivot);
+                Vector3 world = pinWorld + Quaternion.AngleAxis(d.LeverAngle * share, axisWorld) * (restWorld - pinWorld);
+                part.localPosition = parent != null ? parent.InverseTransformPoint(world) : world;
+            }
         }
 
         private void Swing(Transform part, Vector3 axis, float angle, ref Quaternion rest, ref bool overridden)

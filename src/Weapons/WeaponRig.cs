@@ -261,6 +261,9 @@ namespace RavenfieldVR.Weapons
         public bool LeverTurns;
         public Vector3 LeverAxis;
         public float LeverAngle;
+        /// <summary>The lever's pin when it lies apart from the lever's origin (solved as a crane's): the lever's place turns about it too.</summary>
+        public bool LeverPinApart;
+        public Vector3 LeverPivot;
 
         /// <summary>How far behind the barrel's end the game's muzzle transform sits (m), where it sits inside the gun: the QJB201's, 57 cm. 0 for nearly every gun.</summary>
         public float MuzzleInside;

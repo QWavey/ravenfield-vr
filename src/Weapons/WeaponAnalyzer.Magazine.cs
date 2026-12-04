@@ -1038,7 +1038,11 @@ namespace RavenfieldVR.Weapons
                     // Its stroke is the carrier's whole travel: an AR's handle draws the carrier all the way back.
                     d.HandlePath = WeaponRig.PathOf(root, holder);
                     d.HandleRestLocal = sampler.IdleLocalPosition(holder);
-                    d.HandleTravel = d.SlideTravel.sqrMagnitude > 1e-8f ? d.SlideTravel : -d.AimAxis * 0.075f;
+                    if (d.SlideTravel.sqrMagnitude < 0.02f * 0.02f)
+            {
+                d.SlideTravel = -d.AimAxis * 0.075f; // (the carrier rides the bar: with no travel of its own it stood still as the bar came back; review)
+            }
+            d.HandleTravel = d.SlideTravel;
                     d.RackPoint = own.center - d.AimAxis * Mathf.Abs(Vector3.Dot(own.extents, aimAbs)) * 0.85f;
                     d.SlideMethod += $" (the charging handle is '{holder.name}', the slide's holder: comes back whole)";
                     return;
