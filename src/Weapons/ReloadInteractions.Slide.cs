@@ -214,8 +214,10 @@ namespace RavenfieldVR.Weapons
         /// <summary>A pump at the handguard: holding it is also the support grip, so both hands aim while pumping.</summary>
         // A shotgun's pump up to 22 cm from the support point (one analysed as a charging handle is taken at its back end:
         // the R870 CQC's and the ARS M500's could not be worked from the pump; user, 2026-10-16).
+        // (A tube gun's forend up to 30 cm from the support point: the ARS M500's rack point lies 25.5 cm from it, and it was no pump,
+        // no pumping by the trigger, its forend taken as a bolt; pump scout, 2026-12-04.)
         private bool IsPump => Data.CyclesByHand && GripData.HasSupportPoint && !GripData.IsPistol
-                               && Vector3.Distance(Rig.ToWorld(Data.RackPoint), GripRig.ToWorld(GripData.SupportPoint)) < (Data.Action == ActionType.ShellFed ? 0.22f : 0.15f);
+                               && Vector3.Distance(Rig.ToWorld(Data.RackPoint), GripRig.ToWorld(GripData.SupportPoint)) < (Data.Action == ActionType.ShellFed ? 0.30f : 0.15f);
 
         private void BeginRack(VRHand off)
         {
