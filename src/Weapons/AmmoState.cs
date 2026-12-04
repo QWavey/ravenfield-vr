@@ -118,12 +118,60 @@ namespace RavenfieldVR.Weapons
             }
         }
         private bool _slideLocked;
-        /// <summary>Break-action / revolver: open for loading (cannot fire).</summary>
-        public bool Open;
-        /// <summary>How far along its stroke a bolt, pump or lever was left open by hand (0: all the way, a gun put down open).</summary>
-        public float BoltLeftAt;
-        /// <summary>A round put by hand into the open action (ChamberByHand): the action is back already, closing it keeps that round.</summary>
-        public bool ChamberedOpen;
+        /// <summary>Break-action / revolver: open for loading (cannot fire). Shared with a fire-mode variant (one gun): its own, the variant fired from an open action, kept a
+        /// hand-chambered round to itself, drew a half-open bolt shut (fire-mode scout, 2026-12-04).</summary>
+        public bool Open
+        {
+            get => Shared ? MagazineOf.Open : _open;
+            set
+            {
+                if (Shared)
+                {
+                    MagazineOf.Open = value;
+                }
+                else
+                {
+                    _open = value;
+                }
+            }
+        }
+        private bool _open;
+        /// <summary>How far along its stroke a bolt, pump or lever was left open by hand (0: all the way, a gun put down open). Shared with a fire-mode variant (one gun): its own, the variant fired from an open action, kept a
+        /// hand-chambered round to itself, drew a half-open bolt shut (fire-mode scout, 2026-12-04).</summary>
+        public float BoltLeftAt
+        {
+            get => Shared ? MagazineOf.BoltLeftAt : _boltLeftAt;
+            set
+            {
+                if (Shared)
+                {
+                    MagazineOf.BoltLeftAt = value;
+                }
+                else
+                {
+                    _boltLeftAt = value;
+                }
+            }
+        }
+        private float _boltLeftAt;
+        /// <summary>A round put by hand into the open action (ChamberByHand): the action is back already, closing it keeps that round. Shared with a fire-mode variant (one gun): its own, the variant fired from an open action, kept a
+        /// hand-chambered round to itself, drew a half-open bolt shut (fire-mode scout, 2026-12-04).</summary>
+        public bool ChamberedOpen
+        {
+            get => Shared ? MagazineOf.ChamberedOpen : _chamberedOpen;
+            set
+            {
+                if (Shared)
+                {
+                    MagazineOf.ChamberedOpen = value;
+                }
+                else
+                {
+                    _chamberedOpen = value;
+                }
+            }
+        }
+        private bool _chamberedOpen;
         /// <summary>Bolt / pump / lever left open by hand (manual actions do not spring shut).</summary>
         public bool BoltOpen
         {
@@ -225,8 +273,24 @@ namespace RavenfieldVR.Weapons
             }
         }
         private bool _spentInChamber;
-        /// <summary>Break-action / revolver: fired cases still in the chambers (they fall out when it is opened).</summary>
-        public int SpentCases;
+        /// <summary>Break-action / revolver: fired cases still in the chambers (they fall out when it is opened). Shared with a fire-mode variant (one gun): its own, the variant fired from an open action, kept a
+        /// hand-chambered round to itself, drew a half-open bolt shut (fire-mode scout, 2026-12-04).</summary>
+        public int SpentCases
+        {
+            get => Shared ? MagazineOf.SpentCases : _spentCases;
+            set
+            {
+                if (Shared)
+                {
+                    MagazineOf.SpentCases = value;
+                }
+                else
+                {
+                    _spentCases = value;
+                }
+            }
+        }
+        private int _spentCases;
 
         private int _expectedAmmo;
 
@@ -285,14 +349,45 @@ namespace RavenfieldVR.Weapons
         /// </summary>
         public int ShownSpare => InfiniteSpare ? -1 : Mathf.Max(0, SpareAmmo);
 
-        /// <summary>The trigger pull that sent the slide forward does not also fire: held until the trigger is let go.</summary>
-        public bool HoldFireUntilTriggerUp;
+        /// <summary>The trigger pull that sent the slide forward does not also fire: held until the trigger is let go. Shared with a fire-mode variant (one gun): its own, the variant fired from an open action, kept a
+        /// hand-chambered round to itself, drew a half-open bolt shut (fire-mode scout, 2026-12-04).</summary>
+        public bool HoldFireUntilTriggerUp
+        {
+            get => Shared ? MagazineOf.HoldFireUntilTriggerUp : _holdFireUntilTriggerUp;
+            set
+            {
+                if (Shared)
+                {
+                    MagazineOf.HoldFireUntilTriggerUp = value;
+                }
+                else
+                {
+                    _holdFireUntilTriggerUp = value;
+                }
+            }
+        }
+        private bool _holdFireUntilTriggerUp;
 
         /// <summary>
         /// Until when a hand-worked action (a pump, a bolt) counts as on its way: renewed by each frame of a stroke past its closing line,
         /// so it ends by itself however the stroke ends (let go, dropped, switched).
         /// </summary>
-        public float ActionMovingUntil = -1f;
+        public float ActionMovingUntil
+        {
+            get => Shared ? MagazineOf.ActionMovingUntil : _actionMovingUntil;
+            set
+            {
+                if (Shared)
+                {
+                    MagazineOf.ActionMovingUntil = value;
+                }
+                else
+                {
+                    _actionMovingUntil = value;
+                }
+            }
+        }
+        private float _actionMovingUntil = -1f; // (shared with a fire-mode variant as the chamber is: fire-mode scout, 2026-12-04)
 
         /// <summary>Whether the trigger can drop the hammer on a round right now.</summary>
         public bool CanFire
