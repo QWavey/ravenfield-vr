@@ -307,6 +307,11 @@ namespace RavenfieldVR.Weapons
                 {
                     VRInput.Consume(DigitalAction.Grab, off.Side);
                 }
+                if (off.Tracked)
+                {
+                    _held.Sounds?.Play(MechSound.Holster, off.Palm.position, 0.5f); // (let go as it was taken: felt and heard; idea scout)
+                    off.Haptic(0.04f, 100f, 0.5f);
+                }
                 LetGo();
             }
 
