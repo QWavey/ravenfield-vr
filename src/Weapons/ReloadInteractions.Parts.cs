@@ -104,7 +104,8 @@ namespace RavenfieldVR.Weapons
             if (Breaks)
             {
                 // Barrels: pushed down open (the spent cases drop), lifted shut.
-                if (!Ammo.Open && openness > 0.8f)
+                // (Past half way, as a feed cover: pushed to 60% and let go, the barrels fell shut; break-action scout, 2026-12-04.)
+                if (!Ammo.Open && openness > 0.5f)
                 {
                     SetBreakOpen(true);
                 }

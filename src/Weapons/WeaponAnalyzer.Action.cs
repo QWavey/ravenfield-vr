@@ -1328,6 +1328,10 @@ namespace RavenfieldVR.Weapons
                     k = s;
                 }
             }
+            if (Vector3.Distance(path[k], sampler.RelIdle[i].position) < 0.01f)
+            {
+                return false; // (turned in place: a millimetre's jitter made a false pin)
+            }
             return SolvePin(sampler.RelIdle[i].position, path[k], axis, angles[k], out pin);
         }
 

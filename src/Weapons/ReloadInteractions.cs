@@ -574,7 +574,9 @@ namespace RavenfieldVR.Weapons
                 // (Nor with a shell on its way in: the action snapped shut on it and it jumped back to the hand.)
                 // (6.5 rad/s, about 370 degrees a second: at 9 (515) only a very hard flick shut it, and the barrels "dont go back"; a brisk
                 // turn to aim stays under 5. Break-action scout, 2026-12-04.)
-                if (Breaks && Ammo.Open && !_coverHeld && !VRGameInput.GunInputBlocked && Time.unscaledTime - _openedAt > 0.35f && dom.OwnAngularVelocity.magnitude > 6.5f
+                if (Breaks && Ammo.Open && !_coverHeld && !VRGameInput.GunInputBlocked && Time.unscaledTime - _openedAt > 0.35f
+                    // (About the hinge's axis only: a fast roll or turn to aim on another axis shut it; break-action scout, 2026-12-04.)
+                    && Mathf.Abs(Vector3.Dot(dom.OwnAngularVelocity, Data.HingeAxis.sqrMagnitude > 0.5f ? Rig.DirToWorld(Data.HingeAxis).normalized : Vector3.Cross(Rig.UpWorld, Rig.AimWorld).normalized)) > 6.5f
                     && !(off.Held is MagazineProp seating && seating.OnRail))
                 {
                     SetBreakOpen(false);
