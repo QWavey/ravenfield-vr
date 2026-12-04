@@ -1043,7 +1043,8 @@ namespace RavenfieldVR.Weapons
             {
                 Sounds.Play(MechSound.Selector, Rig.Dominant.Palm.position, 0.4f);
             }
-            Rig.Dominant.Haptic(0.02f, 200f, 0.5f);
+            // (Semi and auto feel apart: a lower, firmer pulse for the lever to semi, a higher, lighter one back to auto. Tasks 431)
+            Rig.Dominant.Haptic(0.02f, mode == "SEMI" ? 120f : 260f, 0.5f);
             LastPressWasSelector = true;
             return true;
         }

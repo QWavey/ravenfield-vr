@@ -264,7 +264,9 @@ namespace RavenfieldVR.Weapons
             {
                 VRGameInput.GogglesGesturePressed = true;
                 VRInput.Consume(DigitalAction.Grab, off.Side);
-                off.Haptic(0.04f, 120f, 0.5f);
+                // (A firm tick when the goggles come on, a soft one when they go off: NightVision.isEnabled is still the state before the game flips it.) (Tasks 431)
+                bool turningOn = !NightVision.isEnabled;
+                off.Haptic(turningOn ? 0.05f : 0.035f, turningOn ? 180f : 90f, turningOn ? 0.6f : 0.35f);
                 Log.Info("Goggles: the hand at the side of the head switched them."); // (the next play log tells a gesture that never came from a picture that never changed)
             }
         }

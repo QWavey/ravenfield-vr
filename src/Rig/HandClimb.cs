@@ -82,6 +82,7 @@ namespace RavenfieldVR.Rig
                         RecheckAt[i] = Time.unscaledTime + 0.25f;
                         if (!TouchesLevel(Grip[i], out _))
                         {
+                            hand.Haptic(0.04f, 80f, 0.3f); // (the level gave way under the hand: one short buzz, as the hold breaks; Tasks 431)
                             LetGo(i, hand, player, false);
                         }
                     }

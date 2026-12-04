@@ -282,6 +282,7 @@ namespace RavenfieldVR.Rig
                 {
                     _holding[i] = false;
                     Free(hand);
+                    hand.Haptic(0.02f, 100f, 0.4f); // (felt as let go of the gun's handle: once per release, not per frame; Tasks 431)
                 }
                 held += _holding[i] ? 1 : 0;
             }

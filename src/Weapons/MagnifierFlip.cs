@@ -220,6 +220,7 @@ namespace RavenfieldVR.Weapons
             else if (slide < RearmSlide && roll < RearmRoll)
             {
                 _latched = false; // back near where it was taken: the next flip is armed
+                off.Haptic(0.01f, 220f, 0.2f); // a faint tick: the next flip is ready, once per return (Tasks 431)
             }
         }
 

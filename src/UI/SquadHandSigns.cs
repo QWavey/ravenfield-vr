@@ -38,6 +38,7 @@ namespace RavenfieldVR.UI
         private static float _candidateSince;
         private static float _untrackedSince = -1f;
         private static HandSign _given;
+        private static bool _readFelt;               // the mid-hold tick of the current sign has been felt (Tasks 431)
 
         /// <summary>
         /// Each frame of the game's update, after the pointing (<see cref="SquadPointing.Compute"/>): reads the free hand's sign and
@@ -81,6 +82,7 @@ namespace RavenfieldVR.UI
             {
                 _candidate = sign;
                 _candidateSince = now;
+                _readFelt = false; // a new sign: its mid-hold tick may come once (Tasks 431)
             }
             if (sign == HandSign.None)
             {
@@ -90,8 +92,18 @@ namespace RavenfieldVR.UI
                 }
                 return;
             }
-            if (sign == _given || now - _candidateSince < HoldSeconds)
+            if (sign == _given)
             {
+                return;
+            }
+            if (now - _candidateSince < HoldSeconds)
+            {
+                // A faint tick halfway through the hold: the sign is read, the order follows at the full hold (Tasks 431).
+                if (!_readFelt && now - _candidateSince >= HoldSeconds * 0.5f)
+                {
+                    _readFelt = true;
+                    rig.Off.Haptic(0.02f, 90f, 0.2f);
+                }
                 return;
             }
             _given = sign; // taken: no repeat until the hand changes sign (an order that found no ground still counts as taken)

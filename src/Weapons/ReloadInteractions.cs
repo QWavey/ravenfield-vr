@@ -189,6 +189,7 @@ namespace RavenfieldVR.Weapons
                 }
                 VRGameInput.SupportFire = true;
                 off.Haptic(0.02f, 140f, 0.3f);
+                _held.Sounds.Play(MechSound.Selector, off.Palm.position, 0.3f); // the switch to the launcher clicks as the laser's switch does (Tasks 431)
                 return;
             }
             RefreshSupportKeys();

@@ -534,6 +534,7 @@ namespace RavenfieldVR.Weapons
             _beltHeld = true;
             _beltTakenAt = Time.unscaledTime;
             _beltHanging = false;
+            _beltTautTicked = false; // a new pull starts slack (Tasks 431)
             off.Role = HandRole.Belt;
             if (_belt == null)
             {
@@ -559,7 +560,18 @@ namespace RavenfieldVR.Weapons
                 LetBeltHang(off);
                 return;
             }
-            if (Vector3.Distance(off.Palm.position + off.Palm.Forward * 0.02f, BeltStartWorld) > BeltHeldReach)
+            float pull = Vector3.Distance(off.Palm.position + off.Palm.Forward * 0.02f, BeltStartWorld);
+            // The belt goes taut at its length: one light tick on the edge, so the pull is felt before it slips (Tasks 431)
+            if (pull > BeltReach && !_beltTautTicked)
+            {
+                _beltTautTicked = true;
+                off.Haptic(0.012f, 150f, 0.25f);
+            }
+            else if (pull < BeltReach - 0.02f)
+            {
+                _beltTautTicked = false;
+            }
+            if (pull > BeltHeldReach)
             {
                 // Pulled out to its length: it slips from the fingers and hangs from the box, still there to take again.
                 LetBeltHang(off);
@@ -585,6 +597,8 @@ namespace RavenfieldVR.Weapons
         }
 
         private bool _beltNearTicked;
+        /// <summary>Set while the pulled belt is at or past its length (edge for the taut tick, Tasks 431).</summary>
+        private bool _beltTautTicked;
         /// <summary>How long a laid belt's end eases from the hand onto the tray.</summary>
         private const float BeltLayEase = 0.2f;
 

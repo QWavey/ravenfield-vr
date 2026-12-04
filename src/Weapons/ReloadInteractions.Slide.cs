@@ -189,7 +189,13 @@ namespace RavenfieldVR.Weapons
                     off.Haptic(0.006f, 200f, 0.15f);
                 }
                 // (Eased: no jump back on a twitch. Halved every 11 ms (a frame at 90 fps, as before), by the clock: at 45 fps it fell twice as slowly; slide scout.)
+                float turnBefore = _held.BoltTurn;
                 _held.BoltTurn = Mathf.Max(_held.BoltTurn * Mathf.Pow(0.5f, Mathf.Min(Time.unscaledDeltaTime, 0.05f) / 0.011f), turn);
+                if (turnBefore <= 0.12f && _held.BoltTurn > 0.12f)
+                {
+                    // Unlocked: one click as the handle clears the lock point, edge-triggered once per crossing (Tasks 431).
+                    off.Haptic(0.01f, 180f, 0.3f);
+                }
                 _held.SlideOffset = 0f;
                 if (turn >= 0.9f)
                 {

@@ -153,6 +153,9 @@ namespace RavenfieldVR.UI
             string counter = a != null ? a.CounterText() : null;
             int spare = a == null ? -2 : a.ShownSpare;
             int hpWhole = Mathf.RoundToInt(hp);
+            // Once as HP first falls to 30 or below the off wrist ticks; re-armed above 30 (healed or respawned) (Tasks 431).
+            if (hp > 30f) { _lowHpTicked = false; }
+            else if (!_lowHpTicked) { _lowHpTicked = true; off.Haptic(0.05f, 60f, 0.4f); }
             bool becameVisible = !_wasVisible;
             _wasVisible = true;
             // The frame rate's share on time (task 336): changes every few seconds at most.
@@ -260,6 +263,7 @@ namespace RavenfieldVR.UI
         private int _shownGpu = int.MinValue;
         private int _shownHeld;
         private bool _wasVisible;
+        private bool _lowHpTicked; // the low-HP wrist tick has played for this low spell (Tasks 431)
         private int _refitFrames;
         private float _lastPlateAlpha = -1f;
         private Color _lastColor = new Color(-1f, 0f, 0f, 0f);

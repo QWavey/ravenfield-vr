@@ -904,6 +904,17 @@ namespace RavenfieldVR.Rig
             {
                 // (Judged 0.3 s after the seat is taken: in its first frame the eyes are still where they were, and the APC driver's view,
                 // 2 m over his seat, was judged from inside the hull and kept so.)
+                if (_lastSeat != null && raw == null && _hatchFrames <= 0 && _rig != null)
+                {
+                    // A seat left by the game's Use button (the hatch buzzed already): one dull tick in each tracked hand (Tasks 431).
+                    foreach (VRHand exitHand in _rig.Hands)
+                    {
+                        if (exitHand != null && exitHand.Tracked)
+                        {
+                            exitHand.Haptic(0.03f, 90f, 0.4f);
+                        }
+                    }
+                }
                 _lastSeat = raw;
                 _wanted = false;
                 _hatchFrames = 0; // (the seat left at the first of the hatch's three frames: the rest threw him out of the next seat)

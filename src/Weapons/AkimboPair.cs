@@ -647,6 +647,9 @@ namespace RavenfieldVR.Weapons
             int rounds = a.InfiniteSpare ? Ammo.Capacity : Mathf.Min(Ammo.Capacity, a.SpareAmmo);
             if (rounds <= 0)
             {
+                // (No reserve to seat: a dull tick and a short buzz so the push at the pouch is felt, not silent. Edge-triggered: once per entry into the pouch. (Tasks 431))
+                _held.Sounds?.Play(MechSound.DryFire, MagWellB, 0.4f);
+                _hand?.Haptic(0.04f, 120f, 0.4f);
                 return;
             }
             a.TakeSpare(rounds);
