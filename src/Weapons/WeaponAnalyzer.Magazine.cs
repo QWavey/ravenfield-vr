@@ -1380,7 +1380,7 @@ namespace RavenfieldVR.Weapons
                 return; // (no mesh read: an empty box at the gun's origin was tested as the pump's forend; analyzer scout)
             }
             // (Not a self-loader's: a G3's or MP5's cocking handle sits far forward on its tube and is taken by its knob; AK scout, 2026-12-04.)
-            if (d.Action != ActionType.SelfLoading && Vector3.Dot(whole.center - d.GripPoint, d.AimAxis) > 0.27f)
+            if ((d.Action != ActionType.SelfLoading || EnBlocName.IsMatch(d.Key ?? "")) && Vector3.Dot(whole.center - d.GripPoint, d.AimAxis) > 0.27f)
             {
                 return; // a pump's forend (31-35 cm ahead of the grip on the R870s): the hand closes round it, not on a tip
             }
@@ -1466,7 +1466,7 @@ namespace RavenfieldVR.Weapons
                 mean += p;
             }
             mean /= gunPoints.Count;
-            if (d.Action != ActionType.SelfLoading && Vector3.Dot(mean - d.GripPoint, d.AimAxis) > 0.27f) // (a pump's forend; a self-loader's forward handle has a tip)
+            if ((d.Action != ActionType.SelfLoading || EnBlocName.IsMatch(d.Key ?? "")) && Vector3.Dot(mean - d.GripPoint, d.AimAxis) > 0.27f) // (a pump's forend; a self-loader's forward handle has a tip)
             {
                 return false;
             }
