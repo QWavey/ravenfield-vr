@@ -73,6 +73,11 @@ namespace RavenfieldVR.Net
             public Vector3 SecondModelPos;
             public AudioSource SecondSound;
             public Quaternion SecondModelRot = Quaternion.identity;
+            /// <summary>His akimbo pair (AkimboHide): the copy whose far pistol is hidden, and his gun hand's weapon with its far pistol hidden.</summary>
+            public GameObject AkimboCopyOf;
+            public List<Renderer> AkimboCopyAway;
+            public Transform AkimboModelOf;
+            public List<Renderer> AkimboModelAway;
             /// <summary>The weapon whose magazine the copy in his hand is (made again when he holds another), and its middle in the copy.</summary>
             public Weapon MagazineOf;
             public Vector3 MagazineMiddle;
@@ -274,6 +279,10 @@ namespace RavenfieldVR.Net
             Actor a = remote.Actor;
             bool show = p.SecondSlot >= 0 && Usable(remote, out _, out _) && a.weapons != null && p.SecondSlot < a.weapons.Length;
             Weapon w = show ? a.weapons[p.SecondSlot] : null;
+            if (w == null || a == null || !ReferenceEquals(w, a.activeWeapon))
+            {
+                AkimboShow(p); // (his second pistol back beside the first, or no akimbo weapon: the hidden one in his gun hand shown again)
+            }
             if (p.SecondCopy != null && (!show || !ReferenceEquals(p.SecondCopyOf, w)))
             {
                 Object.Destroy(p.SecondCopy);
@@ -317,6 +326,160 @@ namespace RavenfieldVR.Net
             }
             Vector3 root = a.Position() + Fit(p.SecondAt, p.HeightScale); // (at this soldier's height, as his hands)
             p.SecondCopy.transform.SetPositionAndRotation(root + p.SecondRot * Vector3.Scale(p.SecondModelPos, w.transform.lossyScale), p.SecondRot * p.SecondModelRot);
+            if (ReferenceEquals(w, a.activeWeapon) && !AkimboHide(remote, p))
+            {
+                // (Not two pistols this model could be split into: no copy, as before, rather than four pistols.)
+                Object.Destroy(p.SecondCopy);
+                p.SecondCopy = null;
+                p.SecondCopyOf = null;
+                p.SecondSound = null;
+            }
+        }
+
+        /// <summary>
+        /// His akimbo weapon with its second pistol in his free hand (told as his free hand's gun, the weapon he holds): in the copy there the
+        /// pistol away from that hand is hidden, in the weapon in his gun hand the one away from that hand. False when a model does not split
+        /// into two pistols.
+        /// </summary>
+        private static bool AkimboHide(NetGame.Remote remote, Pose p)
+        {
+            Actor a = remote.Actor;
+            Vector3 left = a.Position() + Fit(p.Left, p.HeightScale), right = a.Position() + Fit(p.Right, p.HeightScale);
+            Vector3 gunAt = p.Model != null ? p.Model.position : a.Position() + Fit(p.Muzzle, p.HeightScale);
+            bool gunLeft = (left - gunAt).sqrMagnitude < (right - gunAt).sqrMagnitude;
+            Vector3 gunHand = gunLeft ? left : right, freeHand = gunLeft ? right : left;
+            if (!ReferenceEquals(p.AkimboCopyOf, p.SecondCopy))
+            {
+                p.AkimboCopyOf = p.SecondCopy;
+                p.AkimboCopyAway = null;
+            }
+            if (p.AkimboCopyAway == null)
+            {
+                if (!SplitTwo(p.SecondCopy.GetComponentsInChildren<Renderer>(true), out List<Renderer> one, out List<Renderer> other))
+                {
+                    return false;
+                }
+                p.AkimboCopyAway = Centre(one).HasValue && (Centre(one).Value - freeHand).sqrMagnitude > (Centre(other).Value - freeHand).sqrMagnitude ? one : other;
+                foreach (Renderer r in p.AkimboCopyAway)
+                {
+                    r.enabled = false;
+                }
+            }
+            if (p.Model != null)
+            {
+                if (!ReferenceEquals(p.AkimboModelOf, p.Model))
+                {
+                    AkimboShow(p);
+                    p.AkimboModelOf = p.Model;
+                    if (SplitTwo(p.Model.GetComponentsInChildren<Renderer>(true), out List<Renderer> one, out List<Renderer> other))
+                    {
+                        p.AkimboModelAway = (Centre(one).Value - gunHand).sqrMagnitude > (Centre(other).Value - gunHand).sqrMagnitude ? one : other;
+                    }
+                }
+                if (p.AkimboModelAway != null)
+                {
+                    foreach (Renderer r in p.AkimboModelAway)
+                    {
+                        if (r != null && r.enabled)
+                        {
+                            r.enabled = false; // (each frame: the game shows its weapon's renderers again)
+                        }
+                    }
+                }
+            }
+            return true;
+        }
+
+        /// <summary>The pistol hidden in his gun hand's weapon shown again (his second pistol back beside the first, or another weapon).</summary>
+        private static void AkimboShow(Pose p)
+        {
+            if (p.AkimboModelAway != null)
+            {
+                foreach (Renderer r in p.AkimboModelAway)
+                {
+                    if (r != null)
+                    {
+                        r.enabled = true;
+                    }
+                }
+            }
+            p.AkimboModelAway = null;
+            p.AkimboModelOf = null;
+        }
+
+        /// <summary>A model's drawn parts in two groups 8 cm or more apart along the line through its two farthest parts (two pistols side by side).</summary>
+        private static bool SplitTwo(Renderer[] all, out List<Renderer> one, out List<Renderer> other)
+        {
+            one = new List<Renderer>();
+            other = new List<Renderer>();
+            var parts = new List<Renderer>();
+            foreach (Renderer r in all)
+            {
+                if (r != null && !(r is ParticleSystemRenderer) && !(r is LineRenderer) && !(r is TrailRenderer))
+                {
+                    parts.Add(r);
+                }
+            }
+            if (parts.Count < 2)
+            {
+                return false;
+            }
+            Vector3 a = parts[0].bounds.center, b = a;
+            float far = -1f;
+            for (int i = 0; i < parts.Count; i++)
+            {
+                for (int j = i + 1; j < parts.Count; j++)
+                {
+                    float d = (parts[i].bounds.center - parts[j].bounds.center).sqrMagnitude;
+                    if (d > far)
+                    {
+                        far = d;
+                        a = parts[i].bounds.center;
+                        b = parts[j].bounds.center;
+                    }
+                }
+            }
+            Vector3 axis = b - a;
+            if (axis.sqrMagnitude < 0.08f * 0.08f)
+            {
+                return false;
+            }
+            axis.Normalize();
+            parts.Sort((x, y) => Vector3.Dot(x.bounds.center - a, axis).CompareTo(Vector3.Dot(y.bounds.center - a, axis)));
+            int cut = -1;
+            float gap = 0.08f;
+            for (int i = 0; i + 1 < parts.Count; i++)
+            {
+                float g = Vector3.Dot(parts[i + 1].bounds.center - parts[i].bounds.center, axis);
+                if (g > gap)
+                {
+                    gap = g;
+                    cut = i;
+                }
+            }
+            if (cut < 0)
+            {
+                return false;
+            }
+            for (int i = 0; i < parts.Count; i++)
+            {
+                (i <= cut ? one : other).Add(parts[i]);
+            }
+            return true;
+        }
+
+        private static Vector3? Centre(List<Renderer> parts)
+        {
+            if (parts == null || parts.Count == 0)
+            {
+                return null;
+            }
+            Vector3 sum = Vector3.zero;
+            foreach (Renderer r in parts)
+            {
+                sum += r.bounds.center;
+            }
+            return sum / parts.Count;
         }
 
         /// <summary>A told place over his feet, scaled up and down to this soldier's height (sideways as told).</summary>
@@ -380,12 +543,22 @@ namespace RavenfieldVR.Net
             // where its weapon is.
             Weapons.SecondWeapon second = Weapons.WeaponSystem.Instance != null ? Weapons.WeaponSystem.Instance.Second : null;
             int secondSlot = second != null && second.Weapon != null && player.weapons != null ? System.Array.IndexOf(player.weapons, second.Weapon) : -1;
+            // Or an akimbo weapon's second pistol in the free hand: the weapon's own slot, and where its root would be with that pistol in the hand
+            // (the others draw a copy of it there with its other pistol hidden, and hide that one in the gun hand's; AkimboPair, 2026-12-04).
+            Weapons.AkimboPair akimbo = secondSlot < 0 ? Weapons.AkimboPair.Current : null;
+            Runtime.RigidPose? akimboRoot = akimbo != null && akimbo.InOffHand ? akimbo.OffRootPose : null;
+            if (akimboRoot.HasValue && player.weapons != null)
+            {
+                secondSlot = System.Array.IndexOf(player.weapons, akimbo.Weapon);
+            }
             Out.Byte((byte)(secondSlot >= 0 && secondSlot < 255 ? secondSlot : 255));
             Out.Byte(_secondShots);
             if (secondSlot >= 0)
             {
-                Out.SmallVector(Vector3.ClampMagnitude(second.Weapon.transform.position - origin, 4f));
-                Out.Rotation(second.Weapon.transform.rotation);
+                Vector3 at = akimboRoot.HasValue ? akimboRoot.Value.position : second.Weapon.transform.position;
+                Quaternion turn = akimboRoot.HasValue ? akimboRoot.Value.rotation : second.Weapon.transform.rotation;
+                Out.SmallVector(Vector3.ClampMagnitude(at - origin, 4f));
+                Out.Rotation(turn);
             }
             // His eyes' height over his feet, in centimetres (last: an older build stops reading before it, and one that is not told it
             // draws as before).
@@ -939,6 +1112,7 @@ namespace RavenfieldVR.Net
         /// <summary>The gun back where the soldier's hand has it, and the game's own left-hand target back (no pose told any more).</summary>
         private static void GiveBack(Pose p)
         {
+            AkimboShow(p);
             if (p.Model != null)
             {
                 p.Model.localPosition = p.ModelLocalPosition;

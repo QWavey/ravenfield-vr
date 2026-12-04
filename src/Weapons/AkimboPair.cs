@@ -64,6 +64,12 @@ namespace RavenfieldVR.Weapons
         /// <summary>The free hand's pose of the gun (its gun body, as the gun hand's would be), this frame.</summary>
         private RigidPose _gunOff;
 
+        /// <summary>
+        /// Where the weapon's root would be for its second pistol to lie in the free hand, this frame (null when the free hand does not hold
+        /// it): told to the other players as the free hand's gun (NetAvatar), who draw a copy of the weapon there with its other pistol hidden.
+        /// </summary>
+        internal RigidPose? OffRootPose { get; private set; }
+
         private AkimboPair(WeaponSystem sys, HeldWeapon held, int a, int b, Transform rootB, Vector3 shift)
         {
             _sys = sys;
@@ -401,6 +407,7 @@ namespace RavenfieldVR.Weapons
                 return;
             }
             InOffHand = false;
+            OffRootPose = null;
             NextIsB = false; // (the gun hand's pistol from now: its dry click was taken for the other's; review)
             if (_hand != null)
             {
@@ -521,6 +528,7 @@ namespace RavenfieldVR.Weapons
             // Each part where the first pistol's would be in this hand: its place moved onto the first's (the two lie side by side).
             var onFirst = new RigidPose(_shift, Quaternion.identity);
             RigidPose placed = _gunOff.Multiply(onFirst);
+            OffRootPose = placed.Multiply(RigidPose.Of(Rig.GunBody).Inverse().Multiply(RigidPose.Of(Weapon.transform)));
             for (int i = 0; i < _partsB.Count; i++)
             {
                 if (_partsB[i] != null)
@@ -576,6 +584,7 @@ namespace RavenfieldVR.Weapons
                 _hand.Haptic(0.03f, 160f, 0.75f);
             }
             Casings.EjectFrom(Weapon, Rig, _hand, FirstToSecond);
+            Net.NetAvatar.OnSecondShot(); // (the others hear it at his free hand, as a second weapon's)
         }
 
         /// <summary>A shot left from the first pistol.</summary>
