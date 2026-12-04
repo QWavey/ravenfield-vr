@@ -30,6 +30,27 @@ def game_file(type_name):
     return None
 
 
+# A class-level [HarmonyPatch(typeof(X))] with the method named on the patch method, [HarmonyPatch("Name")]: the pair was never checked
+# (tool scout, 2026-12-04: FirstPersonController.PlayFootStepAudio, EffectUi.LateUpdate).
+CLASS_PATCH = re.compile(r'HarmonyPatch\(\s*typeof\(\s*([A-Za-z0-9_.]+)\s*\)\s*\)')
+METHOD_PATCH = re.compile(r'HarmonyPatch\(\s*"([A-Za-z0-9_]+)"\s*\)')
+
+
+def declares(type_name, method, depth=0):
+    """True/False whether the game type or one of its game base classes declares the method; None when the chain leaves the game
+    (an engine base such as MonoBehaviour: not decompiled here)."""
+    source = game_file(type_name)
+    if source is None:
+        return None
+    body = open(source, encoding='utf-8', errors='replace').read()
+    if re.search(r'(void|bool|int|float|IEnumerator|Vector3|[A-Z]\w*)\s+' + re.escape(method) + r'\s*\(', body):
+        return True
+    m = re.search(r'class\s+' + re.escape(type_name.split('.')[-1]) + r'\s*:\s*([A-Za-z0-9_.]+)', body)
+    if m and depth < 4:
+        return declares(m.group(1), method, depth + 1)
+    return None if m else False
+
+
 def main():
     if not os.path.isdir(DECOMPILED):
         print('skipped: no decompiled game in ' + DECOMPILED)
@@ -49,6 +70,24 @@ def main():
                 passed += 1
             else:
                 print(f'FAIL  {where}: no method {method} in {os.path.relpath(source, ROOT)}')
+                failed += 1
+        marks = sorted([(m.start(), 'type', m.group(1)) for m in CLASS_PATCH.finditer(text)]
+                       + [(m.start(), 'method', m.group(1)) for m in METHOD_PATCH.finditer(text)])
+        current = None
+        for _, kind, name in marks:
+            if kind == 'type':
+                current = name
+                continue
+            if current is None:
+                continue
+            found = declares(current, name)
+            where = f'{os.path.relpath(path, ROOT)}: {current}.{name} (method-level)'
+            if found is None:
+                skipped += 1  # (an engine type, or a method of an engine base such as MonoBehaviour)
+            elif found:
+                passed += 1
+            else:
+                print(f'FAIL  {where}: no method {name} in {current} or its game base classes')
                 failed += 1
         for pat in REFLECTED:
             for m in pat.finditer(text):
