@@ -271,7 +271,7 @@ namespace RavenfieldVR.Weapons
                 }
             }
             else if (_hand != off || off.Role != HandRole.Weapon || !off.Tracked && !off.HasPose
-                     || (VRConfig.GripToHoldWeapon.Value ? !off.GrabHeld && !GameManager.IsPaused() && !GameContext.GameMenuOpen : off.GrabPressed))
+                     || !GameManager.IsPaused() && !GameContext.GameMenuOpen && (VRConfig.GripToHoldWeapon.Value ? !off.GrabHeld : off.GrabPressed))
             {
                 if (!VRConfig.GripToHoldWeapon.Value && off.GrabPressed)
                 {
