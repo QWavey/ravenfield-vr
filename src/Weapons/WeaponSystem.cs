@@ -134,6 +134,7 @@ namespace RavenfieldVR.Weapons
             VRGameInput.SupportFire = false;
             VRGameInput.SupportTriggerOwned = false;
             VRGameInput.SupportTriggerLightsOnly = false;
+            VRGameInput.MapButtonOwned = false; // (set again below while an akimbo pistol is in the free hand)
 
             Weapon weapon = GameContext.HeldPersonalWeapon;
             if (Held != null && (weapon != Held.Weapon || Held.Weapon == null))

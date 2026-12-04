@@ -66,7 +66,7 @@ More by hand:
 - **Map:** turn the back of your off-hand wrist toward your face. Health and ammo show on the wrist.
 - **Aim** by bringing the sights to your eye. Crouch in real life to crouch.
 - **Magnifier:** grip it with your free hand and push it sideways.
-- **Akimbo pistols:** the second pistol goes into your free hand (grip it where it hangs beside the first). Each trigger fires its own pistol and each hand's B drops its own magazine. To reload with both hands full, hold the empty pistol's magazine well against the pouch; or let go of the second pistol and push a magazine into it by hand.
+- **Akimbo pistols:** the second pistol goes into your free hand (grip it where it hangs beside the first). Each trigger fires its own pistol; B drops the gun hand's magazine and the free hand's Y (or X on the right) drops the other's while it holds that pistol. To reload with both hands full, hold the empty pistol's magazine well against the pouch; or let go of the second pistol and push a magazine into it by hand.
 - **Squad hand signs:** free hand at your shoulder, held half a second. A flat hand pointing sends the squad, a fist tells it to stay.
 
 ## Reloading

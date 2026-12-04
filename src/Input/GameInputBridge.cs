@@ -68,6 +68,12 @@ namespace RavenfieldVR.Input
         public static bool SupportFire { get; set; }
 
         /// <summary>
+        /// The free hand's upper face button is its pistol's magazine release (an akimbo pair's second pistol in that hand): not the squad map
+        /// this frame. Set each frame by the weapons, cleared at their update's start.
+        /// </summary>
+        public static bool MapButtonOwned { get; set; }
+
+        /// <summary>
         /// The support hand holds a gun whose parts its trigger works (a pump, an under-barrel launcher, lights and lasers):
         /// that trigger is not the game's Use meanwhile (it entered vehicles). Set every frame it applies.
         /// </summary>
@@ -160,7 +166,7 @@ namespace RavenfieldVR.Input
             bool swapped = VRInput.GunHandSwapped;
             Set(KeyBinds.TogglePauseMenu, VRInput.GetPressed(DigitalAction.Pause) && !swapped || lowerDouble);
             Set(KeyBinds.OpenLoadout, VRInput.GetPressed(DigitalAction.Loadout) && !swapped);
-            Set(KeyBinds.SquadLeaderKit, VRInput.GetPressed(DigitalAction.Map));
+            Set(KeyBinds.SquadLeaderKit, VRInput.GetPressed(DigitalAction.Map) && !MapButtonOwned);
             // In VR the scoreboard only ever shows together with the map (the wrist look): on its own it covered the
             // view while aiming. The scoreboard button chooses whether it comes up with the map. The Vive wands have no scoreboard
             // button (bindings_vive_controller.json): there it stays with the map, the default.

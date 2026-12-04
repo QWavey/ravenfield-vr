@@ -318,9 +318,14 @@ namespace RavenfieldVR.Weapons
                 {
                     VRGameInput.SupportFire = true; // the game's fire key, its muzzle chosen at the shot
                 }
-                if (!blocked && VRInput.GetPressed(DigitalAction.MagRelease, off.Side))
+                // Its magazine release: the free hand's face button (the controllers bind the magazine release on the gun hand only; on the
+                // free hand it is the button that is the gun hand's release when the hands swap, the squad map's, not that while it holds this).
+                VRGameInput.MapButtonOwned = true;
+                bool release = VRInput.GetPressed(DigitalAction.MagRelease, off.Side) || VRInput.GetPressed(DigitalAction.Map, off.Side);
+                if (!blocked && release)
                 {
                     VRInput.Consume(DigitalAction.MagRelease, off.Side);
+                    VRInput.Consume(DigitalAction.Map, off.Side);
                     EjectB();
                     _wellLeftPouch = false;
                 }
