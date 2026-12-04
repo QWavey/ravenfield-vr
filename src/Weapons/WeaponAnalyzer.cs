@@ -832,6 +832,17 @@ namespace RavenfieldVR.Weapons
         /// </summary>
         private static void ShellGunCycling(WeaponRigData d, Transform root)
         {
+            if (d.Action == ActionType.Manual && !d.Handgun && d.Pellets > 2 && d.MagazinePath != null && SelfLoadingShotgunName.IsMatch(d.Key ?? ""))
+            {
+                // A semi-automatic box shotgun (a Vepr-12, a Saiga) slow enough to be classed Manual was worked by hand, its bolt never
+                // cycling at a shot (magazine-shotgun scout, 2026-12-04).
+                d.Action = ActionType.SelfLoading;
+                d.CyclesByHand = false;
+                d.LockOnEmpty = d.SlidePath != null;
+                d.Notes += "a self-loading box shotgun by name (it was classed Manual) ";
+                Log.InfoOnce("shellcycle:" + d.Key, $"{d.Key}: cycles itself at each shot, named as a self-loading shotgun (classed Manual by its fire rate).");
+                return;
+            }
             if (d.Action != ActionType.ShellFed || d.Handgun || d.EnBloc)
             {
                 return;
