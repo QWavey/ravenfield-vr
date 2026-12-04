@@ -157,7 +157,9 @@ namespace RavenfieldVR.Weapons
             SetLayer(go, HeldLayer);
             var prop = new MagazineProp(go, kind, d.Key, rounds, bounds, insertLocal, frontLocal, d.IsMachineGun, fitKey);
             prop.Data = d;
-            prop.RockAngle = kind == PropKind.Magazine && d.MagCurved && !d.IsMachineGun && !d.IsPistol ? 14f : 0f;
+            // (Under the well's turn past its mouth, InWellTurn: at 14 deg a rocked magazine 1.5-1.8 cm in was still turned 12.6 and the
+            // keep-out blocked it; magazine scout, 2026-12-04.)
+            prop.RockAngle = kind == PropKind.Magazine && d.MagCurved && !d.IsMachineGun && !d.IsPistol ? MagazineProp.InWellTurn - 2f : 0f;
             prop._pistolGun = d.IsPistol;
             if (kind == PropKind.Rocket)
             {
