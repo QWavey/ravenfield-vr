@@ -42,6 +42,10 @@ namespace RavenfieldVR.Weapons
         /// <summary>The second pistol's own magazine part (hidden while its magazine is out) and its scale.</summary>
         private readonly Transform _magB;
         private readonly Vector3 _magBScale;
+        /// <summary>The second pistol's slide (the piece of it on the first's slide once moved onto it) and its place at rest.</summary>
+        private readonly Transform _slideB;
+        private readonly Vector3 _slideBRest;
+        private bool _slideBHeld;
         /// <summary>Gun space: from the second pistol's place to the first's (the two side by side in the model).</summary>
         private readonly Vector3 _shift;
         private readonly ModHand _gripHand;
@@ -115,6 +119,26 @@ namespace RavenfieldVR.Weapons
                     }
                 }
                 _magBScale = _magB != null ? _magB.localScale : Vector3.one;
+            }
+            // Its slide: as its magazine, the piece of it nearest the first pistol's slide once moved onto it.
+            if (Rig.Slide != null && Rig.Slide.GetComponentInChildren<Renderer>(true) != null)
+            {
+                Bounds slideA = BoundsOf(Rig.Slide);
+                Vector3 atA = gunInv.TransformPoint(slideA.center);
+                float best = 0.02f;
+                foreach (Transform piece in _partsB)
+                {
+                    foreach (Renderer r in piece.GetComponentsInChildren<Renderer>(true))
+                    {
+                        float dist = Vector3.Distance(gunInv.TransformPoint(r.bounds.center) + _shift, atA);
+                        if (dist < best && r.transform != rootB && Mathf.Abs(r.bounds.size.magnitude - slideA.size.magnitude) < slideA.size.magnitude * 0.3f)
+                        {
+                            best = dist;
+                            _slideB = r.transform;
+                        }
+                    }
+                }
+                _slideBRest = _slideB != null ? _slideB.localPosition : Vector3.zero;
             }
             _gripHand = ModHand.Find(Weapon.transform, Rig.Data.ArmRight);
             if (state.Partner == null)
@@ -415,6 +439,11 @@ namespace RavenfieldVR.Weapons
             {
                 _magB.localScale = _magBScale;
             }
+            if (_slideB != null && _slideBHeld)
+            {
+                _slideB.localPosition = _slideBRest;
+                _slideBHeld = false;
+            }
         }
 
         /// <summary>The gun is put away or dropped: everything as the model had it.</summary>
@@ -449,6 +478,23 @@ namespace RavenfieldVR.Weapons
             if (_magB != null)
             {
                 _magB.localScale = Ammo.MagInserted ? _magBScale : Vector3.one * 1e-4f;
+            }
+            // Its slide held back on empty (the game draws the empty pose only with both pistols empty). Written only while held back, so its
+            // shot animation is the game's; put home once when it goes.
+            if (_slideB != null && _slideB.parent != null)
+            {
+                if (Ammo.SlideLocked)
+                {
+                    Vector3 travel = InOffHand ? _gunOff.TransformDirection(Rig.Data.SlideTravel) : Rig.DirToWorld(Rig.Data.SlideTravel); // (along the pistol where it is)
+                    Vector3 back = _slideB.parent.InverseTransformVector(travel);
+                    _slideB.localPosition = _slideBRest + back;
+                    _slideBHeld = true;
+                }
+                else if (_slideBHeld)
+                {
+                    _slideB.localPosition = _slideBRest;
+                    _slideBHeld = false;
+                }
             }
             if (!InOffHand || _hand == null || !_hand.HasPose)
             {
