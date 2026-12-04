@@ -268,6 +268,26 @@ namespace RavenfieldVR.Weapons
         /// (3.2 cm long, 1.2 across, nose up about 20 degrees) has a 3.5 x 2.35 x 1.4 cm box and failed the slim-box test, so the
         /// follower beside it was taken. Up to 2.8 cm across its tilt, still clearly longer than that. Pure: the offline tests check it.
         /// </summary>
+        /// <summary>The tilted path only for a round named as one (bullet, round, cartridge), not an ammo counter, a round sight, a shell
+        /// deflector or a box: those can have a round's box too (review, 2026-12-04).</summary>
+        private static bool TiltedRoundName(string a, string b)
+        {
+            foreach (string n in new[] { a, b })
+            {
+                if (n != null && TiltedRoundWord.IsMatch(n) && !NotTiltedRoundWord.IsMatch(n))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static readonly System.Text.RegularExpressions.Regex TiltedRoundWord = new System.Text.RegularExpressions.Regex(
+            @"\b(bullets?|rounds?|cartridges?)\b|子弹|弹头", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+        private static readonly System.Text.RegularExpressions.Regex NotTiltedRoundWord = new System.Text.RegularExpressions.Regex(
+            @"counter|sight|guide|deflector|box|belt|indicator|window|display|link", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
         internal static bool TiltedRoundShaped(Vector3 size)
         {
             float a = Mathf.Abs(size.x), b = Mathf.Abs(size.y), c = Mathf.Abs(size.z);
@@ -327,7 +347,7 @@ namespace RavenfieldVR.Weapons
                         Vector3 size = Vector3.Scale(m.bounds.size, lossy);
                         bool named = RoundPieceName.IsMatch(f.name) || RoundPieceName.IsMatch(m.name);
                         // (On the bolt only one named as a round: its carrier's small pieces are round-shaped too.)
-                        if (!(MagazineProp.RoundShaped(size) || named && TiltedRoundShaped(size)) || i >= fromMagazine && !named
+                        if (!(MagazineProp.RoundShaped(size) || named && TiltedRoundShaped(size) && TiltedRoundName(f.name, m.name)) || i >= fromMagazine && !named
                             || !named && (NotRoundPieceName.IsMatch(f.name) || NotRoundPieceName.IsMatch(m.name) || !RoundSection(size)))
                         {
                             continue;
@@ -1310,7 +1330,9 @@ namespace RavenfieldVR.Weapons
                 _chamber.transform.localScale = own != null ? own.Scale : Vector3.one;
             }
             WeaponRig rig = held.ActiveRig;
-            Transform port = held.ActiveWeapon.configuration.casingParticles[0].transform;
+            // (A self-loader without casing particles has its port guessed, as Eject has: read from particle 0 it threw every frame of a
+            // press check; review, 2026-12-04.)
+            Vector3 portAt = Ejects(held.ActiveWeapon) ? PortOf(held.ActiveWeapon).position : rig.ToWorld(GuessedPort(rig.Data));
             Vector3 aim = rig.AimWorld;
             // In the port, head toward the shooter, the length of a case back from its mouth.
             Vector3 right = rig.DirToWorld(Vector3.Cross(rig.Data.Up, rig.Data.AimAxis).normalized);
@@ -1320,8 +1342,8 @@ namespace RavenfieldVR.Weapons
             // casing emitter itself (the game's particle point, which many mods put outside the gun) it showed beside the gun and
             // not in it (the user, 2026-11-14: "besides sometimes and not in the chamber").
             Vector3 muzzle = rig.ToWorld(rig.Data.MuzzlePoint);
-            Vector3 bore = muzzle + aim * Vector3.Dot(port.position - muzzle, aim);
-            Vector3 at = bore + Vector3.ClampMagnitude(port.position - bore, 0.01f);
+            Vector3 bore = muzzle + aim * Vector3.Dot(portAt - muzzle, aim);
+            Vector3 at = bore + Vector3.ClampMagnitude(portAt - bore, 0.01f);
             // (On its own centre: a round whose pivot is at its middle stood half its length out of the chamber; review.)
             Quaternion chamberRot = own != null ? look * own.Turn : look;
             Vector3 centreOff = own != null ? chamberRot * Vector3.Scale(own.Drawn.center, own.Scale) : Vector3.zero;

@@ -298,7 +298,7 @@ namespace RavenfieldVR.Weapons
             _rackMoved |= Mathf.Abs(pull) > 0.006f;
             float fraction = Mathf.Clamp01(_rackBase + pull / StrokeLength);
             _strokeOut |= fraction > 0.25f;
-            if (_rackFromBoltLock && fraction >= 0.8f)
+            if (_rackFromBoltLock && fraction >= 0.97f) // (at the back itself: from 0.8 the carrier, drawn at the back meanwhile, jumped 20% forward; review)
             {
                 // Pulled to the back from the bolt catch, the carrier comes off its catch and rides with the handle from here: a rack
                 // like any other. Ridden home by the hand it chambers; it stayed on the catch and nothing was chambered, as EndRack took
