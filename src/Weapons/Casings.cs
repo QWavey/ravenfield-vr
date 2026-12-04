@@ -179,6 +179,12 @@ namespace RavenfieldVR.Weapons
         private static readonly System.Text.RegularExpressions.Regex RoundPieceName = new System.Text.RegularExpressions.Regex(
             @"\b(bullets?|rounds?|cartridges?|shells?|ammo)\b|子弹|弹头", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
+        /// <summary>A magazine's own pieces that are no round, though round-shaped: the follower plate, the spring, the base or floor
+        /// plate. The FNX-45's 'Follower' (3.5 cm) was taken for its round, and its fired cases, cut from that plate, did not show
+        /// (user, 2026-12-03: "on some pistol variants the shot out bullets dont render").</summary>
+        private static readonly System.Text.RegularExpressions.Regex NotRoundPieceName = new System.Text.RegularExpressions.Regex(
+            @"follower|spring|feder|plate|floor|(?<![a-z])base|bottom|butt ?pad|托弹|弹簧|托板|底板|弹匣底", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
         /// <summary>
         /// The gun's own round, found in its magazine (the round pieces a mod draws on top of it) or modelled on its bolt: the cases and
         /// rounds it throws out are that round, not the mod's made one of its class (the user, 2026-12-01: "rn we only have one standard
@@ -248,6 +254,15 @@ namespace RavenfieldVR.Weapons
             }
         }
 
+        /// <summary>A round's cross-section is round: its two short sides within a factor of two of each other. A follower or a lip
+        /// is a flat plate (the FNX-45's 'Follower'). Pure: the offline tests check it.</summary>
+        internal static bool RoundSection(Vector3 size)
+        {
+            float a = Mathf.Abs(size.x), b = Mathf.Abs(size.y), c = Mathf.Abs(size.z);
+            float longest = Mathf.Max(a, Mathf.Max(b, c)), shortest = Mathf.Min(a, Mathf.Min(b, c)), middle = a + b + c - longest - shortest;
+            return middle > 0f && shortest >= middle * 0.5f;
+        }
+
         private static OwnShell FindOwnRound(WeaponRig rig, string key)
         {
             var places = new List<Transform>();
@@ -300,7 +315,8 @@ namespace RavenfieldVR.Weapons
                         Vector3 size = Vector3.Scale(m.bounds.size, lossy);
                         bool named = RoundPieceName.IsMatch(f.name) || RoundPieceName.IsMatch(m.name);
                         // (On the bolt only one named as a round: its carrier's small pieces are round-shaped too.)
-                        if (!MagazineProp.RoundShaped(size) || i >= fromMagazine && !named)
+                        if (!MagazineProp.RoundShaped(size) || i >= fromMagazine && !named
+                            || !named && (NotRoundPieceName.IsMatch(f.name) || NotRoundPieceName.IsMatch(m.name) || !RoundSection(size)))
                         {
                             continue;
                         }
@@ -774,14 +790,21 @@ namespace RavenfieldVR.Weapons
             return onBore + d.Up * 0.012f + right * 0.015f;
         }
 
+        /// <summary>A self-loading gun with a magazine and a moving slide or bolt of its own: it fires cartridges, particles or not.</summary>
+        private static bool FiresCartridges(WeaponRigData d) =>
+            d != null && d.Action == ActionType.SelfLoading && d.MagazinePath != null && d.SlidePath != null && !d.InfiniteAmmo;
+
         /// <summary>The same out of a gun in the free hand (it threw none: a pistol beside a rifle fired with no brass, a pump's shell stayed in nowhere).</summary>
         internal static void Eject(Weapon weapon, WeaponRig rig, Rig.VRHand hand) => Eject(weapon, rig, hand != null ? hand.Velocity : Vector3.zero, false);
 
         private static Case Eject(Weapon weapon, WeaponRig rig, Vector3 hand, bool live, bool byHand = false)
         {
-            // (Worked by hand, a gun with no casing particles throws its case too, from a guessed port; fired, it keeps the modder's choice.)
+            // (Worked by hand, a gun with no casing particles throws its case too, from a guessed port. Fired, so does a self-loader with
+            // a magazine and a slide or bolt of its own: it fires cartridges whatever its particles (some pistol variants had none and
+            // threw nothing; user, 2026-12-03: "on some pistol variants the shot out bullets dont render"). Other guns without particles
+            // keep the modder's choice: bows, energy guns, launchers.)
             bool particles = weapon != null && Ejects(weapon);
-            if (rig == null || rig.GunBody == null || weapon == null || !particles && !byHand)
+            if (rig == null || rig.GunBody == null || weapon == null || !particles && !byHand && !FiresCartridges(rig.Data))
             {
                 return null;
             }
@@ -1234,6 +1257,10 @@ namespace RavenfieldVR.Weapons
         public static void ShowChamber(HeldWeapon held, bool show, bool live)
         {
             show &= held != null && Ejects(held) && held.ActiveRig.GunBody != null;
+            if (held != null)
+            {
+                held.ChamberShownByMod = show;
+            }
             if (!show)
             {
                 if (_chamber != null && _chamber.activeSelf)

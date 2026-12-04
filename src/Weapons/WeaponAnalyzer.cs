@@ -748,6 +748,7 @@ namespace RavenfieldVR.Weapons
                 Guarded(d, "slide companions", () => FindSlideCompanions(d, all, index, root, gunBody, sampler, gunIdle));
                 Guarded(d, "bolt beside handle", () => BoltBesideHandle(d, root, sampler, gunIdle));
                 Guarded(d, "bolt behind pump", () => BoltBehindPump(d, all, index, root, gunBody, armRelated, sampler, gunIdle));
+                Guarded(d, "pump or self-loader", () => ShellGunCycling(d, root, w)); // after the moving part and the hands are known
                 Guarded(d, "reload rounds", () => CollectReloadRounds(d, all, index, root, gunBody, muzzle, armRelated, gunBones, sampler, gunIdle)); // after every part is chosen
                 Guarded(d, "parked ammo", () => ParkedAmmo(d, w, all, root, gunBody, muzzle, armRelated, gunBones, sampler, gunIdle));
                 // Last: only where the hands go. Run right after the hands, the moved grip point changed the rules that measure
@@ -810,6 +811,69 @@ namespace RavenfieldVR.Weapons
                 WeaponSelfTest.AppendRigDump(rigDump + DumpChoices(d, root));
             }
             return d;
+        }
+
+        /// <summary>Pump shotguns by name, for a tube gun whose moving part does not tell (no part found, or between forend and bolt).</summary>
+        private static readonly Regex PumpGunName = new Regex(
+            @"pump|(?<![0-9])870|(?<![a-z0-9])m ?500|(?<![a-z0-9])m ?590|mossberg ?5|super ?nova|(?<![a-z])nova(?![a-z])|ks-?23|m1897|trench|ithaca|model ?37|toz-?194|(?<![a-z])ksg|dp-?12|(?<![a-z])fp-?6|(?<![a-z])m ?37",
+            RegexOptions.IgnoreCase);
+
+        /// <summary>Self-loading shotguns by name (a tube or a box), for the same undecided case.</summary>
+        private static readonly Regex SelfLoadingShotgunName = new Regex(
+            @"m1014|(?<![a-z])m4 ?super|super ?90|benelli ?m4|saiga|(?<![a-z])aa-?12|usas|vepr|m2 ?super|(?<![a-z])sps|(?<![a-z])mps|jackhammer|(?<![a-z])srm|1216|(?<![a-z])fx-?12",
+            RegexOptions.IgnoreCase);
+
+        /// <summary>
+        /// A tube shotgun worked by hand is one whose moving part is the forend, ahead of the grip where the support hand holds it;
+        /// one whose moving part is a bolt at the receiver cycles itself. Decided by the fire rate and the auto flag alone, a slow
+        /// semi-automatic was taken for a pump (its bolt never cycled at a shot) and a pump marked automatic or quicker than 0.45 s
+        /// for a self-loader (its forend sprang home and never stayed back): the user's "some shotguns dont rack, some dont go back"
+        /// (2026-12-04). The part decides; the name decides when the part does not; else the earlier rule stands.
+        /// </summary>
+        private static void ShellGunCycling(WeaponRigData d, Transform root, Weapon w)
+        {
+            if (d.Action != ActionType.ShellFed || d.Handgun || d.EnBloc)
+            {
+                return;
+            }
+            bool before = d.CyclesByHand;
+            string key = d.Key ?? "";
+            string why = null;
+            if (d.SlidePath != null && d.HasSupportPoint)
+            {
+                Transform slide = WeaponRig.Resolve(root, d.SlidePath);
+                float forward = Vector3.Dot(d.RackPoint - d.GripPoint, d.AimAxis);
+                float toSupport = Mathf.Abs(Vector3.Dot(d.RackPoint - d.SupportPoint, d.AimAxis));
+                if (slide != null && PumpName.IsMatch(slide.name) || forward >= 0.12f && toSupport <= 0.16f)
+                {
+                    d.CyclesByHand = true;
+                    why = $"its moving part{(slide != null ? $" '{slide.name}'" : "")} is the forend, {forward * 100f:0} cm ahead of the grip";
+                }
+                else if (forward <= 0.08f && !PumpGunName.IsMatch(key))
+                {
+                    d.CyclesByHand = false;
+                    why = $"its moving part{(slide != null ? $" '{slide.name}'" : "")} is a bolt at the receiver ({forward * 100f:0} cm from the grip)";
+                }
+            }
+            if (why == null)
+            {
+                if (PumpGunName.IsMatch(key))
+                {
+                    d.CyclesByHand = true;
+                    why = "named as a pump gun";
+                }
+                else if (SelfLoadingShotgunName.IsMatch(key))
+                {
+                    d.CyclesByHand = false;
+                    why = "named as a self-loading shotgun";
+                }
+            }
+            if (why != null && d.CyclesByHand != before)
+            {
+                d.Notes += $"{(d.CyclesByHand ? "a pump (worked by hand)" : "a self-loading shotgun (cycles itself)")}: {why} ";
+                Log.InfoOnce("shellcycle:" + key, $"{key}: {(d.CyclesByHand ? "worked by hand as a pump" : "cycles itself at each shot")}, {why} "
+                                                  + $"(by its fire rate and auto flag it was {(before ? "a pump" : "a self-loader")}).");
+            }
         }
 
         /// <summary>A shotgun's pump (the R870s', the 76 EAGLE's, the ARS M500's bone): the only exported parts so named.</summary>

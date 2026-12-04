@@ -1032,10 +1032,15 @@ namespace RavenfieldVR.Weapons
                 float along = Vector3.Dot(own.size, aimAbs), tall = Vector3.Dot(own.size, upAbs), across = Vector3.Dot(own.size, rightAbs);
                 if (along >= 0.12f && along <= 0.25f && tall <= 0.015f && across >= 0.03f)
                 {
-                    d.CarveFromPath = WeaponRig.PathOf(root, holder);
-                    // Round the whole T: its wings reach 3.3 cm from the rack point (the K13's 6.1 cm T), and only that mesh is cut.
-                    d.CarveRadius = Mathf.Clamp(across * 0.5f + 0.008f, 0.03f, 0.045f);
-                    d.SlideMethod += $" (the charging handle is '{holder.name}', the slide's holder: cut out of it)";
+                    // The whole handle comes back, T and shaft, as an AR's does (the carrier and the latch ride on it: the slide's
+                    // own offset is taken off the holder's, HeldWeapon.ApplyPartOverrides). Cut out, only the T's round came back
+                    // and the 19 cm bar stayed (user, 2026-12-03: "you only pull back a black thingy and not a whole metal bar").
+                    // Its stroke is the carrier's whole travel: an AR's handle draws the carrier all the way back.
+                    d.HandlePath = WeaponRig.PathOf(root, holder);
+                    d.HandleRestLocal = sampler.IdleLocalPosition(holder);
+                    d.HandleTravel = d.SlideTravel.sqrMagnitude > 1e-8f ? d.SlideTravel : -d.AimAxis * 0.075f;
+                    d.RackPoint = own.center - d.AimAxis * Mathf.Abs(Vector3.Dot(own.extents, aimAbs)) * 0.85f;
+                    d.SlideMethod += $" (the charging handle is '{holder.name}', the slide's holder: comes back whole)";
                     return;
                 }
             }

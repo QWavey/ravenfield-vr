@@ -36,7 +36,10 @@ namespace RavenfieldVR.Weapons
             }
             if (SlideOffset > 0.0005f || lockRack)
             {
-                MovePart(Rig.Slide, d.SlideRestLocal, d.SlideTravel * slideShare);
+                // A slide under the handle (the K13's carrier under its whole charging handle) rides on it: its own offset is
+                // what it has beyond the handle's, or the two strokes added up.
+                Vector3 onHandle = SlideRidesHandle ? d.HandleTravel * Mathf.Clamp01(handle) : Vector3.zero;
+                MovePart(Rig.Slide, d.SlideRestLocal, d.SlideTravel * slideShare - onHandle);
                 MoveCompanions(d.SlideTravel * slideShare);
                 MovePart(Rig.Handle, d.HandleRestLocal, d.HandleTravel * Mathf.Clamp01(handle));
                 _slideMoved = true;
@@ -281,6 +284,9 @@ namespace RavenfieldVR.Weapons
         /// so after the last round the T was hardly in reach, the sight switch or the magnifier took the grab, and a rack that did
         /// start drew the T jumping back out of the hand (user, 2026-10-20: "some m4a1 racks got unrackable again"; rack hunt).
         /// </summary>
+        /// <summary>The slide hangs under the handle part (moved with it), so its own offset is taken off the handle's.</summary>
+        private bool SlideRidesHandle => Rig.Handle != null && Rig.Slide != null && Rig.Slide != Rig.Handle && Rig.Slide.IsChildOf(Rig.Handle);
+
         internal bool HandleLockedAlone => Rig.Handle != null && !Rig.Data.HandleCycles && !BoltLockedAlone && !KnobLockedAlone && Reload != null
                                            && (ActiveAmmo ?? Ammo) is AmmoState a && a.SlideLocked && ReferenceEquals(ActiveRig, Rig);
 
@@ -480,7 +486,9 @@ namespace RavenfieldVR.Weapons
             }
             AmmoState ammo = ActiveAmmo ?? Ammo;
             bool manual = ammo != null && ammo.Participates && VRConfig.ReloadNow == ReloadMode.Manual && (Weapon == null || !Weapon.reloading);
-            bool hide = manual && !ammo.Chambered && d.Action != ActionType.BreakOpen;
+            // Also while the press check shows the round in the chamber (Casings.ShowChamber): with its own round riding back on
+            // the carrier there were two (user, 2026-12-03, K13: "a 2nd bullet that spawns inside").
+            bool hide = manual && (!ammo.Chambered || ChamberShownByMod) && d.Action != ActionType.BreakOpen;
             if (hide == _boltRoundsHidden)
             {
                 return;
@@ -494,6 +502,10 @@ namespace RavenfieldVR.Weapons
                 }
             }
         }
+
+        /// <summary>The press check's round is drawn in the chamber by the mod (Casings.ShowChamber): the gun's own round on its
+        /// slide or bolt steps aside for it.</summary>
+        internal bool ChamberShownByMod;
 
         private List<Renderer> _magRounds;
         private bool _magRoundsHidden;

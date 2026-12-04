@@ -1552,6 +1552,16 @@ namespace RavenfieldVR.Tests
                 Check(Shaped(0.0095f, 0.057f, 0.0095f) && Shaped(0.03f, 0.0095f, 0.0095f), "Round shape: a rifle's round and a pistol's");
                 Check(!Shaped(0.065f, 0.008f, 0.025f) && !Shaped(0.05f, 0.02f, 0.01f) && !Shaped(0.03f, 0.2f, 0.09f), "Round shape: a base plate, a follower and a magazine are not");
             }
+            // A round's cross-section is round (Casings.RoundSection): the FNX-45's 3.5 cm follower plate passed RoundShaped and its
+            // fired cases were cut from it (user, 2026-12-03).
+            System.Reflection.MethodInfo section = mod.GetType("RavenfieldVR.Weapons.Casings")?.GetMethod("RoundSection", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            Check(section != null, "Round section: RoundSection found");
+            if (section != null)
+            {
+                bool Section(float x, float y, float z) => (bool)section.Invoke(null, new object[] { new UnityEngine.Vector3(x, y, z) });
+                Check(Section(0.0095f, 0.057f, 0.0095f) && Section(0.011f, 0.031f, 0.0105f), "Round section: a rifle's round and a pistol's are round across");
+                Check(!Section(0.012f, 0.035f, 0.003f) && !Section(0.004f, 0.03f, 0.012f), "Round section: a follower plate and a magazine lip are flat");
+            }
         }
 
         /// <summary>
