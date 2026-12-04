@@ -28,6 +28,7 @@ namespace RavenfieldVR.Weapons
         private float _scale = 1f;
         private bool _reachingLast;
         private float _hover;
+        private float _lastTickAt = -10f; // (round 6 scout)
 
         public PouchDisplay(WeaponSystem sys)
         {
@@ -90,8 +91,10 @@ namespace RavenfieldVR.Weapons
                 off = _sys.Rig.Dominant;
                 reaching = off.Tracked && off.Role == HandRole.Free && zones.InPouch(off.Palm.position) && !zones.HolsterNearerThanPouch(off.Palm.position, -1);
             }
-            if (reaching && !_reachingLast)
+            if (reaching && !_reachingLast && Time.unscaledTime - _lastTickAt > 0.25f)
             {
+                // A hand dithering on the pouch edge ticks once per reach, not once per boundary crossing (round 6 scout).
+                _lastTickAt = Time.unscaledTime;
                 off.Haptic(0.012f, 220f, 0.3f); // a tick on reaching it, as a holster gives: the pouch is found by feel too (sweep)
             }
             _reachingLast = reaching;

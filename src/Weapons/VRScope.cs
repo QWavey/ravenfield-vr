@@ -35,6 +35,8 @@ namespace RavenfieldVR.Weapons
         /// <summary>Field of view of this sight (a magnifier's mode); 0 = whatever the weapon aims with now.</summary>
         private readonly float _fov;
         private bool _shown = true;
+        /// <summary>Whether the head was near the sight last frame: the near test keeps a margin once on, so a head at its edge does not flip the lens.</summary>
+        private bool _nearLatched;
         private readonly Camera _camera;
         private RenderTexture _texture;
         private readonly GameObject _root;
@@ -627,7 +629,10 @@ namespace RavenfieldVR.Weapons
             float dist = Vector3.Distance(head.position, eye);
             // (Near the head and pointing along the look: a gun held close at a reload rendered the whole scene a second time for nobody.)
             // (Not the near test with the hand untracked: the gun stopped at the face still drew its lens; scope scout.)
-            bool active = aiming || allowNear && dist < 0.22f && Vector3.Dot(head.forward, _rig.AimWorld) > 0.6f;
+            // Hysteresis on the near test: a head hovering at the 22 cm or look-angle edge flipped the picture off and on every frame (round 6 scout).
+            bool nearNow = allowNear && dist < (_nearLatched ? 0.26f : 0.22f) && Vector3.Dot(head.forward, _rig.AimWorld) > (_nearLatched ? 0.5f : 0.6f);
+            _nearLatched = nearNow;
+            bool active = aiming || nearNow;
             if (!active)
             {
                 _camera.enabled = false;

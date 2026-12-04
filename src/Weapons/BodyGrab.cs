@@ -1085,6 +1085,7 @@ namespace RavenfieldVR.Weapons
                         if (thrown && hand != null)
                         {
                             ThrowBody(a, hand);
+                            hand.Haptic(0.05f, 60f, 0.5f); // a tick as the body leaves the hand (round 6 scout)
                         }
                         if (!a.dead)
                         {

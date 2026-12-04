@@ -199,6 +199,7 @@ namespace RavenfieldVR.Weapons
             if (!pressed)
             {
                 _awaitRelease = false;
+                _dryTicked = false; // (a new squeeze may tick once more; round 6 scout)
             }
             if (_reloadDoneAt >= 0f)
             {
@@ -249,6 +250,14 @@ namespace RavenfieldVR.Weapons
             {
                 StartReload();
                 return;
+            }
+            if (held && !_firing && !_dryTicked && Ammo != null && Ammo.Participates && !Ammo.Chambered
+                && Ammo.MagRounds == 0 && !Ammo.InfiniteSpare && Ammo.SpareAmmo <= 0)
+            {
+                // Empty with nothing in reserve: the squeeze gives one dry tick in the hand, where the game's Fire did nothing and the
+                // hand felt nothing at all (round 6 scout).
+                _dryTicked = true;
+                Hand.Haptic(0.012f, 220f, 0.25f);
             }
             if (held && Weapon.isOverheating && Time.unscaledTime > _overheatSaidAt + 1f)
             {
@@ -502,6 +511,8 @@ namespace RavenfieldVR.Weapons
 
         /// <summary>A reload was started by a squeeze still held: no shot until the trigger is let go once.</summary>
         private bool _awaitRelease;
+        /// <summary>The dry tick of this squeeze was felt already (one per pull on an empty gun with no reserve; round 6 scout).</summary>
+        private bool _dryTicked;
 
         private void StartReload()
         {

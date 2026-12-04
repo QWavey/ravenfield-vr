@@ -32,6 +32,8 @@ namespace RavenfieldVR.Weapons
         private float _pressUntil;
 
         private static readonly HandBody[] Bodies = new HandBody[2];
+        /// <summary>Whether each hand's grip counts as held: on above 0.6, off below 0.4 (no flicker at the edge) (round 6 scout)</summary>
+        private static readonly bool[] _gripHeld = new bool[2];
         private static int _layer = -2;
 
         private VRHand _hand;
@@ -168,8 +170,11 @@ namespace RavenfieldVR.Weapons
                     continue;
                 }
                 HandBody b = Bodies[i];
+                // (A grip hovering at 0.6 flipped the fist on and off each frame: it holds on above 0.6 and lets go below 0.4 (round 6 scout)
+                bool gripped = VRInput.GetGrip(hand.Side) > (_gripHeld[i] ? 0.4f : 0.6f);
+                _gripHeld[i] = gripped;
                 bool want = allowed && hand.Tracked && hand.Role == HandRole.Free && hand.Held == null && !VRGameInput.GunInputBlocked
-                            && (VRInput.GetGrip(hand.Side) > 0.6f || hand.BodyRelativeVelocity.sqrMagnitude > SwingSpeed * SwingSpeed);
+                            && (gripped || hand.BodyRelativeVelocity.sqrMagnitude > SwingSpeed * SwingSpeed);
                 if (b == null)
                 {
                     if (!want)

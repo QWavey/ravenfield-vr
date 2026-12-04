@@ -15,6 +15,8 @@ namespace RavenfieldVR.Weapons
     {
         private const float Reach = 0.8f;
         private const float LookCone = 14f;
+        // The magazine already read keeps its readout up to LookCone * LookHold, so a head hovering at the cone edge does not flicker (round 6 scout)
+        private const float LookHold = 1.3f;
 
         private static Font _font;
         private readonly WeaponSystem _sys;
@@ -66,7 +68,7 @@ namespace RavenfieldVR.Weapons
             Transform head = _sys.Rig.Head;
             HeldWeapon held = _sys.Held;
             bool allowed = VRConfig.MagazineReadout.Value && Util.GameContext.PlayerOnFoot && !Util.GameContext.GameMenuOpen && (held == null || !held.Aiming);
-            MagazineProp best = TestTarget != null && TestTarget.Go != null ? TestTarget : allowed ? Find(head) : null;
+            MagazineProp best = TestTarget != null && TestTarget.Go != null ? TestTarget : allowed ? Find(head, _target) : null;
             if (best != null)
             {
                 _target = best;
@@ -135,10 +137,10 @@ namespace RavenfieldVR.Weapons
         private int _fitFrames = 2;
 
         /// <summary>The magazine you are looking at: near, in the middle of the view, its top turned toward you.</summary>
-        private static MagazineProp Find(Transform head)
+        private static MagazineProp Find(Transform head, MagazineProp current)
         {
             MagazineProp best = null;
-            float bestAngle = LookCone;
+            float bestScore = LookCone;
             IReadOnlyList<MagazineProp> all = MagazineProp.All;
             for (int i = 0; i < all.Count; i++)
             {
@@ -160,9 +162,11 @@ namespace RavenfieldVR.Weapons
                     continue;
                 }
                 float angle = Vector3.Angle(head.forward, toTip);
-                if (angle < bestAngle)
+                // Hysteresis: the current target is judged against a wider cone, so it holds its readout at the edge (round 6 scout)
+                float score = p == current ? angle / LookHold : angle;
+                if (score < bestScore)
                 {
-                    bestAngle = angle;
+                    bestScore = score;
                     best = p;
                 }
             }

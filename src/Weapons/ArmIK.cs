@@ -325,7 +325,14 @@ namespace RavenfieldVR.Weapons
                 }
                 // Taking hold of the handguard or letting go eases over a tenth of a second instead of snapping.
                 float want = onGun ? 1f : 0f;
+                float blendBefore = _onGunBlend;
                 _onGunBlend = _onGunBlend < 0f ? want : Mathf.MoveTowards(_onGunBlend, want, easeDt * 10f);
+                // (The off hand's palm closing onto the handguard: one short tick as the grip is taken, not on a draw with it already held,
+                // a lost controller or a let-go; the grip felt in the hand (round 6 scout).)
+                if (blendBefore >= 0f && blendBefore < 0.5f && _onGunBlend >= 0.5f && off.Tracked)
+                {
+                    Input.VRInput.Haptic(off.Side, 0.02f, 150f, 0.25f);
+                }
                 float e = _onGunBlend * _onGunBlend * (3f - 2f * _onGunBlend); // eased in and out
                 RigidPose target = new RigidPose(Vector3.Lerp(free.position, grip.position, e), Quaternion.Slerp(free.rotation, grip.rotation, e));
                 // (Where the support arm's hand is on the gun, for a pass: see _keptArmInGun.)
