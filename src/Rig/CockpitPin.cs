@@ -83,7 +83,8 @@ namespace RavenfieldVR.Rig
                 hand.Model.SnapPose = new RigidPose(point.Value + turn * (glove.position - hand.PalmCentre), turn * glove.rotation);
                 Owner[i] = owner;
             }
-            else if (ReferenceEquals(Owner[i], owner))
+            // (An owner destroyed while it held the pin, with no clean-up run: any caller lets that pin go, so the glove is not left on a dead wheel (round 5 scout).)
+            else if (ReferenceEquals(Owner[i], owner) || Owner[i] is Object gone && gone == null)
             {
                 hand.Model.SnapPose = null;
                 Owner[i] = null;
