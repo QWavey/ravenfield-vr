@@ -263,6 +263,12 @@ namespace RavenfieldVR.Weapons
                     Take(off);
                 }
                 _posed = true; // (only the first frame takes it without a reach)
+                // Hanging beside the first, its magazine out: the free hand pushes one of this gun's magazines into its well by hand.
+                if (!Ammo.MagInserted && off.Held is MagazineProp fresh && fresh.Go != null && fresh.Kind == PropKind.Magazine
+                    && fresh.WeaponKey == Rig.Data.Key && Vector3.Distance(fresh.Go.transform.position, MagWellB) < 0.06f)
+                {
+                    SeatBFrom(fresh);
+                }
             }
             else if (_hand != off || off.Role != HandRole.Weapon || !off.Tracked && !off.HasPose
                      || (VRConfig.GripToHoldWeapon.Value ? !off.GrabHeld && !GameManager.IsPaused() && !GameContext.GameMenuOpen : off.GrabPressed))
@@ -545,6 +551,29 @@ namespace RavenfieldVR.Weapons
                     _held.Ammo.ReturnSpare(rounds);
                 }
             }
+        }
+
+        /// <summary>The magazine in the free hand pushed into the second pistol's well where it hangs: its rounds in, it is gone from the hand.</summary>
+        private void SeatBFrom(MagazineProp prop)
+        {
+            AmmoState a = _held.Ammo;
+            int rounds = Mathf.Min(prop.Rounds, Ammo.Capacity);
+            a.ReturnSpare(prop.Rounds - rounds); // (more than one pistol's magazine holds: the rest to the reserve)
+            prop.Rounds = 0;
+            Ammo.MagInserted = true;
+            Ammo.MagRounds = rounds;
+            if ((Ammo.SlideLocked || !Ammo.Chambered) && Ammo.MagRounds > 0 && !Ammo.Chambered)
+            {
+                Ammo.SlideLocked = false; // (seated with a push, as a slam: the slide goes home and chambers)
+                Ammo.MagRounds--;
+                Ammo.Chambered = true;
+            }
+            a.Sync();
+            Vector3 at = MagWellB;
+            _held.Sounds?.Play(MechSound.MagIn, at);
+            prop.Destroy();
+            _sys.Rig.Off?.Haptic(0.05f, 110f, 0.8f);
+            Log.InfoOnce("akimbo-hand:" + Rig.Data.Key, $"{Rig.Data.Key}: akimbo: a magazine of {rounds} pushed into the second pistol by hand.");
         }
 
         private void SeatB()
