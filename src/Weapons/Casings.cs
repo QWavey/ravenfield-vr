@@ -822,9 +822,12 @@ namespace RavenfieldVR.Weapons
             return onBore + d.Up * 0.012f + right * 0.015f;
         }
 
-        /// <summary>A self-loading gun with a magazine and a moving slide or bolt of its own: it fires cartridges, particles or not.</summary>
+        /// <summary>A self-loading gun with a magazine and a moving slide or bolt of its own: it fires cartridges, particles or not. A
+        /// self-loading pistol needs only one of them: the P220 Double Evil and the P220 akimbo variants have a slide and no magazine part
+        /// and threw no case (pistol scout, 2026-12-04).</summary>
         private static bool FiresCartridges(WeaponRigData d) =>
-            d != null && d.Action == ActionType.SelfLoading && d.MagazinePath != null && d.SlidePath != null && !d.InfiniteAmmo;
+            d != null && d.Action == ActionType.SelfLoading && !d.InfiniteAmmo
+            && (d.MagazinePath != null && d.SlidePath != null || d.Handgun && (d.MagazinePath != null || d.SlidePath != null));
 
         /// <summary>The same out of a gun in the free hand (it threw none: a pistol beside a rifle fired with no brass, a pump's shell stayed in nowhere).</summary>
         internal static void Eject(Weapon weapon, WeaponRig rig, Rig.VRHand hand) => Eject(weapon, rig, hand != null ? hand.Velocity : Vector3.zero, false);
