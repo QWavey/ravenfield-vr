@@ -42,7 +42,8 @@ namespace RavenfieldVR.Weapons
                 {
                     Casings.Drop(_held, live, SeatPose.position, live: true);
                 }
-                dom.Haptic(0.04f, 90f, 0.6f);
+                // (A revolver's crane swung out: a firmer, longer buzz than a break action's latch; Tasks 430.)
+                dom.Haptic(Data.Hinge == HingeKind.Cylinder ? 0.07f : 0.04f, 90f, Data.Hinge == HingeKind.Cylinder ? 0.8f : 0.6f);
             }
             else
             {
