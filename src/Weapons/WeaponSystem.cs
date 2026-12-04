@@ -981,6 +981,10 @@ namespace RavenfieldVR.Weapons
                     Sounds.Play(MechSound.DryFire, Rig.Dominant.Palm.position, 0.8f);
                 }
                 Rig.Dominant.Haptic(0.01f, 250f, 0.25f);
+                if (Rig.Off != null && (Rig.Off.Role == HandRole.Foregrip || Rig.Off.Role == HandRole.Slide))
+                {
+                    Rig.Off.Haptic(0.01f, 250f, 0.15f); // (the hand on the gun feels the hammer fall on nothing too; Tasks 430)
+                }
                 // The trigger was pulled on an empty gun: the finger presses as on a shot (a controller that reports the
                 // trigger only as a click showed no pull at all on the click).
                 Rig.Dominant.Model?.TriggerShot();
