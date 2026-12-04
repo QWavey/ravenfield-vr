@@ -1570,6 +1570,24 @@ namespace RavenfieldVR.Tests
                 Check(Tilted(0.0137f, 0.0351f, 0.0235f), "Tilted round: the FNX-45's .45 round lying nose up in its magazine");
                 Check(!Tilted(0.023f, 0.096f, 0.196f) && !Tilted(0.03f, 0.035f, 0.03f), "Tilted round: a magazine and a cube are not");
             }
+            System.Reflection.MethodInfo solve = mod.GetType("RavenfieldVR.Weapons.WeaponAnalyzer")?.GetMethod("SolvePin", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            Check(solve != null, "Crane pin: SolvePin found");
+            if (solve != null)
+            {
+                // A cylinder 3 cm right of and 2 cm above a pin along the bore (z), swung 80 degrees out about it.
+                UnityEngine.Vector3 p = new UnityEngine.Vector3(0.01f, -0.02f, 0.05f), n = UnityEngine.Vector3.forward;
+                UnityEngine.Vector3 x0 = p + new UnityEngine.Vector3(0.03f, 0.02f, 0f);
+                float c80 = (float)System.Math.Cos(80.0 * System.Math.PI / 180.0), s80 = (float)System.Math.Sin(80.0 * System.Math.PI / 180.0);
+                UnityEngine.Vector3 r0 = x0 - p;
+                UnityEngine.Vector3 x1 = p + new UnityEngine.Vector3(c80 * r0.x - s80 * r0.y, s80 * r0.x + c80 * r0.y, r0.z); // (AngleAxis is an engine call)
+                object[] a = { x0, x1, n, 80f, null };
+                bool ok = (bool)solve.Invoke(null, a);
+                Check(ok && UnityEngine.Vector3.Distance((UnityEngine.Vector3)a[4], p) < 1e-4f, "Crane pin: the pin of an 80 degree swing is found");
+                object[] still = { x0, x0, n, 80f, null };
+                Check(!(bool)solve.Invoke(null, still), "Crane pin: a part turning in place has no pin apart");
+                object[] small = { x0, x1, n, 10f, null };
+                Check(!(bool)solve.Invoke(null, small), "Crane pin: a small turn is not solved");
+            }
         }
 
         /// <summary>

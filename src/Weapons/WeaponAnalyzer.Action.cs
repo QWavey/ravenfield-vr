@@ -960,6 +960,14 @@ namespace RavenfieldVR.Weapons
             d.SeatOnHinge = mag != null && mag.IsChildOf(hinge);
             d.HingeAxis = sampler.ReloadRotAxis[hi].normalized;
             d.HingePivot = sampler.RelIdle[hi].position;
+            if (CranePin(sampler, hi, d.HingeAxis, out Vector3 pin))
+            {
+                // Its origin swings round in the reload (a cylinder on its crane): turned about its own origin it only spun in place
+                // (revolver scout, 2026-12-04).
+                d.HingePivot = pin;
+                d.HingePinApart = true;
+                d.Notes += $"swings about a pin {Vector3.Distance(pin, sampler.RelIdle[hi].position) * 100f:0.0} cm from its origin ";
+            }
             d.HingeOpenAngle = Mathf.Min(sampler.ReloadRotMax[hi], d.Hinge == HingeKind.Cylinder ? 100f : d.Hinge == HingeKind.BreakAction ? 70f : 110f);
             if (d.Hinge == HingeKind.FeedCover && coverCatch != null && !coverCatch.IsChildOf(hinge))
             {
@@ -1295,6 +1303,60 @@ namespace RavenfieldVR.Weapons
                 }
             }
             return false;
+        }
+
+        /// <summary>
+        /// The pin a part swings about, solved from its idle place and its place at the reload step it is turned furthest: about an axis
+        /// n through pin p, x1 = p + R (x0 - p), so (I - R) p = x1 - R x0 in the plane across n (solvable for any real turn). Only for a
+        /// part whose origin travels 1 cm or more (one that turns in place has its pin at its origin), a turn of 20 degrees or more, and a
+        /// pin within 15 cm of the origin.
+        /// </summary>
+        internal static bool CranePin(PoseSampler sampler, int i, Vector3 axis, out Vector3 pin)
+        {
+            pin = Vector3.zero;
+            float[] angles = sampler.ReloadAngle != null && i < sampler.ReloadAngle.Length ? sampler.ReloadAngle[i] : null;
+            Vector3[] path = sampler.ReloadTrajectory != null && i < sampler.ReloadTrajectory.Length ? sampler.ReloadTrajectory[i] : null;
+            if (angles == null || path == null || sampler.ReloadMax[i] < 0.01f || axis.sqrMagnitude < 1e-6f)
+            {
+                return false;
+            }
+            int k = 0;
+            for (int s = 1; s < angles.Length && s < path.Length; s++)
+            {
+                if (angles[s] > angles[k])
+                {
+                    k = s;
+                }
+            }
+            return SolvePin(sampler.RelIdle[i].position, path[k], axis, angles[k], out pin);
+        }
+
+        /// <summary>The pin of a turn of <paramref name="angle"/> degrees about <paramref name="axis"/> taking x0 to x1. Pure: the offline tests check it.</summary>
+        internal static bool SolvePin(Vector3 x0, Vector3 x1, Vector3 axis, float angle, out Vector3 pin)
+        {
+            pin = x0;
+            Vector3 n = axis.normalized;
+            if (angle < 20f || n.sqrMagnitude < 0.5f)
+            {
+                return false;
+            }
+            Vector3 u = Vector3.Cross(n, Mathf.Abs(n.y) < 0.9f ? Vector3.up : Vector3.right).normalized;
+            Vector3 v = Vector3.Cross(n, u);
+            float c = Mathf.Cos(angle * Mathf.Deg2Rad), s = Mathf.Sin(angle * Mathf.Deg2Rad);
+            Vector2 a0 = new Vector2(Vector3.Dot(x0, u), Vector3.Dot(x0, v)), a1 = new Vector2(Vector3.Dot(x1, u), Vector3.Dot(x1, v));
+            Vector2 ra0 = new Vector2(c * a0.x - s * a0.y, s * a0.x + c * a0.y);
+            Vector2 rhs = a1 - ra0;
+            // (I - R) = [[1-c, s], [-s, 1-c]], determinant 2(1-c).
+            float det = (1f - c) * (1f - c) + s * s;
+            if (det < 1e-4f)
+            {
+                return false;
+            }
+            float px = ((1f - c) * rhs.x - s * rhs.y) / det;
+            float py = (s * rhs.x + (1f - c) * rhs.y) / det;
+            pin = u * px + v * py + n * Vector3.Dot(x0, n);
+            float off = Vector3.Distance(pin, x0);
+            return off > 0.005f && off < 0.15f;
         }
 
         /// <summary>

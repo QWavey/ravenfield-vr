@@ -354,7 +354,42 @@ namespace RavenfieldVR.Weapons
         private void ApplyHinge(WeaponRigData d)
         {
             Swing(Rig.Hinge, d.HingeAxis, d.HingeOpenAngle, ref _hingeRestLocal, ref _hingeOverridden);
+            SwingAboutPin(d);
             Swing(Rig.HingeCatch, d.HingeCatchAxis, d.HingeCatchAngle, ref _catchRestLocal, ref _catchOverridden);
+        }
+
+        private Vector3 _hingeRestPos;
+        private bool _hingePosKept;
+
+        /// <summary>A hinge part whose pin lies apart from its origin (a cylinder on its crane): its place turned about the pin as Swing turns
+        /// it, so it swings out instead of spinning in place.</summary>
+        private void SwingAboutPin(WeaponRigData d)
+        {
+            Transform part = Rig.Hinge;
+            if (part == null || !d.HingePinApart)
+            {
+                return;
+            }
+            if (HingeOpenness <= 0.001f || !_hingeOverridden)
+            {
+                if (_hingePosKept)
+                {
+                    part.localPosition = _hingeRestPos;
+                    _hingePosKept = false;
+                }
+                return;
+            }
+            if (!_hingePosKept)
+            {
+                _hingeRestPos = part.localPosition;
+                _hingePosKept = true;
+            }
+            Transform parent = part.parent;
+            Vector3 restWorld = parent != null ? parent.TransformPoint(_hingeRestPos) : _hingeRestPos;
+            Vector3 pinWorld = Rig.ToWorld(d.HingePivot);
+            Quaternion turn = Quaternion.AngleAxis(d.HingeOpenAngle * HingeOpenness, Rig.DirToWorld(d.HingeAxis));
+            Vector3 world = pinWorld + turn * (restWorld - pinWorld);
+            part.localPosition = parent != null ? parent.InverseTransformPoint(world) : world;
         }
 
         private Quaternion _leverRest;

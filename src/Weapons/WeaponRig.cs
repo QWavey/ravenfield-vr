@@ -253,6 +253,9 @@ namespace RavenfieldVR.Weapons
         public Vector3 HingeAxis;
         public Vector3 HingePivot;
         public float HingeOpenAngle;
+        /// <summary>HingePivot is the pin the part swings about, away from its own origin (a revolver's cylinder on its crane): the part
+        /// is turned about it, its place moving with the turn. Without it the part turns about its own origin.</summary>
+        public bool HingePinApart;
         /// <summary>The slide is a lever that turns about its pin (a lever action): drawn turned by the stroke's share about LeverAxis
         /// (gun space) by up to LeverAngle degrees, not slid along SlideTravel (which is its loop's chord, for the hand).</summary>
         public bool LeverTurns;

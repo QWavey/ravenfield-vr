@@ -263,11 +263,6 @@ namespace RavenfieldVR.Weapons
             return middle > 0f && shortest >= middle * 0.5f;
         }
 
-        /// <summary>
-        /// A round named so, measured by its box while it lies tilted in the magazine as pistol rounds do: the FNX-45's 'Bullet .45 Auto'
-        /// (3.2 cm long, 1.2 across, nose up about 20 degrees) has a 3.5 x 2.35 x 1.4 cm box and failed the slim-box test, so the
-        /// follower beside it was taken. Up to 2.8 cm across its tilt, still clearly longer than that. Pure: the offline tests check it.
-        /// </summary>
         /// <summary>The tilted path only for a round named as one (bullet, round, cartridge), not an ammo counter, a round sight, a shell
         /// deflector or a box: those can have a round's box too (review, 2026-12-04).</summary>
         private static bool TiltedRoundName(string a, string b)
@@ -288,6 +283,11 @@ namespace RavenfieldVR.Weapons
         private static readonly System.Text.RegularExpressions.Regex NotTiltedRoundWord = new System.Text.RegularExpressions.Regex(
             @"counter|sight|guide|deflector|box|belt|indicator|window|display|link", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
+        /// <summary>
+        /// A round named so, measured by its box while it lies tilted in the magazine as pistol rounds do: the FNX-45's 'Bullet .45 Auto'
+        /// (3.2 cm long, 1.2 across, nose up about 20 degrees) has a 3.5 x 2.35 x 1.4 cm box and failed the slim-box test, so the
+        /// follower beside it was taken. Up to 2.8 cm across its tilt, still clearly longer than that. Pure: the offline tests check it.
+        /// </summary>
         internal static bool TiltedRoundShaped(Vector3 size)
         {
             float a = Mathf.Abs(size.x), b = Mathf.Abs(size.y), c = Mathf.Abs(size.z);
