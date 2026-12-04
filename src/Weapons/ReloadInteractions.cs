@@ -721,6 +721,18 @@ namespace RavenfieldVR.Weapons
             {
                 _supportRest = -1f; // the next hold measures its own grab
             }
+            if (_supportOnGuard && off.Role != HandRole.Foregrip)
+            {
+                _supportOnGuard = false;
+                if (off.Role == HandRole.Free) // (a let-go, not a hand moving on to the rack)
+                {
+                    off.Haptic(0.05f, 90f, 0.4f);
+                    if (Data.Cues.ContainsKey(MechSound.HandGrab))
+                    {
+                        _held.Sounds.Play(MechSound.HandGrab, off.Palm.position, 0.4f);
+                    }
+                }
+            }
             if (off.Role != HandRole.Foregrip)
             {
                 _pumpHoldTracked = false; // (a hold of the pump measures its pull from its own grab)
@@ -736,6 +748,7 @@ namespace RavenfieldVR.Weapons
                 case HandRole.Foregrip:
                 {
                     RefreshSupportKeys();
+                    _supportOnGuard = true; // (the let-go buzz below fires once, on the frame the hand leaves the handguard)
                     bool works = IsPump && Manual || UnderBarrelLauncher(_held.Weapon) >= 0; // the trigger works the gun itself
                     VRGameInput.SupportTriggerOwned = works || _laserKey != null || _lightKey != null;
                     VRGameInput.SupportTriggerLightsOnly = !works && VRGameInput.SupportTriggerOwned;
@@ -1082,6 +1095,8 @@ namespace RavenfieldVR.Weapons
             }
             VRInput.Consume(DigitalAction.Grab, off.Side);
         }
+
+        private bool _supportOnGuard; // (true while the support hand holds the handguard: edge for the let-go buzz)
 
         private void TakeHandguard(VRHand off)
         {

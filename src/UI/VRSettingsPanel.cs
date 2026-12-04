@@ -147,7 +147,11 @@ namespace RavenfieldVR.UI
             Stepper("Vignette", () => $"{VRConfig.Vignette.Value * 100f:0}%", d => VRConfig.Vignette.Value = Mathf.Clamp01((d > 0 ? Mathf.Floor(VRConfig.Vignette.Value * 10f + 1e-4f) + 1f : Mathf.Ceil(VRConfig.Vignette.Value * 10f - 1e-4f) - 1f) / 10f));
             Choice("Tunnel in vehicles", VRConfig.VehicleVignette, new[] { true, false }, new[] { "On fast turns", "Off" });
             Stepper("Vibration", () => VRConfig.HapticStrength.Value <= 0f ? "off" : $"{VRConfig.HapticStrength.Value * 100f:0}%",
-                d => VRConfig.HapticStrength.Value = Mathf.Clamp(Mathf.Round((VRConfig.HapticStrength.Value + d * 0.25f) * 4f) / 4f, 0f, 2f));
+                d =>
+                {
+                    VRConfig.HapticStrength.Value = Mathf.Clamp(Mathf.Round((VRConfig.HapticStrength.Value + d * 0.25f) * 4f) / 4f, 0f, 2f);
+                    VRInput.Haptic(VRInput.Dominant, 0.05f, 150f, 0.6f); // one pulse per press, at the new strength (off = silent) (Tasks 430)
+                });
             TogglePair("Physical crouch", VRConfig.PhysicalCrouch, "Seated play", VRConfig.SeatedMode);
             Choice("When knocked over", VRConfig.FallInFirstPerson, new[] { true, false }, new[] { "First person", "Game camera" });
             ActionRow("Eye height", () => VRConfig.EyeHeight.Value > 0.3f ? $"{VRConfig.EyeHeight.Value:0.00} m" : "auto", "Calibrate now", () => _rig.CalibrateHeightNow());

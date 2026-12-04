@@ -1039,7 +1039,7 @@ namespace RavenfieldVR.Weapons
         private Vector3 _lastScrapeAt;
 
         /// <summary>Its tip within 4.5 cm of the well's mouth (where it goes in): against the edge of the well, not the gun's side.</summary>
-        private bool AtWellMouth(HeldWeapon gun)
+        private bool AtWellMouth(HeldWeapon gun, float reach = 0.045f) // (exit detent: a wider reach to leave, for hysteresis; detent scout)
         {
             WeaponRig rig = gun.Rig;
             if (Kind != PropKind.Magazine || Go == null || rig == null || rig.GunBody == null)
@@ -1048,10 +1048,12 @@ namespace RavenfieldVR.Weapons
             }
             RigidPose seat = rig.GunBodyPose.Multiply(rig.Data.MagSeat);
             Vector3 mouth = seat.TransformPoint(TipLocal) - seat.TransformDirection(InsertDirLocal) * RailLength;
-            return (TipWorld - mouth).sqrMagnitude < 0.045f * 0.045f;
+            return (TipWorld - mouth).sqrMagnitude < reach * reach;
         }
         // Each magazine's own: shared, the palmed one's knock silenced the fresh one's in the same frame (255.I1-6).
         private float _lastContactSound = -1f;
+        /// <summary>Its tip inside the well's mouth as of the last look (the exit detent's edge; hysteresis 4.5 cm in, 6 cm out).</summary>
+        private bool _atMouth;
 
         /// <summary>
         /// A held magazine meeting the gun buzzes the hand, harder the faster it came in, and more lightly while it scrapes
@@ -1096,6 +1098,14 @@ namespace RavenfieldVR.Weapons
                 }
             }
             _touchingGun = touching;
+
+            // Detent on leaving the mouth: one tick on the edge, not every frame. Felt only, no sound (user, 2026-10-16).
+            bool atMouth = AtWellMouth(gun, _atMouth ? 0.06f : 0.045f);
+            if (_atMouth && !atMouth)
+            {
+                HeldBy.Haptic(0.015f, 200f, 0.3f);
+            }
+            _atMouth = atMouth;
         }
     }
 }

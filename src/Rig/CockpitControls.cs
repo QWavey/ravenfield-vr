@@ -113,6 +113,7 @@ namespace RavenfieldVR.Rig
         private static float Clamp1(float v) => float.IsNaN(v) ? 0f : Mathf.Clamp(v, -1f, 1f);
         private Vector3 _stickStartLocal;
         private Vector3 _stickLocal; // the stick's last deflection (seat space), kept over a pause
+        private bool _stickAtFull; // the stick was at a full throw last held frame: the buzz fires once on the edge (Tasks 430)
         private bool _wasPaused;
 
         public CockpitControls(VRRig rig)
@@ -456,6 +457,10 @@ namespace RavenfieldVR.Rig
                                           Mathf.Abs(tilt01.y) > Mathf.Abs(throw01.y) ? tilt01.y : throw01.y);
                     // A small centre zone (6 mm), rescaled so the input still starts from nothing: the hand's own tremor
                     // (2-3 mm) was a steady 2-4% of stick and the aircraft drifted.
+                    // A single short pulse when the stick first reaches a full throw on either axis (edge, not every frame; Tasks 430).
+                    bool atFull = Mathf.Abs(throw01.x) >= 0.999f || Mathf.Abs(throw01.y) >= 0.999f;
+                    if (atFull && !_stickAtFull) hand.Haptic(0.02f, 160f, 0.3f);
+                    _stickAtFull = atFull;
                     Vector2 moved = Input.VRGameInput.ApplyDeadzoneSquare(throw01, StickDeadzone);
                     VehicleInput.FlightStick = new Vector2(Mathf.Clamp(_stickTrimAtGrab.x + moved.x, -1f, 1f), Mathf.Clamp(_stickTrimAtGrab.y + moved.y, -1f, 1f));
                 }

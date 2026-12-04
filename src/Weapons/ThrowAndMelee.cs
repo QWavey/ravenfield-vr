@@ -104,6 +104,9 @@ namespace RavenfieldVR.Weapons
                 // from a palm riding on the rig (round 11); the free hand and the grip are not worked in a tracking gap either.
                 Vector3 v = ThrowableHandler.ReleasedSwing(hand);
                 bool thrown = v.magnitude > 1.1f;
+                // Held to the speed cap: one tick as let go (this release is a single edge, so it fires once per throw). (Haptic idea)
+                Vector3 bodyNow = hand.ThrowVelocity() - hand.BodyThrowVelocity();
+                if (thrown && (v - bodyNow).magnitude > MaxReleaseSpeed - 0.05f) hand.Haptic(0.02f, 200f, 0.35f);
                 if (hand.Tracked && (thrown || CanStrap(hand)) && Throw(weapon, hand, v, thrown))
                 {
                     GripThrowAt = Time.unscaledTime; // the grip let go just after is not a second throw

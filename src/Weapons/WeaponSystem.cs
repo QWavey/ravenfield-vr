@@ -1136,6 +1136,8 @@ namespace RavenfieldVR.Weapons
 
         /// <summary>The holster each hand is over (a tick when it arrives at one with a weapon in it).</summary>
         private readonly int[] _hoveredHolster = { -1, -1 };
+        // The holster a free hand last reached that held a gun it could not draw (edge-triggered tick; Tasks 430).
+        private readonly int[] _blockedHolster = { -1, -1 };
 
         /// <summary>A hand is at this holster slot with something there to draw: its copy reacts (the second weapon's own copy is hidden).</summary>
         internal bool HolsterHovered(int slot) => slot >= 0 && (_hoveredHolster[0] == slot || _hoveredHolster[1] == slot);
@@ -1202,6 +1204,7 @@ namespace RavenfieldVR.Weapons
             if (!hand.Tracked || !canDraw)
             {
                 _hoveredHolster[i] = -1; // a hand holding a magazine has no room for a weapon
+                _blockedHolster[i] = -1;
                 return;
             }
             // The free hand passes over the drawn weapon's own holster (empty: the weapon is in the other hand) to the
@@ -1228,6 +1231,13 @@ namespace RavenfieldVR.Weapons
                 hand.Haptic(0.012f, 220f, 0.35f);
             }
             _hoveredHolster[i] = usable ? slot : -1;
+            // A free hand over a holster with a gun in it that it cannot draw (a spent throwable): one dull tick per holster entry.
+            bool blocked = !usable && !gunHand && slot >= 0 && actor != null && actor.weapons != null && slot < actor.weapons.Length && actor.weapons[slot] != null;
+            if (blocked && slot != _blockedHolster[i])
+            {
+                hand.Haptic(0.02f, 60f, 0.3f);
+            }
+            _blockedHolster[i] = blocked ? slot : -1;
             if (!hand.GrabPressed || slot < 0)
             {
                 return;

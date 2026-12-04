@@ -124,10 +124,11 @@ namespace RavenfieldVR.Weapons
             // capped at 50 ms a frame, on a slow frame the copy was still on its way when it showed, two magazines; scout.)
             _t += Time.unscaledDeltaTime;
             float u = Mathf.Clamp01(_t / _seconds);
-            transform.localPosition = Vector3.Lerp(_from, _to, u * u); // (sped up as it goes in, as the thumb pushes it home)
+            float eased = u * u * (3f - 2f * u); // (eases in and out: it comes to rest in the port, not stopped at full speed; Tasks 430)
+            transform.localPosition = Vector3.Lerp(_from, _to, eased);
             if (_turns)
             {
-                transform.localRotation = Quaternion.Slerp(_fromTurn, _toTurn, u * u);
+                transform.localRotation = Quaternion.Slerp(_fromTurn, _toTurn, eased); // (the same ease as the slide: it settles with it; Tasks 430)
             }
             if (u >= 1f && !_parks)
             {

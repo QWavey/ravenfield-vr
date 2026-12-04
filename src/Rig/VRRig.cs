@@ -817,6 +817,7 @@ namespace RavenfieldVR.Rig
                     delta = Mathf.Sign(x) * VRConfig.SnapTurnAngle.Value;
                     LastSnapFrame = Time.frameCount;
                     LastSnapDegrees = delta;
+                    TurnInputThisFrame = 1f; // (edge only: the comfort vignette blips once per snap turn, as a smooth turn darkens its edge; Tasks 430)
                 }
                 else if (_snapLatch && Mathf.Abs(x) < 0.35f)
                 {
