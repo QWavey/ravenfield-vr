@@ -570,7 +570,9 @@ namespace RavenfieldVR.Weapons
                 // Snap it shut with a flick of the wrist, like the real thing. (Not in a pause, the dashboard or a menu: the match is
                 // frozen, as the release buttons are gated; round 11.)
                 // (Nor with a shell on its way in: the action snapped shut on it and it jumped back to the hand.)
-                if (Breaks && Ammo.Open && !_coverHeld && !VRGameInput.GunInputBlocked && Time.unscaledTime - _openedAt > 0.35f && dom.OwnAngularVelocity.magnitude > 9f
+                // (6.5 rad/s, about 370 degrees a second: at 9 (515) only a very hard flick shut it, and the barrels "dont go back"; a brisk
+                // turn to aim stays under 5. Break-action scout, 2026-12-04.)
+                if (Breaks && Ammo.Open && !_coverHeld && !VRGameInput.GunInputBlocked && Time.unscaledTime - _openedAt > 0.35f && dom.OwnAngularVelocity.magnitude > 6.5f
                     && !(off.Held is MagazineProp seating && seating.OnRail))
                 {
                     SetBreakOpen(false);
