@@ -78,6 +78,8 @@ namespace RavenfieldVR.Net
             public List<Renderer> AkimboCopyAway;
             public Transform AkimboModelOf;
             public List<Renderer> AkimboModelAway;
+            /// <summary>An akimbo weapon whose model did not split into two pistols: shown without a copy in the free hand.</summary>
+            public Weapon AkimboFailedFor;
             /// <summary>The weapon whose magazine the copy in his hand is (made again when he holds another), and its middle in the copy.</summary>
             public Weapon MagazineOf;
             public Vector3 MagazineMiddle;
@@ -300,6 +302,10 @@ namespace RavenfieldVR.Net
                 }
                 return;
             }
+            if (p.SecondCopy == null && IsAkimbo(w, a) && ReferenceEquals(p.AkimboFailedFor, w))
+            {
+                return; // (its model would not split into two pistols: no copy)
+            }
             if (p.SecondCopy == null)
             {
                 p.SecondCopy = Object.Instantiate(w.thirdPersonTransform.gameObject);
@@ -326,15 +332,22 @@ namespace RavenfieldVR.Net
             }
             Vector3 root = a.Position() + Fit(p.SecondAt, p.HeightScale); // (at this soldier's height, as his hands)
             p.SecondCopy.transform.SetPositionAndRotation(root + p.SecondRot * Vector3.Scale(p.SecondModelPos, w.transform.lossyScale), p.SecondRot * p.SecondModelRot);
-            if (ReferenceEquals(w, a.activeWeapon) && !AkimboHide(remote, p))
+            if (IsAkimbo(w, a) && !AkimboHide(remote, p))
             {
-                // (Not two pistols this model could be split into: no copy, as before, rather than four pistols.)
+                // (Not two pistols this model could be split into: no copy, as before, rather than four pistols; not tried again for this
+                // weapon, it was made and destroyed every frame; review.)
+                p.AkimboFailedFor = w;
                 Object.Destroy(p.SecondCopy);
                 p.SecondCopy = null;
                 p.SecondCopyOf = null;
                 p.SecondSound = null;
             }
         }
+
+        /// <summary>His held weapon told as his free hand's gun: an akimbo weapon (two muzzles fired by turns) whose second pistol he holds there.</summary>
+        private static bool IsAkimbo(Weapon w, Actor a) =>
+            w != null && a != null && ReferenceEquals(w, a.activeWeapon) && w.configuration != null && !w.configuration.fireFromAllMuzzles
+            && w.configuration.muzzles != null && w.configuration.muzzles.Length == 2;
 
         /// <summary>
         /// His akimbo weapon with its second pistol in his free hand (told as his free hand's gun, the weapon he holds): in the copy there the
@@ -345,7 +358,7 @@ namespace RavenfieldVR.Net
         {
             Actor a = remote.Actor;
             Vector3 left = a.Position() + Fit(p.Left, p.HeightScale), right = a.Position() + Fit(p.Right, p.HeightScale);
-            Vector3 gunAt = p.Model != null ? p.Model.position : a.Position() + Fit(p.Muzzle, p.HeightScale);
+            Vector3 gunAt = a.Position() + Fit(p.Muzzle, p.HeightScale); // (the told muzzle: the model is still where the game drew it on its first frame; review)
             bool gunLeft = (left - gunAt).sqrMagnitude < (right - gunAt).sqrMagnitude;
             Vector3 gunHand = gunLeft ? left : right, freeHand = gunLeft ? right : left;
             if (!ReferenceEquals(p.AkimboCopyOf, p.SecondCopy))
@@ -355,7 +368,7 @@ namespace RavenfieldVR.Net
             }
             if (p.AkimboCopyAway == null)
             {
-                if (!SplitTwo(p.SecondCopy.GetComponentsInChildren<Renderer>(true), out List<Renderer> one, out List<Renderer> other))
+                if (!SplitTwo(p.SecondCopy.GetComponentsInChildren<Renderer>(true), p.SecondCopy.transform, out List<Renderer> one, out List<Renderer> other))
                 {
                     return false;
                 }
@@ -371,7 +384,7 @@ namespace RavenfieldVR.Net
                 {
                     AkimboShow(p);
                     p.AkimboModelOf = p.Model;
-                    if (SplitTwo(p.Model.GetComponentsInChildren<Renderer>(true), out List<Renderer> one, out List<Renderer> other))
+                    if (SplitTwo(p.Model.GetComponentsInChildren<Renderer>(true), p.Model, out List<Renderer> one, out List<Renderer> other))
                     {
                         p.AkimboModelAway = (Centre(one).Value - gunHand).sqrMagnitude > (Centre(other).Value - gunHand).sqrMagnitude ? one : other;
                     }
@@ -407,8 +420,12 @@ namespace RavenfieldVR.Net
             p.AkimboModelOf = null;
         }
 
-        /// <summary>A model's drawn parts in two groups 8 cm or more apart along the line through its two farthest parts (two pistols side by side).</summary>
-        private static bool SplitTwo(Renderer[] all, out List<Renderer> one, out List<Renderer> other)
+        /// <summary>
+        /// A model's drawn parts in two groups 8 cm or more apart (two pistols side by side): along the line through its two farthest parts or
+        /// one of the model's own axes, whichever has the widest gap (the farthest pair's line runs across two pistols side by side and
+        /// their parts interleave on it; review).
+        /// </summary>
+        private static bool SplitTwo(Renderer[] all, Transform frame, out List<Renderer> one, out List<Renderer> other)
         {
             one = new List<Renderer>();
             other = new List<Renderer>();
@@ -439,33 +456,43 @@ namespace RavenfieldVR.Net
                     }
                 }
             }
-            Vector3 axis = b - a;
-            if (axis.sqrMagnitude < 0.08f * 0.08f)
+            if ((b - a).sqrMagnitude < 0.08f * 0.08f)
             {
                 return false;
             }
-            axis.Normalize();
-            parts.Sort((x, y) => Vector3.Dot(x.bounds.center - a, axis).CompareTo(Vector3.Dot(y.bounds.center - a, axis)));
-            int cut = -1;
-            float gap = 0.08f;
-            for (int i = 0; i + 1 < parts.Count; i++)
+            Vector3[] axes = { (b - a).normalized, frame != null ? frame.right : Vector3.right, frame != null ? frame.up : Vector3.up, frame != null ? frame.forward : Vector3.forward };
+            float bestGap = 0.08f;
+            Vector3 bestAxis = Vector3.zero;
+            float bestCutAt = 0f;
+            var along = new float[parts.Count];
+            foreach (Vector3 axis in axes)
             {
-                float g = Vector3.Dot(parts[i + 1].bounds.center - parts[i].bounds.center, axis);
-                if (g > gap)
+                for (int i = 0; i < parts.Count; i++)
                 {
-                    gap = g;
-                    cut = i;
+                    along[i] = Vector3.Dot(parts[i].bounds.center - a, axis);
+                }
+                float[] sorted = (float[])along.Clone();
+                System.Array.Sort(sorted);
+                for (int i = 0; i + 1 < sorted.Length; i++)
+                {
+                    float g = sorted[i + 1] - sorted[i];
+                    if (g > bestGap)
+                    {
+                        bestGap = g;
+                        bestAxis = axis;
+                        bestCutAt = (sorted[i] + sorted[i + 1]) * 0.5f;
+                    }
                 }
             }
-            if (cut < 0)
+            if (bestAxis == Vector3.zero)
             {
                 return false;
             }
-            for (int i = 0; i < parts.Count; i++)
+            foreach (Renderer r in parts)
             {
-                (i <= cut ? one : other).Add(parts[i]);
+                (Vector3.Dot(r.bounds.center - a, bestAxis) < bestCutAt ? one : other).Add(r);
             }
-            return true;
+            return one.Count > 0 && other.Count > 0;
         }
 
         private static Vector3? Centre(List<Renderer> parts)
