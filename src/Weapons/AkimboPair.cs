@@ -345,6 +345,15 @@ namespace RavenfieldVR.Weapons
             InOffHand = true;
             _hand = off;
             off.Role = HandRole.Weapon;
+            if (off.Model != null)
+            {
+                // Its grip pose, as the free hand's second weapon gets: unset, the hand closed in the rifle grip, the thumb over the slide.
+                off.Model.WeaponIsPistol = Rig.Data.IsPistol || Rig.Data.Handgun;
+                off.Model.WeaponClass = HeldWeapon.ClassOf(Rig, Weapon);
+                off.Model.WeaponGripCurls = Rig.Data.GripCurls;
+                off.Model.WeaponGripThumbBase = Rig.Data.GripThumbBase;
+                off.Model.WeaponGripThumbCurl = Rig.Data.GripThumbCurl;
+            }
             off.Haptic(0.05f, 100f, 0.6f);
             _held.Sounds?.Play(MechSound.Holster, off.Palm.position, 0.6f);
         }
@@ -367,6 +376,14 @@ namespace RavenfieldVR.Weapons
                 if (_hand.Model != null)
                 {
                     _hand.Model.SnapPose = null;
+                    if (_hand.Role == HandRole.Free)
+                    {
+                        _hand.Model.WeaponIsPistol = false;
+                        _hand.Model.WeaponClass = WeaponClass.None;
+                        _hand.Model.WeaponGripCurls = null;
+                        _hand.Model.WeaponGripThumbBase = -1f;
+                        _hand.Model.WeaponGripThumbCurl = -1f;
+                    }
                 }
             }
             _hand = null;
