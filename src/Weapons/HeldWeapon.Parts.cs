@@ -24,7 +24,11 @@ namespace RavenfieldVR.Weapons
             // (An operating rod, HandleCycles, is no such handle: it stays back with the bolt.)
             // (Springing home it rides with the carrier, as the carrier pushes it: it was home in one frame while the carrier ran 7.5 cm
             // after it; charging-handle scout, 2026-12-04.)
-            float handle = Reload != null && !Reload.IsRacking && !Reload.IsReturning && !heldOpenByHand && !d.HandleCycles
+            // (Only a handle the carrier drives: an AR's T, carved or its own, the K13's bar. An HK-style cocking handle has its own spring
+            // and snaps home; review.)
+            bool carrierDrivesHandle = SlideRidesHandle || d.CarveHandle
+                                       || d.SlideMethod != null && (d.SlideMethod.Contains("(AR-pattern") || d.SlideMethod.Contains("comes back whole"));
+            float handle = Reload != null && !Reload.IsRacking && !(Reload.IsReturning && carrierDrivesHandle) && !heldOpenByHand && !d.HandleCycles
                            && (Rig.Handle != null || (d.CarveHandle || d.AddedHandle) && d.SlidePath != null) ? 0f : fraction;
             // Locked open with the bolt under the racked handle: the handle home (or where the hand has it), the bolt back.
             bool boltAlone = BoltLockedAlone;

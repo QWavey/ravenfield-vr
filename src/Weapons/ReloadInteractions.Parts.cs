@@ -104,8 +104,7 @@ namespace RavenfieldVR.Weapons
             if (Breaks)
             {
                 // Barrels: pushed down open (the spent cases drop), lifted shut.
-                // (Past half way, as a feed cover: pushed to 60% and let go, the barrels fell shut; break-action scout, 2026-12-04.)
-                if (!Ammo.Open && openness > 0.5f)
+                if (!Ammo.Open && openness > 0.8f)
                 {
                     SetBreakOpen(true);
                 }
@@ -154,7 +153,13 @@ namespace RavenfieldVR.Weapons
             // Let go part way: it falls open or drops shut.
             if (Breaks)
             {
-                return; // barrels settle where they were left: open if opened, shut otherwise
+                // Let go past half way they fall open (the shells come out at the full open, not while the hand still turns them: pushed to
+                // 60% and let go they fell shut; break-action scout and review, 2026-12-04). Otherwise they settle shut.
+                if (!Ammo.Open && _held.HingeOpenness > 0.5f)
+                {
+                    SetBreakOpen(true);
+                }
+                return;
             }
             if (Ammo.CoverOpen && _held.HingeOpenness < 0.35f)
             {
