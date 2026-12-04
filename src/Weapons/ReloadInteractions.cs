@@ -1169,7 +1169,9 @@ namespace RavenfieldVR.Weapons
             if (!_racking && BoltLifts)
             {
                 // Not in the hand: up while the bolt is open, down once it is shut (let go at home it falls into its notch).
-                _held.BoltTurn = Ammo != null && Ammo.BoltOpen ? 1f : 0f;
+                // (Down eased, a quarter-second's fall: let go half lifted it was down in one frame; bolt scout, 2026-12-04.)
+                _held.BoltTurn = Ammo != null && Ammo.BoltOpen ? 1f
+                    : _held.BoltTurn < 0.01f ? 0f : _held.BoltTurn * Mathf.Pow(0.5f, Mathf.Min(Time.unscaledDeltaTime, 0.05f) / 0.03f);
             }
             if (_racking || Ammo != null && (Ammo.SlideLocked || Ammo.BoltOpen))
             {

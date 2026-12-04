@@ -168,7 +168,7 @@ namespace RavenfieldVR.Weapons
             {
                 return false;
             }
-            if (_held.BoltTurn > 0.25f)
+            if (_held.BoltTurn > 0.12f) // (as the lock at turning down: up to 15 degrees lifted it still fired; bolt scout, 2026-12-04)
             {
                 Ammo.ActionMovingUntil = Time.unscaledTime + 0.1f; // (its handle up, unlocked: the firing pin cannot fall, as on the stroke)
             }
