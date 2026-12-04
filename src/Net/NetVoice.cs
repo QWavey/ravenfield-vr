@@ -14,6 +14,9 @@ namespace RavenfieldVR.Net
     /// </summary>
     internal static class NetVoice
     {
+        /// <summary>This player's side while his soldier was last on the field (-1: none yet): the voice's side between spawns.</summary>
+        private static int _ownSide = -1;
+
         internal const int Rate = 16000, FrameSamples = 320; // 20 ms
         private const float HearFor = 120f; // metres: a voice past this goes to nobody there
         private const float HoldOpen = 0.35f; // seconds the gate stays open after the voice drops under it
@@ -252,7 +255,12 @@ namespace RavenfieldVR.Net
                 int hisSide = remote != null && remote.Actor != null ? remote.Actor.team : NetGame.SideOf(other.Id);
                 // (Our side from the session when our soldier is not here (the menu, a respawn): skipped then, the voice reached the other side;
                 // voice scout, 2026-12-04.)
-                int mySide = me != null ? me.team : NetGame.SideOf(session.LocalId);
+                // (Our side as our soldier last had it: SideOf reads the other players' soldiers only and gave -1 for ours; review.)
+                if (me != null)
+                {
+                    _ownSide = me.team;
+                }
+                int mySide = me != null ? me.team : _ownSide;
                 if (!VRConfig.VoiceToEnemies.Value && mySide >= 0 && hisSide >= 0 && hisSide != mySide)
                 {
                     continue; // (not to the other side: heard from the soldier's head, it gave away where he was; with the name hidden too)
