@@ -306,6 +306,13 @@ namespace RavenfieldVR.Weapons
             {
                 return;
             }
+            // An akimbo pair's free-hand pistol has no sights of its own here: it fires along its barrel, and measured against the gun hand's
+            // aim line its log said it was off (sights scout, 2026-12-04).
+            bool akimbo = AkimboPair.Governs(w);
+            if (akimbo && muzzle != w.configuration.muzzles[AkimboPair.Current.MuzzleA])
+            {
+                return;
+            }
             float off = Vector3.Angle(muzzle.forward, aim);
             Projectile bullet = HeldWeapon.ProjectileOf(w.configuration.projectilePrefab);
             bool firstOfRig = ShotLogged.Add(rig.Data); // (the keys built once per gun, not at every shot; patches scout)
@@ -313,7 +320,8 @@ namespace RavenfieldVR.Weapons
             if (firstOfRig && !Log.Logged(shotKey)) // (the line built only for the first shot: at every shot before, then thrown away; patches scout)
             Log.InfoOnce(shotKey, $"{rig.Data.Key}: first shot: its muzzle part '{muzzle.name}' (under '{(muzzle.parent != null ? muzzle.parent.name : "nothing")}') points {off:0.0} deg off the gun's aim line; "
                                               + $"its bullet {(bullet != null && bullet.configuration != null ? $"{bullet.configuration.speed:0} m/s, gravity x{bullet.configuration.gravityMultiplier:0.00}" : "unknown")}; {(w.configuration.muzzles != null ? w.configuration.muzzles.Length : 0)} muzzle(s).");
-            bool one = !w.configuration.fireFromAllMuzzles && w.configuration.muzzles != null && w.configuration.muzzles.Length == 1;
+            // (Or the gun hand's pistol of an akimbo pair: with two muzzles it was never turned onto its sights; sights scout.)
+            bool one = !w.configuration.fireFromAllMuzzles && w.configuration.muzzles != null && w.configuration.muzzles.Length == 1 || akimbo;
             if (!one || off < 1f || off > 40f)
             {
                 if (off >= 1f && firstOfRig)
