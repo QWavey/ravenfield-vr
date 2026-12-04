@@ -713,6 +713,12 @@ namespace RavenfieldVR.Weapons
                 {
                     _lastHeldWeapon = Held.Weapon; // (its magazines from the pouch while it is away, loaded by hand; not a grenade thrown since)
                 }
+                else if (ammo != null && ammo.Weapon != null && ammo.Participates && ammo.Rig.Action != ActionType.Throwable)
+                {
+                    // Another kind of feed put away last (shells, a belt): the pouch shows that one, and handed out the magazine of a pistol
+                    // put away before it (holster scout, 2026-12-04).
+                    _lastHeldWeapon = null;
+                }
                 if (ammo != null && ammo.Weapon != null && ammo.Participates && ammo.Rig.Action != ActionType.Throwable)
                 {
                     _lastFedWeapon = Held.Weapon; // (the pouch goes on showing what it feeds from while it is away)
@@ -1197,6 +1203,12 @@ namespace RavenfieldVR.Weapons
             // nearest one with something in it; it found that spot first and grabbed nothing.
             int skip = !gunHand && actor != null && actor.activeWeapon != null && actor.weapons != null ? Array.IndexOf(actor.weapons, actor.activeWeapon) : -1;
             int slot = Zones.HolsterAt(hand.Palm.position, includeChest: Held == null || !Held.Aiming, skipSlot: skip);
+            if (slot >= 0 && Zones.InPouch(hand.Palm.position) && !Zones.HolsterNearerThanPouch(hand.Palm.position, skip))
+            {
+                // In the pouch, nearer it than the holster: a squeeze there that got no magazine drew the gun under the arm or on the belt
+                // (holster scout, 2026-12-04).
+                slot = -1;
+            }
             // A short tick when the hand reaches a holster with something in it: holsters are found by feel.
             bool usable = slot >= 0 && actor != null && actor.weapons != null && slot < actor.weapons.Length && actor.weapons[slot] != null
                           && (gunHand || actor.weapons[slot] != actor.activeWeapon) && !HolsterDisplay.Spent(actor.weapons[slot]);
