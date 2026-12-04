@@ -1407,6 +1407,10 @@ namespace RavenfieldVR.Weapons
                     {
                         Log.InfoOnce("sistermag:" + prop.WeaponKey + ">" + Data.Key, $"{Data.Key}: took a sister gun's magazine ({prop.WeaponKey}).");
                     }
+                    if (_ejecting != null)
+                    {
+                        FinishEject(); // (the old one still sliding out was drawn in the well with the new one for 90 ms; pistol scout, 2026-12-04)
+                    }
                     Ammo.InsertMagazine(prop.Rounds);
                     if (Data.IsMachineGun && prop.Go != null && Rig.GunBody != null)
                     {
