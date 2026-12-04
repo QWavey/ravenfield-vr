@@ -1,6 +1,6 @@
 # Handover
 
-**RUN 2026-12-04 (work-until-limit 85, state .claude/wul-ravenfield-*; focus: shotguns not racking / not going back, K13, pistol cases; Haiku scouts read-only):** Tasks 427 holds every fix. Commits a811dac3, faa25bc3 on main (not pushed yet; push spaced). Session 20 at 18:2x. Next: more scout waves (shell loading at the port/tube, break actions, magazine shotguns), then build.ps1 -Package (not install).
+**RUN 2026-12-04 (work-until-limit 85, state .claude/wul-ravenfield-*; focus: shotguns not racking / not going back, K13, pistol cases; Haiku scouts read-only):** Tasks 427 holds every fix. Commits a811dac3..acbee25a on main (not pushed yet; push spaced). Session 24 at 18:4x. Version 1.19.90 (package again at the end). Next: more scout waves (shell loading at the port/tube, break actions, magazine shotguns), then build.ps1 -Package (not install).
 
 **Branch: `main` only (2026-12-04).** tasks-98-113 was merged into main and deleted with the helper and agent branches (their unmerged commits are local tags `archive/*`). Work and push on main. README rewritten shorter (unvibe); repo description updated. Tasks 426 = the user's K13 and pistol case notes, for today.
 
