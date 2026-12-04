@@ -235,6 +235,12 @@ namespace RavenfieldVR.Weapons
                 VRInput.Consume(DigitalAction.MagRelease, dom.Side);
                 _almostSeated = null;
                 _atDetent = false; // (as ReleaseProp: the next magazine's first push had the latch's threshold; reload scout)
+                if (Rig.GunBody != null)
+                {
+                    // From the well's mouth, as DropAlmostSeated: from inside it the gun's colliders threw it out (magazine scout, 2026-12-04).
+                    prop.RailDepth = 0f;
+                    prop.RailPose(SeatPose).ApplyTo(prop.Go.transform);
+                }
                 prop.OnRail = false;
                 prop.Drop(Vector3.ClampMagnitude(dom.ThrowVelocity(), 4f) - insert * 0.6f, Vector3.zero); // (smoothed, as FinishEject's: a tracking spike threw it; scout)
                 return;
