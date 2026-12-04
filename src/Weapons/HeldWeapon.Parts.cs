@@ -39,8 +39,17 @@ namespace RavenfieldVR.Weapons
                 // A slide under the handle (the K13's carrier under its whole charging handle) rides on it: its own offset is
                 // what it has beyond the handle's, or the two strokes added up.
                 Vector3 onHandle = SlideRidesHandle ? d.HandleTravel * Mathf.Clamp01(handle) : Vector3.zero;
-                MovePart(Rig.Slide, d.SlideRestLocal, d.SlideTravel * slideShare - onHandle);
-                MoveCompanions(d.SlideTravel * slideShare);
+                if (d.LeverTurns)
+                {
+                    // A lever turns about its pin by the stroke's share; what rides with it (its bolt) goes straight back.
+                    TurnLever(d, Mathf.Clamp01(slideShare));
+                    MoveCompanions(-d.AimAxis * Mathf.Min(d.SlideTravel.magnitude, 0.07f) * slideShare);
+                }
+                else
+                {
+                    MovePart(Rig.Slide, d.SlideRestLocal, d.SlideTravel * slideShare - onHandle);
+                    MoveCompanions(d.SlideTravel * slideShare);
+                }
                 MovePart(Rig.Handle, d.HandleRestLocal, d.HandleTravel * Mathf.Clamp01(handle));
                 _slideMoved = true;
             }
@@ -54,7 +63,14 @@ namespace RavenfieldVR.Weapons
                     // Home once when the offset drops to nothing in one step (a bolt let go near the front, a sub weapon
                     // switched mid-slam): the slide kept its last drawn place, up to 1.5 cm back. Only once: after that the
                     // gun's own animation moves it again (its shots).
-                    MovePart(Rig.Slide, d.SlideRestLocal, Vector3.zero);
+                    if (d.LeverTurns)
+                    {
+                        TurnLever(d, 0f);
+                    }
+                    else
+                    {
+                        MovePart(Rig.Slide, d.SlideRestLocal, Vector3.zero);
+                    }
                     MoveCompanions(Vector3.zero);
                     _slideMoved = false;
                 }
@@ -339,6 +355,36 @@ namespace RavenfieldVR.Weapons
         {
             Swing(Rig.Hinge, d.HingeAxis, d.HingeOpenAngle, ref _hingeRestLocal, ref _hingeOverridden);
             Swing(Rig.HingeCatch, d.HingeCatchAxis, d.HingeCatchAngle, ref _catchRestLocal, ref _catchOverridden);
+        }
+
+        private Quaternion _leverRest;
+        private bool _leverOverridden;
+
+        /// <summary>The lever turned by <paramref name="share"/> of its angle about its pin (its own origin, as a hinge turns).</summary>
+        private void TurnLever(WeaponRigData d, float share)
+        {
+            Transform part = Rig.Slide;
+            if (part == null)
+            {
+                return;
+            }
+            if (share <= 0.001f)
+            {
+                if (_leverOverridden)
+                {
+                    part.localRotation = _leverRest;
+                    _leverOverridden = false;
+                }
+                return;
+            }
+            if (!_leverOverridden)
+            {
+                _leverRest = part.localRotation;
+                _leverOverridden = true;
+            }
+            Vector3 axisWorld = Rig.DirToWorld(d.LeverAxis);
+            Vector3 axisLocal = part.parent != null ? part.parent.InverseTransformDirection(axisWorld) : axisWorld;
+            part.localRotation = Quaternion.AngleAxis(d.LeverAngle * share, axisLocal) * _leverRest;
         }
 
         private void Swing(Transform part, Vector3 axis, float angle, ref Quaternion rest, ref bool overridden)

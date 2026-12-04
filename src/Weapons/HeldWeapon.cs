@@ -3295,6 +3295,11 @@ namespace RavenfieldVR.Weapons
                 Rig.Hinge.localRotation = _hingeRestLocal;
                 _hingeOverridden = false;
             }
+            if (_leverOverridden && Rig.Slide != null)
+            {
+                Rig.Slide.localRotation = _leverRest; // (a lever left turned, as the hinge)
+                _leverOverridden = false;
+            }
             if (_catchOverridden && Rig.HingeCatch != null)
             {
                 Rig.HingeCatch.localRotation = _catchRestLocal;

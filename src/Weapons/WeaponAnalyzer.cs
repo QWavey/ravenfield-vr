@@ -748,6 +748,7 @@ namespace RavenfieldVR.Weapons
                 Guarded(d, "slide companions", () => FindSlideCompanions(d, all, index, root, gunBody, sampler, gunIdle));
                 Guarded(d, "bolt beside handle", () => BoltBesideHandle(d, root, sampler, gunIdle));
                 Guarded(d, "bolt behind pump", () => BoltBehindPump(d, all, index, root, gunBody, armRelated, sampler, gunIdle));
+                Guarded(d, "lever", () => LeverTurnsAboutPin(d, root, index, sampler));
                 Guarded(d, "reload rounds", () => CollectReloadRounds(d, all, index, root, gunBody, muzzle, armRelated, gunBones, sampler, gunIdle)); // after every part is chosen
                 Guarded(d, "parked ammo", () => ParkedAmmo(d, w, all, root, gunBody, muzzle, armRelated, gunBones, sampler, gunIdle));
                 // Last: only where the hands go. Run right after the hands, the moved grip point changed the rules that measure
@@ -811,6 +812,45 @@ namespace RavenfieldVR.Weapons
                 WeaponSelfTest.AppendRigDump(rigDump + DumpChoices(d, root));
             }
             return d;
+        }
+
+        private static readonly Regex LeverName = new Regex(@"lever|hebel|palanca|levier|рычаг|杠杆|拉杆", RegexOptions.IgnoreCase);
+
+        /// <summary>
+        /// A lever action's lever turns about its pin under the receiver; drawn slid along a straight line it moved back through the grip
+        /// (lever scout, 2026-12-04). Taken when the part found as the slide turns 25 degrees or more in the reload while its origin moves
+        /// 4 cm at most (it pivots in place: a turning bolt also travels back), and it is named a lever or lies under the bore. Its
+        /// travel becomes the chord its rack point sweeps, so the hand pulls along the loop's way.
+        /// </summary>
+        private static void LeverTurnsAboutPin(WeaponRigData d, Transform root, Dictionary<Transform, int> index, PoseSampler sampler)
+        {
+            if (d.SlidePath == null || d.Handgun || !sampler.HasReload || d.Action != ActionType.Manual && d.Action != ActionType.ShellFed)
+            {
+                return;
+            }
+            Transform slide = WeaponRig.Resolve(root, d.SlidePath);
+            if (slide == null || !index.TryGetValue(slide, out int i))
+            {
+                return;
+            }
+            float turn = sampler.ReloadRotMax[i], moved = sampler.ReloadMax[i];
+            bool under = Vector3.Dot(d.RackPoint - d.MuzzlePoint, d.Up) < -0.01f;
+            if (turn < 25f || moved > 0.04f || !(LeverName.IsMatch(slide.name) || under) || sampler.ReloadRotAxis[i].sqrMagnitude < 1e-6f)
+            {
+                return;
+            }
+            d.LeverTurns = true;
+            d.LeverAxis = sampler.ReloadRotAxis[i].normalized;
+            d.LeverAngle = Mathf.Min(turn, 75f);
+            Vector3 pivot = sampler.RelIdle[i].position;
+            Vector3 swept = pivot + Quaternion.AngleAxis(d.LeverAngle, d.LeverAxis) * (d.RackPoint - pivot);
+            if ((swept - d.RackPoint).sqrMagnitude > 0.02f * 0.02f)
+            {
+                d.SlideTravel = swept - d.RackPoint;
+            }
+            d.SlideMethod += $" (a lever: turns {d.LeverAngle:0} deg about its pin)";
+            Log.InfoOnce("lever:" + d.Key, $"{d.Key}: its '{slide.name}' is a lever, turned {d.LeverAngle:0} deg about its pin by the stroke "
+                                           + $"(the hand pulls its loop {d.SlideTravel.magnitude * 100f:0.0} cm along the arc's chord).");
         }
 
         /// <summary>Pump shotguns by name, for a tube gun whose moving part does not tell (no part found, or between forend and bolt).</summary>

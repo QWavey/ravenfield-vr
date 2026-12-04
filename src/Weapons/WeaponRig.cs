@@ -253,6 +253,11 @@ namespace RavenfieldVR.Weapons
         public Vector3 HingeAxis;
         public Vector3 HingePivot;
         public float HingeOpenAngle;
+        /// <summary>The slide is a lever that turns about its pin (a lever action): drawn turned by the stroke's share about LeverAxis
+        /// (gun space) by up to LeverAngle degrees, not slid along SlideTravel (which is its loop's chord, for the hand).</summary>
+        public bool LeverTurns;
+        public Vector3 LeverAxis;
+        public float LeverAngle;
 
         /// <summary>How far behind the barrel's end the game's muzzle transform sits (m), where it sits inside the gun: the QJB201's, 57 cm. 0 for nearly every gun.</summary>
         public float MuzzleInside;

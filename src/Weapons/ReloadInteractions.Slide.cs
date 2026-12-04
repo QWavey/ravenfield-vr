@@ -81,6 +81,13 @@ namespace RavenfieldVR.Weapons
             float along = Data.IsPistol && !HandleStroke ? 0.05f : HandleStroke ? 0.012f : 0.03f;
             // A charging handle at the back of the receiver is taken by its T behind the rack point, not inside the gun.
             bool tBehind = !Data.IsPistol && (Data.CarveHandle || Data.SlideMethod != null && Data.SlideMethod.Contains("(AR-pattern: its own handle)"));
+            // A side knob or tab found on the model's mesh ("(taken by ...)") is taken from behind it too, by a hand reaching over the gun:
+            // measured to the knob's front only, it was missed (AK scout, 2026-12-04).
+            if (!tBehind && !Data.IsPistol && Data.SlideMethod != null && Data.SlideMethod.Contains("(taken by"))
+            {
+                a -= Rig.AimWorld * 0.025f;
+                along += 0.025f;
+            }
             Vector3 b = a + Rig.AimWorld * (tBehind ? -0.025f : along);
             Vector3 ab = b - a;
             float t = Mathf.Clamp01(Vector3.Dot(palm - a, ab) / Mathf.Max(ab.sqrMagnitude, 1e-6f));
