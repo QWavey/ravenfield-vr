@@ -250,7 +250,10 @@ namespace RavenfieldVR.Net
                 }
                 // (His side from his word when his soldier is not here yet: skipped then, the voice went to the other side too; review.)
                 int hisSide = remote != null && remote.Actor != null ? remote.Actor.team : NetGame.SideOf(other.Id);
-                if (!VRConfig.VoiceToEnemies.Value && me != null && hisSide >= 0 && hisSide != me.team)
+                // (Our side from the session when our soldier is not here (the menu, a respawn): skipped then, the voice reached the other side;
+                // voice scout, 2026-12-04.)
+                int mySide = me != null ? me.team : NetGame.SideOf(session.LocalId);
+                if (!VRConfig.VoiceToEnemies.Value && mySide >= 0 && hisSide >= 0 && hisSide != mySide)
                 {
                     continue; // (not to the other side: heard from the soldier's head, it gave away where he was; with the name hidden too)
                 }

@@ -104,6 +104,7 @@ namespace RavenfieldVR.Rig
         internal static bool TestAlarm;
         private readonly List<(Transform t, Vector2 drive)> _driveButtons = new List<(Transform, Vector2)>();
         private readonly int[] _onWheel = { -1, -1 }; // per hand: 0 traverse, 1 elevation, -1 none
+        private readonly float[] _wheelHeldAt = { -10f, -10f }; // per hand: last frame tracked with the grip closed (the wheel kept through a flicker)
         private readonly float[] _wheelAngle = new float[2];
         private readonly bool[] _pressed = new bool[8];
 
@@ -2438,9 +2439,19 @@ namespace RavenfieldVR.Rig
             for (int h = 0; h < 2; h++)
             {
                 VRHand hand = _rig.Hands[h];
+                if (hand != null && hand.Tracked && hand.GrabHeld)
+                {
+                    _wheelHeldAt[h] = Time.unscaledTime;
+                }
+                // (A wheel held through a fifth of a second's flicker of tracking or grip, as the open cockpit's (CockpitControls.TrackingGrace):
+                // let go on its first frame the car snapped straight mid-turn; vehicle scout, 2026-12-04.)
+                bool wheelGone = Time.unscaledTime - _wheelHeldAt[h] >= 0.2f;
                 if (hand == null || !hand.Tracked)
                 {
-                    ReleaseWheel(h);
+                    if (hand == null || wheelGone)
+                    {
+                        ReleaseWheel(h);
+                    }
                     ReleaseLever(h);
                     if (_carryHand == h)
                     {
@@ -2517,7 +2528,7 @@ namespace RavenfieldVR.Rig
                 }
                 if (_onWheel[h] >= 0)
                 {
-                    if (!hand.GrabHeld)
+                    if (!hand.GrabHeld && wheelGone)
                     {
                         ReleaseWheel(h);
                     }
