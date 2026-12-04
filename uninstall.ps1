@@ -62,8 +62,9 @@ $launcherName = 'RavenfieldVR-Launcher.exe'
 # (And the Steam library item the setup writes, shortcuts.vdf: it starts the launcher too, and was left pointing at a deleted file; tool
 # scout, 2026-12-04. The file is binary, its path stored as plain bytes.)
 $steamEsc = [WildcardPattern]::Escape($SteamDir)
-$launcherInUse = @(@(Get-ChildItem -Path (Join-Path $steamEsc 'userdata\*\config\localconfig.vdf') -ErrorAction SilentlyContinue)
-                   + @(Get-ChildItem -Path (Join-Path $steamEsc 'userdata\*\config\shortcuts.vdf') -ErrorAction SilentlyContinue) |
+$steamConfigs = @(Get-ChildItem -Path (Join-Path $steamEsc 'userdata\*\config\localconfig.vdf') -ErrorAction SilentlyContinue)
+$steamConfigs += @(Get-ChildItem -Path (Join-Path $steamEsc 'userdata\*\config\shortcuts.vdf') -ErrorAction SilentlyContinue)
+$launcherInUse = @($steamConfigs |
     Where-Object {
         try { (Get-Content -LiteralPath $_.FullName -Raw -ErrorAction Stop) -match [regex]::Escape($launcherName) }
         catch { Write-Warning "Could not read $($_.FullName): whether Steam still starts $launcherName is not known, so it is kept."; $true }
