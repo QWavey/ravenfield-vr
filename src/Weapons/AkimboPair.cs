@@ -1,0 +1,566 @@
+using System.Collections.Generic;
+using RavenfieldVR.Core;
+using RavenfieldVR.Input;
+using RavenfieldVR.Rig;
+using RavenfieldVR.Runtime;
+using RavenfieldVR.Util;
+using UnityEngine;
+
+namespace RavenfieldVR.Weapons
+{
+    /// <summary>
+    /// The second pistol of an akimbo weapon in the other hand (user, 2026-12-04: "do them like 2 pistols on each side ... so i can
+    /// reload both"). An akimbo weapon is one game weapon with two muzzles, each in its own copy of the same pistol side by side, and
+    /// one magazine count the game fires from both by turns. Here the gun hand holds the first pistol as any gun; the free hand takes
+    /// the second by its grip (from where it hangs beside the first, or at once as the weapon is drawn) and holds it as a second gun.
+    /// Each hand's trigger fires its own pistol (the game's muzzle chosen for the shot: <see cref="NextMuzzle"/>), each pistol has its
+    /// own half of the rounds (the first is the weapon's <see cref="AmmoState"/> at half its capacity, the second this pair's
+    /// <see cref="AkimboAmmo"/>), and each hand's magazine release drops its own magazine. With both hands full a pistol is loaded by
+    /// putting its empty well to the pouch: a fresh magazine seats from the reserve and a slide held back goes home on it. Let go
+    /// (grip to hold) or with the free hand busy, the second pistol is back beside the first, where the game has it.
+    /// </summary>
+    internal sealed class AkimboPair
+    {
+        /// <summary>The pair of the gun in the gun hand, if it is an akimbo weapon (set by <see cref="WeaponSystem"/>).</summary>
+        internal static AkimboPair Current;
+
+        public readonly Weapon Weapon;
+        public readonly WeaponRig Rig;
+        public readonly AkimboAmmo Ammo;
+        private readonly WeaponSystem _sys;
+        private readonly HeldWeapon _held;
+        public readonly int MuzzleA, MuzzleB;
+        private readonly Transform _rootB;
+        /// <summary>The second pistol's parts: its own subtree and pieces of it the model keeps elsewhere (its magazine).</summary>
+        private readonly List<Transform> _partsB = new List<Transform>();
+        private readonly List<RigidPose> _restInGun = new List<RigidPose>();
+        private readonly List<Vector3> _restLocalPos = new List<Vector3>();
+        private readonly List<Quaternion> _restLocalRot = new List<Quaternion>();
+        /// <summary>Pieces of the second pistol the rig hides as parked spares (its magazine kept outside its subtree) and their scales.</summary>
+        private readonly List<Transform> _unhide = new List<Transform>();
+        private readonly List<Vector3> _unhideScale = new List<Vector3>();
+        /// <summary>The second pistol's own magazine part (hidden while its magazine is out) and its scale.</summary>
+        private readonly Transform _magB;
+        private readonly Vector3 _magBScale;
+        /// <summary>Gun space: from the second pistol's place to the first's (the two side by side in the model).</summary>
+        private readonly Vector3 _shift;
+        private readonly ModHand _gripHand;
+
+        /// <summary>The free hand holds the second pistol.</summary>
+        public bool InOffHand { get; private set; }
+        private VRHand _hand;
+        private bool _posed;
+
+        /// <summary>The side the next shot leaves from: false the gun hand's pistol, true the free hand's.</summary>
+        public bool NextIsB { get; private set; }
+        private bool _lastShotB;
+        private bool _domWas, _offWas;
+        private Vector3 _kickPos, _kickPosVel;
+        private Vector2 _kickRot, _kickRotVel;
+        /// <summary>The free hand's pose of the gun (its gun body, as the gun hand's would be), this frame.</summary>
+        private RigidPose _gunOff;
+
+        private AkimboPair(WeaponSystem sys, HeldWeapon held, int a, int b, Transform rootB, Vector3 shift)
+        {
+            _sys = sys;
+            _held = held;
+            Weapon = held.Weapon;
+            Rig = held.Rig;
+            MuzzleA = a;
+            MuzzleB = b;
+            _rootB = rootB;
+            _shift = shift;
+            AmmoState state = held.Ammo;
+            // (Its own rounds made last, once everything else is: a pair that failed to be made left the gun with half its rounds in a
+            // pistol that never fired; akimbo review.)
+            Ammo = state.Partner ?? new AkimboAmmo(Mathf.Max(1, Weapon.configuration.ammo) / 2);
+            RigidPose gunInv = RigidPose.Of(Rig.GunBody).Inverse();
+            Bounds boundsB = BoundsOf(rootB);
+            Add(rootB, gunInv);
+            // Pieces of it elsewhere in the model (the akimbo Berettas' second magazine hangs off the root, taken for a parked spare).
+            for (int i = 0; i < Rig.SpareParts.Length; i++)
+            {
+                Transform t = Rig.SpareParts[i];
+                if (t == null || t.IsChildOf(rootB) || rootB.IsChildOf(t))
+                {
+                    continue;
+                }
+                Bounds own = BoundsOf(t);
+                Bounds grown = boundsB;
+                grown.Expand(0.06f);
+                if (own.size.sqrMagnitude > 1e-8f && grown.Contains(own.center))
+                {
+                    Add(t, gunInv);
+                    _unhide.Add(t);
+                    _unhideScale.Add(Rig.SpareScales[i]);
+                }
+            }
+            // Its magazine: the piece of it nearest the first pistol's magazine once moved onto it (within 3 cm).
+            if (Rig.Magazine != null)
+            {
+                Vector3 magA = gunInv.TransformPoint(BoundsOf(Rig.Magazine).center);
+                float best = 0.03f;
+                foreach (Transform piece in _partsB)
+                {
+                    foreach (Renderer r in piece.GetComponentsInChildren<Renderer>(true))
+                    {
+                        Vector3 c = gunInv.TransformPoint(r.bounds.center) + _shift;
+                        float dist = Vector3.Distance(c, magA);
+                        Vector3 sizeA = BoundsOf(Rig.Magazine).size, sizeB = r.bounds.size;
+                        if (dist < best && Mathf.Abs(sizeA.magnitude - sizeB.magnitude) < sizeA.magnitude * 0.35f)
+                        {
+                            best = dist;
+                            _magB = r.transform;
+                        }
+                    }
+                }
+                _magBScale = _magB != null ? _magB.localScale : Vector3.one;
+            }
+            _gripHand = ModHand.Find(Weapon.transform, Rig.Data.ArmRight);
+            if (state.Partner == null)
+            {
+                state.Partner = Ammo;
+                state.AdoptWeaponAmmo(); // (splits the game's count: half to each pistol)
+            }
+            Log.InfoOnce("akimbo:" + Rig.Data.Key, $"{Rig.Data.Key}: akimbo: the second pistol '{rootB.name}' (muzzle {b}) goes to the free hand, {(Rig.ToWorld(Vector3.zero) - rootB.position).magnitude * 100f:0} cm from the gun body; "
+                                                + $"{_partsB.Count} part(s), its magazine {(_magB != null ? "'" + _magB.name + "'" : "not found")}; {Ammo.Capacity} + {state.Capacity} rounds.");
+        }
+
+        private void Add(Transform t, RigidPose gunInv)
+        {
+            _partsB.Add(t);
+            _restInGun.Add(gunInv.Multiply(RigidPose.Of(t)));
+            _restLocalPos.Add(t.localPosition);
+            _restLocalRot.Add(t.localRotation);
+        }
+
+        private static Bounds BoundsOf(Transform t)
+        {
+            bool any = false;
+            var b = new Bounds(t.position, Vector3.zero);
+            foreach (Renderer r in t.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r is ParticleSystemRenderer || r is LineRenderer || r is TrailRenderer)
+                {
+                    continue;
+                }
+                if (!any)
+                {
+                    b = r.bounds;
+                    any = true;
+                }
+                else
+                {
+                    b.Encapsulate(r.bounds);
+                }
+            }
+            return b;
+        }
+
+        /// <summary>
+        /// The pair of an akimbo weapon: two muzzles fired by turns, each in its own copy of one pistol (the same size within a third),
+        /// 10 cm or more apart; the first is the one with the grip. Null for any other weapon.
+        /// </summary>
+        internal static AkimboPair TryMake(WeaponSystem sys, HeldWeapon held)
+        {
+            Weapon w = held != null ? held.Weapon : null;
+            WeaponRig rig = held != null ? held.Rig : null;
+            if (w == null || rig == null || rig.GunBody == null || held.Ammo == null || !held.Ammo.Participates || w.configuration == null
+                || w.configuration.fireFromAllMuzzles || w.configuration.muzzles == null || w.configuration.muzzles.Length != 2
+                || w is ThrowableWeapon || w is MeleeWeapon || held.Ammo.Shared || rig.Data.Action != ActionType.SelfLoading)
+            {
+                return null;
+            }
+            Transform m0 = w.configuration.muzzles[0], m1 = w.configuration.muzzles[1];
+            if (m0 == null || m1 == null || m0 == m1)
+            {
+                return null;
+            }
+            Transform r0 = TopOf(m0, m1), r1 = TopOf(m1, m0);
+            if (r0 == null || r1 == null || r0 == r1)
+            {
+                return null;
+            }
+            Bounds b0 = BoundsOf(r0), b1 = BoundsOf(r1);
+            if (b0.size.sqrMagnitude < 1e-6f || b1.size.sqrMagnitude < 1e-6f || Vector3.Distance(b0.center, b1.center) < 0.1f)
+            {
+                return null;
+            }
+            for (int k = 0; k < 3; k++)
+            {
+                float s0 = b0.size[k], s1 = b1.size[k];
+                if (Mathf.Abs(s0 - s1) > Mathf.Max(s0, s1) * 0.35f + 0.01f)
+                {
+                    return null; // (not two copies of one pistol: a rifle with an under-barrel launcher, a double barrel)
+                }
+            }
+            Vector3 grip = rig.ToWorld(rig.Data.GripPoint);
+            bool firstHasGrip = b0.SqrDistance(grip) <= b1.SqrDistance(grip);
+            int a = firstHasGrip ? 0 : 1, b = 1 - a;
+            Transform rootB = firstHasGrip ? r1 : r0;
+            if (rootB == rig.GunBody || rig.GunBody.IsChildOf(rootB))
+            {
+                return null; // (the gun body inside the free hand's pistol: moving it would take the other along)
+            }
+            RigidPose gunInv = RigidPose.Of(rig.GunBody).Inverse();
+            Vector3 shift = gunInv.TransformPoint((firstHasGrip ? b0 : b1).center) - gunInv.TransformPoint((firstHasGrip ? b1 : b0).center);
+            Vector3 across = Vector3.Cross(rig.Data.Up, rig.Data.AimAxis);
+            if (across.sqrMagnitude < 1e-6f || Mathf.Abs(Vector3.Dot(shift.normalized, across.normalized)) < 0.7f)
+            {
+                return null; // (the two side by side across the gun, as a pair is held: not two parts one behind or over the other; review)
+            }
+            try
+            {
+                return new AkimboPair(sys, held, a, b, rootB, shift);
+            }
+            catch (System.Exception e)
+            {
+                Log.ExceptionOnce("akimbo:" + rig.Data.Key, e);
+                return null;
+            }
+        }
+
+        /// <summary>The highest part above <paramref name="muzzle"/> that does not hold <paramref name="other"/> (its pistol).</summary>
+        private static Transform TopOf(Transform muzzle, Transform other)
+        {
+            Transform t = muzzle;
+            while (t.parent != null && !other.IsChildOf(t.parent))
+            {
+                t = t.parent;
+            }
+            return t.parent != null ? t : null;
+        }
+
+        /// <summary>The muzzle the next shot leaves from.</summary>
+        public int NextMuzzle => NextIsB ? MuzzleB : MuzzleA;
+
+        /// <summary>Whether <paramref name="w"/> is this pair's weapon in the hands now.</summary>
+        internal static bool Governs(Weapon w) => Current != null && w != null && ReferenceEquals(Current.Weapon, w);
+
+        /// <summary>
+        /// Before the gun's own update: the free hand takes the second pistol or lets it go, the triggers say which pistol fires next, and
+        /// each hand's magazine release and the pouch work its own pistol.
+        /// </summary>
+        public void Update()
+        {
+            VRHand off = _sys.Rig.Off, dom = _sys.Rig.Dominant;
+            if (off == null || dom == null)
+            {
+                return;
+            }
+            bool blocked = VRGameInput.GunInputBlocked;
+            if (!InOffHand)
+            {
+                // Taken: by the grip near where it hangs beside the first pistol, or already closed (grip to hold) as it is drawn.
+                if (off.Tracked && off.Role == HandRole.Free && off.Held == null && !blocked
+                    && (off.GrabPressed && Vector3.Distance(off.PalmCentre, GripWorldParked) < 0.15f
+                        || !_posed && (off.GrabHeld || !VRConfig.GripToHoldWeapon.Value)))
+                {
+                    if (off.GrabPressed)
+                    {
+                        VRInput.Consume(DigitalAction.Grab, off.Side);
+                    }
+                    Take(off);
+                }
+                _posed = true; // (only the first frame takes it without a reach)
+            }
+            else if (_hand != off || off.Role != HandRole.Weapon || !off.Tracked && !off.HasPose
+                     || (VRConfig.GripToHoldWeapon.Value ? !off.GrabHeld && !GameManager.IsPaused() && !GameContext.GameMenuOpen : off.GrabPressed))
+            {
+                if (!VRConfig.GripToHoldWeapon.Value && off.GrabPressed)
+                {
+                    VRInput.Consume(DigitalAction.Grab, off.Side);
+                }
+                LetGo();
+            }
+
+            bool domHeld = !blocked && VRInput.GetHeld(DigitalAction.Fire, dom.Side);
+            bool offHeld = InOffHand && !blocked && (VRInput.GetHeld(DigitalAction.Use, off.Side) || VRInput.GetHeld(DigitalAction.Fire, off.Side));
+            bool domNew = domHeld && !_domWas, offNew = offHeld && !_offWas;
+            _domWas = domHeld;
+            _offWas = offHeld;
+            AmmoState a = _held.Ammo;
+            bool aCan = a == null || a.CanFire, bCan = Ammo.CanFire;
+            if (domHeld && offHeld)
+            {
+                // Both: a semi-automatic fires the one just squeezed; an automatic by turns, past an empty one.
+                bool b = Weapon.configuration.auto ? !_lastShotB : offNew || !domNew && NextIsB;
+                if (Weapon.configuration.auto && (b && !bCan && aCan || !b && !aCan && bCan)) // (a semi-automatic's empty one clicks; review)
+                {
+                    b = !b;
+                }
+                NextIsB = b;
+                if (!Weapon.configuration.auto && (domNew || offNew) && (domNew != offNew))
+                {
+                    // A trigger squeezed while the other is held: the game's fire key is held already and a semi-automatic would not fire
+                    // again. It is let go for this frame and pressed again with the next.
+                    VRGameInput.SuppressFire = true;
+                }
+            }
+            else if (offHeld)
+            {
+                NextIsB = true;
+            }
+            else if (domHeld)
+            {
+                NextIsB = false;
+            }
+            if (InOffHand)
+            {
+                VRGameInput.SupportTriggerOwned = true; // (its trigger fires the pistol, not the game's Use)
+                if (offHeld)
+                {
+                    VRGameInput.SupportFire = true; // the game's fire key, its muzzle chosen at the shot
+                }
+                if (!blocked && VRInput.GetPressed(DigitalAction.MagRelease, off.Side))
+                {
+                    VRInput.Consume(DigitalAction.MagRelease, off.Side);
+                    EjectB();
+                    _wellLeftPouch = false;
+                }
+                bool atPouch = _sys.Zones.InPouch(MagWellB);
+                if (!Ammo.MagInserted && atPouch && _wellLeftPouch)
+                {
+                    SeatB();
+                }
+                _wellLeftPouch = !atPouch || Ammo.MagInserted && _wellLeftPouch;
+                // The first pistol's well at the pouch too: the free hand cannot bring it a magazine.
+                if (_held.Reload != null)
+                {
+                    _held.Reload.AkimboSeatFromPouch(dom);
+                }
+            }
+        }
+
+        /// <summary>The second pistol's well was away from the pouch since its magazine came out (dropped there, it seated at once; review).</summary>
+        private bool _wellLeftPouch;
+
+        private Vector3 GripWorldParked => Rig.ToWorld(Rig.Data.GripPoint - _shift);
+
+        /// <summary>The second pistol's magazine well, where it is drawn now.</summary>
+        private Vector3 MagWellB => InOffHand ? _gunOff.TransformPoint(Rig.Data.MagSeat.position) : Rig.ToWorld(Rig.Data.MagSeat.position - _shift);
+
+        private void Take(VRHand off)
+        {
+            InOffHand = true;
+            _hand = off;
+            off.Role = HandRole.Weapon;
+            off.Haptic(0.05f, 100f, 0.6f);
+            _held.Sounds?.Play(MechSound.Holster, off.Palm.position, 0.6f);
+        }
+
+        /// <summary>The free hand lets the second pistol go: back beside the first, as the model has it.</summary>
+        public void LetGo()
+        {
+            if (!InOffHand)
+            {
+                return;
+            }
+            InOffHand = false;
+            NextIsB = false; // (the gun hand's pistol from now: its dry click was taken for the other's; review)
+            if (_hand != null)
+            {
+                if (_hand.Role == HandRole.Weapon && _hand != _sys.Rig.Dominant)
+                {
+                    _hand.Role = HandRole.Free;
+                }
+                if (_hand.Model != null)
+                {
+                    _hand.Model.SnapPose = null;
+                }
+            }
+            _hand = null;
+            Restore();
+        }
+
+        private void Restore()
+        {
+            for (int i = 0; i < _partsB.Count; i++)
+            {
+                if (_partsB[i] != null)
+                {
+                    _partsB[i].localPosition = _restLocalPos[i];
+                    _partsB[i].localRotation = _restLocalRot[i];
+                }
+            }
+            if (_magB != null)
+            {
+                _magB.localScale = _magBScale;
+            }
+        }
+
+        /// <summary>The gun is put away or dropped: everything as the model had it.</summary>
+        public void Release()
+        {
+            LetGo();
+            Restore();
+            if (ReferenceEquals(Current, this))
+            {
+                Current = null;
+            }
+        }
+
+        /// <summary>After the gun is drawn this frame: the second pistol in the free hand, its magazine shown or not.</summary>
+        public void BeforeRender()
+        {
+            if (Weapon == null || Rig.GunBody == null)
+            {
+                return;
+            }
+            // Its magazine shown with it in the pistol: the rig hides its parked spares every frame, and this one is no spare.
+            if (InOffHand)
+            {
+                for (int i = 0; i < _unhide.Count; i++)
+                {
+                    if (_unhide[i] != null)
+                    {
+                        _unhide[i].localScale = _unhideScale[i];
+                    }
+                }
+            }
+            if (_magB != null)
+            {
+                _magB.localScale = Ammo.MagInserted ? _magBScale : Vector3.one * 1e-4f;
+            }
+            if (!InOffHand || _hand == null || !_hand.HasPose)
+            {
+                return;
+            }
+            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+            const float stiffness = 150f;
+            float damping = 2f * Mathf.Sqrt(stiffness);
+            _kickPosVel += (-stiffness * _kickPos - damping * _kickPosVel) * dt;
+            _kickPos += _kickPosVel * dt;
+            _kickRotVel += (-stiffness * _kickRot - damping * _kickRotVel) * dt;
+            _kickRot += _kickRotVel * dt;
+            _kickPos = Vector3.ClampMagnitude(_kickPos, 0.08f);
+            _kickRot = Vector2.ClampMagnitude(_kickRot, 20f);
+
+            // As the free hand's second weapon is held (SecondWeapon.BeforeRender): the grip in the hand's hold frame, the gun body from it.
+            WeaponRigData d = Rig.Data;
+            RigidPose hand = HeldWeapon.HoldFrame(_hand, d);
+            Quaternion gripInGun = d.HasGripRotation ? d.GripRotation : Quaternion.LookRotation(d.AimAxis, d.Up);
+            Quaternion aimFrame = hand.rotation * Quaternion.Euler(_kickRot.x, _kickRot.y, 0f);
+            Quaternion gunRot = aimFrame * RigidPose.Conjugate(gripInGun);
+            Vector3 gripWorld = hand.position + aimFrame * _kickPos;
+            _gunOff = new RigidPose(gripWorld - gunRot * d.GripPoint, gunRot);
+            // Each part where the first pistol's would be in this hand: its place moved onto the first's (the two lie side by side).
+            var onFirst = new RigidPose(_shift, Quaternion.identity);
+            RigidPose placed = _gunOff.Multiply(onFirst);
+            for (int i = 0; i < _partsB.Count; i++)
+            {
+                if (_partsB[i] != null)
+                {
+                    placed.Multiply(_restInGun[i]).ApplyTo(_partsB[i]);
+                }
+            }
+            if (_hand.Model != null)
+            {
+                _hand.Model.FollowOffset = aimFrame * _kickPos;
+                _hand.Model.FollowFrame = Time.frameCount;
+                // On the weapon's own grip pose, moved from the first pistol in the gun hand to this one, mirrored for a left hand.
+                RigidPose gunDom = RigidPose.Of(Rig.GunBody);
+                if (_gripHand != null && _gripHand.TryPose(Weapon.transform, out RigidPose grip)
+                    && (grip.position - Rig.ToWorld(d.GripPoint)).sqrMagnitude < 0.06f * 0.06f)
+                {
+                    RigidPose onB = _gunOff.Multiply(gunDom.Inverse().Multiply(grip));
+                    _hand.Model.SnapPose = _hand.IsLeft ? Mirror(onB) : onB;
+                }
+                else
+                {
+                    _hand.Model.SnapPose = null;
+                }
+            }
+        }
+
+        /// <summary>A pose mirrored across the free hand's gun's upright plane through its bore (as HeldWeapon.MirrorAcrossGun).</summary>
+        private RigidPose Mirror(RigidPose p)
+        {
+            WeaponRigData d = Rig.Data;
+            Vector3 right = _gunOff.TransformDirection(OpenVRMath.SafeLookRotation(d.AimAxis, d.Up) * Vector3.right);
+            Vector3 centre = _gunOff.TransformPoint(d.MuzzlePoint);
+            Vector3 position = p.position - 2f * Vector3.Dot(p.position - centre, right) * right;
+            Vector3 forward = Vector3.Reflect(p.rotation * Vector3.forward, right);
+            Vector3 up = Vector3.Reflect(p.rotation * Vector3.up, right);
+            return new RigidPose(position, OpenVRMath.SafeLookRotation(forward, up));
+        }
+
+        /// <summary>From the first pistol in the gun hand to the second where it is drawn: for its cases and its dropped magazine.</summary>
+        private RigidPose FirstToSecond => InOffHand
+            ? _gunOff.Multiply(RigidPose.Of(Rig.GunBody).Inverse())
+            : RigidPose.Of(Rig.GunBody).Multiply(new RigidPose(-_shift, Quaternion.identity)).Multiply(RigidPose.Of(Rig.GunBody).Inverse());
+
+        /// <summary>A shot left from the second pistol: its round, its case, its kick.</summary>
+        public void OnShotB()
+        {
+            _lastShotB = true;
+            Ammo.OnShot(Rig.Data.LockOnEmpty);
+            _kickRotVel += new Vector2(-Random.Range(70f, 110f), Random.Range(-25f, 25f));
+            _kickPosVel += Vector3.back * 0.6f;
+            if (_hand != null)
+            {
+                _hand.Haptic(0.03f, 160f, 0.75f);
+            }
+            Casings.EjectFrom(Weapon, Rig, _hand, FirstToSecond);
+        }
+
+        /// <summary>A shot left from the first pistol.</summary>
+        public void OnShotA() => _lastShotB = false;
+
+        private void EjectB()
+        {
+            if (!Ammo.MagInserted)
+            {
+                return;
+            }
+            int rounds = Ammo.MagRounds;
+            Ammo.MagInserted = false;
+            Ammo.MagRounds = 0;
+            _held.Ammo.Sync();
+            Vector3 at = MagWellB;
+            _held.Sounds?.Play(MechSound.MagOut, at);
+            _hand?.Haptic(0.05f, 90f, 0.6f);
+            if (_held.Reload != null && !_held.Reload.AkimboDropMagazine(rounds, FirstToSecond))
+            {
+                // No magazine of its own to drop (a pistol with none drawn): its rounds back to the reserve, as a dropped one's.
+                if (VRConfig.ReturnRoundsOnMagDrop.Value)
+                {
+                    _held.Ammo.ReturnSpare(rounds);
+                }
+            }
+        }
+
+        private void SeatB()
+        {
+            AmmoState a = _held.Ammo;
+            int rounds = a.InfiniteSpare ? Ammo.Capacity : Mathf.Min(Ammo.Capacity, a.SpareAmmo);
+            if (rounds <= 0)
+            {
+                return;
+            }
+            a.TakeSpare(rounds);
+            Ammo.MagInserted = true;
+            Ammo.MagRounds = rounds;
+            bool home = Ammo.SlideLocked || !Ammo.Chambered;
+            if (home)
+            {
+                // Held back or empty, it goes home on the new magazine and chambers its first round (one hand: the slam drops the slide).
+                Ammo.SlideLocked = false;
+                if (!Ammo.Chambered && Ammo.MagRounds > 0)
+                {
+                    Ammo.MagRounds--;
+                    Ammo.Chambered = true;
+                }
+            }
+            a.Sync();
+            Vector3 at = MagWellB;
+            _held.Sounds?.Play(MechSound.MagIn, at);
+            if (home)
+            {
+                _held.Sounds?.Play(MechSound.SlideForward, at);
+            }
+            _hand?.Haptic(0.06f, 100f, 0.9f);
+            Log.InfoOnce("akimbo-seat:" + Rig.Data.Key, $"{Rig.Data.Key}: akimbo: the free hand's pistol took a magazine of {rounds} at the pouch.");
+        }
+    }
+}

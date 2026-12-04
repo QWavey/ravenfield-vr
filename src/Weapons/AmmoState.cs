@@ -32,7 +32,14 @@ namespace RavenfieldVR.Weapons
         private int _magRounds;
 
         /// <summary>This is a fire-mode variant that shares its parent's magazine, cover and belt.</summary>
-        private bool Shared => MagazineOf != null && !ReferenceEquals(MagazineOf, this);
+        internal bool Shared => MagazineOf != null && !ReferenceEquals(MagazineOf, this);
+
+        /// <summary>
+        /// An akimbo weapon's second pistol in the free hand (<see cref="AkimboPair"/>): its own half of the rounds. This state is then
+        /// the first pistol's, at the other half of the capacity, and the game's count is the two together.
+        /// </summary>
+        internal AkimboAmmo Partner;
+        private int PartnerLoaded => Partner != null ? Partner.Loaded : 0;
         /// <summary>
         /// A round in the chamber. Shared with a fire-mode variant as the magazine is (one gun, one chamber): its own, set from its
         /// weapon's full load when it was made, gave the first switch to it with the magazine empty a round to fire it did not
@@ -303,7 +310,7 @@ namespace RavenfieldVR.Weapons
 
         // (A fire-mode variant's room is the physical gun's, as its count is: its own ammo setting could overfill or refuse the shared tube;
         // shell scout, 2026-12-04.)
-        public int Capacity => Shared ? MagazineOf.Capacity : Mathf.Max(1, Weapon.configuration.ammo);
+        public int Capacity => Shared ? MagazineOf.Capacity : Partner != null ? Mathf.Max(1, Weapon.configuration.ammo - Partner.Capacity) : Mathf.Max(1, Weapon.configuration.ammo);
 
         /// <summary>
         /// Rounds the magazine or tube still takes. Without chamber +1 the chambered round counts in the capacity: shells and
@@ -417,6 +424,13 @@ namespace RavenfieldVR.Weapons
         public void AdoptWeaponAmmo()
         {
             int ammo = Mathf.Max(0, Weapon.ammo);
+            if (Partner != null)
+            {
+                // Two pistols: half each (the second's at most its own magazine and chamber).
+                int second = Mathf.Min(Partner.Capacity + 1, ammo / 2);
+                Partner.Set(second);
+                ammo -= second;
+            }
             if (Rig.Action == ActionType.SingleShot || !UsesChamber)
             {
                 MagRounds = ammo;
@@ -453,9 +467,17 @@ namespace RavenfieldVR.Weapons
             {
                 return;
             }
-            if (Weapon.ammo != _expectedAmmo)
+            if (Partner != null && Weapon.ammo > _expectedAmmo)
             {
-                if (Weapon.ammo > _expectedAmmo)
+                // A refill of an akimbo weapon (a resupply, assisted reloading): the second pistol's magazine takes its share first.
+                int took = Partner.Refill((Weapon.ammo - _expectedAmmo + 1) / 2);
+                _expectedAmmo += took;
+            }
+            // (This pistol's own count: an akimbo weapon's game count holds the second pistol's rounds too.)
+            int weaponAmmo = Weapon.ammo - PartnerLoaded, expectedOwn = _expectedAmmo - PartnerLoaded;
+            if (weaponAmmo != expectedOwn)
+            {
+                if (weaponAmmo > expectedOwn)
                 {
                     // Refilled from outside (an infinite-ammo mutator, a script, a resupply): only the rounds change.
                     // The mechanics stay as the player left them: a refill must never put an ejected magazine back
@@ -468,22 +490,22 @@ namespace RavenfieldVR.Weapons
                         {
                             // Locked back on an empty chamber the game is told 0 (Sync) while the magazine holds rounds: the refill's
                             // rounds are added to them (set to the refill alone, rounds vanished or appeared; round 11).
-                            MagRounds = Mathf.Clamp(MagRounds + (Weapon.ammo - _expectedAmmo), 0, Capacity);
+                            MagRounds = Mathf.Clamp(MagRounds + (weaponAmmo - expectedOwn), 0, Capacity);
                         }
                         else
                         {
                             int chamber = UsesChamber && Chambered && Rig.Action != ActionType.SingleShot ? 1 : 0;
                             // (The chamber counts toward the capacity without chamber plus one, as in TubeRoom: an 8-round gun read 8+1.)
-                            MagRounds = Mathf.Clamp(Weapon.ammo - chamber, 0, Capacity - (VRConfig.ChamberPlusOne.Value ? 0 : chamber));
+                            MagRounds = Mathf.Clamp(weaponAmmo - chamber, 0, Capacity - (VRConfig.ChamberPlusOne.Value ? 0 : chamber));
                         }
-                        Log.Debug($"{Weapon.name}: refilled externally {_expectedAmmo} -> {Weapon.ammo}.");
+                        Log.Debug($"{Weapon.name}: refilled externally {expectedOwn} -> {weaponAmmo}.");
                     }
                 }
                 else
                 {
-                    int lost = _expectedAmmo - Weapon.ammo;
+                    int lost = expectedOwn - weaponAmmo;
                     MagRounds = Mathf.Max(0, MagRounds - lost);
-                    if (MagRounds == 0 && Weapon.ammo == 0)
+                    if (MagRounds == 0 && weaponAmmo <= 0)
                     {
                         Chambered = false;
                     }
@@ -507,7 +529,7 @@ namespace RavenfieldVR.Weapons
             // Locked open nothing is chambered: the game is told no round is loaded, a fresh magazine in or not. Told the
             // magazine's rounds, many pistols' animators or scripts ran the slide forward on their own as the magazine went
             // in (the mwii-g17 family; user, 2026-10-16), while the gun still had to be released or racked.
-            int loaded = SlideLocked && !Chambered ? 0 : Loaded;
+            int loaded = (SlideLocked && !Chambered ? 0 : Loaded) + PartnerLoaded; // (an akimbo weapon's second pistol counted in)
             if (Weapon.ammo != loaded)
             {
                 Weapon.ammo = loaded;

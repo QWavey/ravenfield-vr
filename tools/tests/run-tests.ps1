@@ -52,7 +52,7 @@ $code = $LASTEXITCODE
 $fuzz = Join-Path $out 'AmmoFuzz.exe'
 Invoke-Csc @('-nologo', '-target:exe', '-langversion:latest', '-nostdlib', '-noconfig', "-out:$fuzz", '-main:RavenfieldVR.Tests.AmmoFuzz',
     "-r:$fx/mscorlib.dll", "-r:$fx/System.dll", "-r:$fx/System.Core.dll",
-    (Join-Path $PSScriptRoot 'AmmoFuzz.cs'), (Join-Path $Root 'src/Weapons/AmmoState.cs'))
+    (Join-Path $PSScriptRoot 'AmmoFuzz.cs'), (Join-Path $Root 'src/Weapons/AmmoState.cs'), (Join-Path $Root 'src/Weapons/AkimboAmmo.cs'))
 & $fuzz
 if ($LASTEXITCODE -ne 0) { $code = 1 }
 # The multiplayer's layers without the game: wire format, reliable channel, session, UDP over loopback (tools/tests/NetTests.cs).

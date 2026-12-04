@@ -196,12 +196,28 @@ namespace RavenfieldVR.Weapons
     {
         private static void Postfix(Weapon __instance, ref bool __result)
         {
-            if (!__result || !WeaponHooks.PlayerWeaponInVR(__instance) || VRConfig.ReloadNow != ReloadMode.Manual)
+            if (!__result || !WeaponHooks.PlayerWeaponInVR(__instance))
             {
                 return;
             }
             try
             {
+                if (AkimboPair.Governs(__instance))
+                {
+                    // Each pistol of an akimbo pair fires its own rounds (the game's count is both together, in any reload mode).
+                    AmmoState first = WeaponSystem.Instance.StateFor(__instance, create: false);
+                    bool can = AkimboPair.Current.NextIsB ? AkimboPair.Current.Ammo.CanFire : first == null || first.CanFire;
+                    if (!can)
+                    {
+                        __result = false;
+                        WeaponSystem.Instance.OnDryFire(__instance);
+                    }
+                    return;
+                }
+                if (VRConfig.ReloadNow != ReloadMode.Manual)
+                {
+                    return;
+                }
                 AmmoState state = WeaponSystem.Instance.StateFor(__instance, create: false);
                 if (state != null && !state.CanFire)
                 {
@@ -239,6 +255,11 @@ namespace RavenfieldVR.Weapons
             }
             try
             {
+                if (AkimboPair.Governs(__instance))
+                {
+                    __instance.currentMuzzleIndex = (byte)AkimboPair.Current.NextMuzzle; // (the pistol of the hand whose trigger fires)
+                    __instance.UpdateAnimatorMuzzleIndex(); // (its fire animation on that pistol: the animator was told the index in the gun's update)
+                }
                 _firedBy = __instance;
                 _firedMuzzle = __instance.CurrentMuzzle();
                 AlongTheSights(__instance, _firedMuzzle);

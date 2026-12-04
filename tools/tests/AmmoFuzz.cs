@@ -184,6 +184,12 @@ namespace RavenfieldVR.Tests
                 faults++;
                 Console.WriteLine("FAIL a pump mid-stroke: " + stroke);
             }
+            string akimbo = AkimboSplit();
+            if (akimbo != null)
+            {
+                faults++;
+                Console.WriteLine("FAIL an akimbo pair: " + akimbo);
+            }
             string variant = VariantSharesMagazine();
             if (variant != null)
             {
@@ -192,6 +198,119 @@ namespace RavenfieldVR.Tests
             }
             Console.WriteLine($"ammo fuzz: {actions} random actions in {runs} runs, {faults} failed");
             return faults == 0 ? 0 : 1;
+        }
+
+        /// <summary>
+        /// An akimbo weapon (AkimboPair): 30 rounds split 15 and 15 (each pistol a round chambered), the game's count both together
+        /// through shots from either pistol, the second's magazine out and in, a refill and random play; nothing made or lost.
+        /// </summary>
+        private static string AkimboSplit()
+        {
+            VRConfig.ReloadNow = ReloadMode.Manual;
+            VRConfig.ChamberPlusOne.Value = true;
+            var rig = new WeaponRigData { Action = ActionType.SelfLoading, LockOnEmpty = true, MagazinePath = new[] { 0 } };
+            var gun = new Weapon { ammo = 30, spareAmmo = 100 };
+            gun.configuration.ammo = 30;
+            gun.configuration.spareAmmo = 100000;
+            var a = new AmmoState(gun, rig);
+            a.Partner = new AkimboAmmo(15);
+            a.AdoptWeaponAmmo();
+            if (a.Capacity != 15 || a.Partner.Loaded != 15 || a.Loaded != 15 || gun.ammo != 30)
+            {
+                return $"split: first {a.Loaded}/{a.Capacity}, second {a.Partner.Loaded}, game {gun.ammo} (15, 15, 30)";
+            }
+            var rnd = new System.Random(77);
+            int reserve = gun.spareAmmo;
+            for (int i = 0; i < 4000; i++)
+            {
+                int total = a.Loaded + a.Partner.Loaded;
+                switch (rnd.Next(6))
+                {
+                    case 0: // the second pistol fires (WeaponSystem.OnPlayerShot: the game took one, its own round, Sync)
+                        if (a.Partner.CanFire && gun.ammo > 0)
+                        {
+                            gun.ammo--;
+                            a.Partner.OnShot(rig.LockOnEmpty);
+                            a.Sync();
+                            total--;
+                        }
+                        break;
+                    case 1: // the first fires
+                        if (a.CanFire && gun.ammo > 0)
+                        {
+                            gun.ammo--;
+                            a.OnShot();
+                            total--;
+                        }
+                        break;
+                    case 2: // the second's magazine dropped, its rounds back to the reserve (AkimboPair.EjectB without a part to drop)
+                        if (a.Partner.MagInserted)
+                        {
+                            int r = a.Partner.MagRounds;
+                            a.Partner.MagInserted = false;
+                            a.Partner.MagRounds = 0;
+                            a.Sync();
+                            a.ReturnSpare(r);
+                            total -= r;
+                        }
+                        break;
+                    case 3: // the second's magazine seated at the pouch (AkimboPair.SeatB)
+                        if (!a.Partner.MagInserted)
+                        {
+                            int r = Math.Min(a.Partner.Capacity, a.SpareAmmo);
+                            if (r > 0)
+                            {
+                                a.TakeSpare(r);
+                                a.Partner.MagInserted = true;
+                                a.Partner.MagRounds = r;
+                                if (a.Partner.SlideLocked || !a.Partner.Chambered)
+                                {
+                                    a.Partner.SlideLocked = false;
+                                    if (!a.Partner.Chambered && a.Partner.MagRounds > 0)
+                                    {
+                                        a.Partner.MagRounds--;
+                                        a.Partner.Chambered = true;
+                                    }
+                                }
+                                a.Sync();
+                                total += r;
+                            }
+                        }
+                        break;
+                    case 4: // a refill from outside (assisted reloading, a resupply): the game's count set higher
+                        {
+                            int add = rnd.Next(1, 12);
+                            gun.ammo += add;
+                            int before = a.Loaded + a.Partner.Loaded;
+                            a.Reconcile();
+                            total = a.Loaded + a.Partner.Loaded; // (what the two could take; the rest is clamped away as on any gun)
+                            if (total < before)
+                            {
+                                return $"step {i}: a refill lost rounds ({before} -> {total})";
+                            }
+                        }
+                        break;
+                    default:
+                        a.Reconcile();
+                        break;
+                }
+                a.Reconcile();
+                int now = a.Loaded + a.Partner.Loaded;
+                int shown = a.SlideLocked && !a.Chambered ? a.Partner.Loaded : now;
+                if (now != total)
+                {
+                    return $"step {i}: {now} rounds in the two, {total} expected";
+                }
+                if (gun.ammo != shown)
+                {
+                    return $"step {i}: the game's count {gun.ammo}, the two hold {now} (shown {shown})";
+                }
+                if (a.Loaded > a.Capacity + 1 || a.Partner.Loaded > a.Partner.Capacity + 1)
+                {
+                    return $"step {i}: over capacity ({a.Loaded}/{a.Capacity}, {a.Partner.Loaded}/{a.Partner.Capacity})";
+                }
+            }
+            return null;
         }
 
         /// <summary>

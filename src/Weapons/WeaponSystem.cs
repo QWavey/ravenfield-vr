@@ -170,6 +170,10 @@ namespace RavenfieldVR.Weapons
                 // the grip to hold), and the log said so once (lifecycle hunt, 2026-10-21).
                 try
                 {
+                    if (AkimboPair.Current != null)
+                    {
+                        Log.Guard("Akimbo.Update", AkimboPair.Current.Update); // (before the gun's: its free hand is taken first)
+                    }
                     Held.Update();
                     if (Held != null && Held.Rig.Data.Action == ActionType.Throwable)
                     {
@@ -345,6 +349,10 @@ namespace RavenfieldVR.Weapons
                 if (Second != null && h == Second.Hand)
                 {
                     continue; // it holds the second weapon
+                }
+                if (AkimboPair.Current != null && AkimboPair.Current.InOffHand && h == Rig.Off)
+                {
+                    continue; // it holds an akimbo weapon's second pistol
                 }
                 if ((h.Role == HandRole.Weapon || h.Role == HandRole.Throwable) && (h != Rig.Dominant || Held == null))
                 {
@@ -578,6 +586,10 @@ namespace RavenfieldVR.Weapons
             {
                 part = PerfProbe.Part("render: held weapon");
                 Held.BeforeRender();
+                if (AkimboPair.Current != null)
+                {
+                    Log.Guard("Akimbo.BeforeRender", AkimboPair.Current.BeforeRender); // (after the gun is drawn: its second pistol in the free hand)
+                }
                 if (part)
                 {
                     PerfProbe.End("render: held weapon");
@@ -661,6 +673,7 @@ namespace RavenfieldVR.Weapons
             {
                 AmmoState state = StateFor(weapon, create: true);
                 Held = new HeldWeapon(this, weapon, rig, state);
+                AkimboPair.Current = AkimboPair.TryMake(this, Held); // (two pistols: the second to the free hand)
                 if (Log.DebugOn)
                 {
                     Log.Debug($"Holding {weapon.name} ({rig.Data.Action})"); // (built only when logged: every draw before)
@@ -705,6 +718,11 @@ namespace RavenfieldVR.Weapons
                     _lastFedWeapon = Held.Weapon; // (the pouch goes on showing what it feeds from while it is away)
                 }
                 Log.Guard("EmptyArms.TakeFrom", _takeEmptyArms ?? (_takeEmptyArms = () => _emptyArms.TakeFrom(Held))); // its arms for the empty hands, in this frame's pose (one delegate, not a new one each frame)
+                if (AkimboPair.Current != null)
+                {
+                    Log.Guard("Akimbo.Release", AkimboPair.Current.Release);
+                }
+                AkimboPair.Current = null;
                 Log.Guard("ReleaseHeld", () => Held.Release()); // a seat's drawn weapon with no held rig called it on nothing (lifecycle hunt)
             }
             Log.Guard("Throwables.Release", _throwables.Release);
@@ -847,6 +865,21 @@ namespace RavenfieldVR.Weapons
 
         public void OnPlayerShot(Weapon weapon)
         {
+            if (AkimboPair.Governs(weapon))
+            {
+                AkimboPair pair = AkimboPair.Current;
+                Transform fired = WeaponShootPatch.FiredMuzzleOf(weapon);
+                if (fired != null && weapon.configuration.muzzles != null && pair.MuzzleB < weapon.configuration.muzzles.Length
+                    && fired == weapon.configuration.muzzles[pair.MuzzleB])
+                {
+                    // The free hand's pistol: its own round, case and kick; the gun hand's pistol does nothing.
+                    pair.OnShotB();
+                    StateFor(weapon, create: false)?.Sync();
+                    FireSelector.OnShot(weapon);
+                    return;
+                }
+                pair.OnShotA();
+            }
             AmmoState state = StateFor(weapon, create: true);
             state?.OnShot();
             FireSelector.OnShot(weapon);
@@ -901,6 +934,19 @@ namespace RavenfieldVR.Weapons
 
         public void OnDryFire(Weapon weapon)
         {
+            // An akimbo weapon's second pistol empty: the click in the free hand, on its trigger's squeeze.
+            if (AkimboPair.Governs(weapon) && AkimboPair.Current.NextIsB && Rig.Off != null)
+            {
+                VRHand off = Rig.Off;
+                if ((VRInput.GetPressed(DigitalAction.Use, off.Side) || VRInput.GetPressed(DigitalAction.Fire, off.Side)) && Time.unscaledTime - _lastDryFire > 0.15f)
+                {
+                    _lastDryFire = Time.unscaledTime;
+                    Sounds.Play(MechSound.DryFire, off.Palm.position, 0.8f, 0f, AkimboPair.Current.Rig.Data);
+                    off.Haptic(0.01f, 250f, 0.25f);
+                    off.Model?.TriggerShot();
+                }
+                return;
+            }
             // The second weapon's own trigger (the free hand's Use): an empty pull there gave no click at all (second-weapon hunt,
             // 2026-10-20 night).
             if (Second != null && weapon != null && Fires(weapon, Second.Weapon)) // (its fire-mode variant too: it clicked in the gun hand)

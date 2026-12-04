@@ -832,6 +832,23 @@ namespace RavenfieldVR.Weapons
         /// <summary>The same out of a gun in the free hand (it threw none: a pistol beside a rifle fired with no brass, a pump's shell stayed in nowhere).</summary>
         internal static void Eject(Weapon weapon, WeaponRig rig, Rig.VRHand hand) => Eject(weapon, rig, hand != null ? hand.Velocity : Vector3.zero, false);
 
+        /// <summary>Moved by this pose from the gun's port to where it is thrown (an akimbo weapon's second pistol in the free hand).</summary>
+        private static Runtime.RigidPose? _relocate;
+
+        /// <summary>A case out of a copy of the gun drawn elsewhere: <paramref name="relocate"/> takes the gun's port to the copy's.</summary>
+        internal static void EjectFrom(Weapon weapon, WeaponRig rig, Rig.VRHand hand, Runtime.RigidPose relocate)
+        {
+            _relocate = relocate;
+            try
+            {
+                Eject(weapon, rig, hand != null ? hand.Velocity : Vector3.zero, false);
+            }
+            finally
+            {
+                _relocate = null;
+            }
+        }
+
         private static Case Eject(Weapon weapon, WeaponRig rig, Vector3 hand, bool live, bool byHand = false)
         {
             // (Worked by hand, a gun with no casing particles throws its case too, from a guessed port. Fired, so does a self-loader with
@@ -847,6 +864,14 @@ namespace RavenfieldVR.Weapons
             Vector3 portAt = particles ? PortOf(weapon).position : rig.ToWorld(GuessedPort(d));
             Vector3 right = rig.DirToWorld(Vector3.Cross(d.Up, d.AimAxis).normalized);
             Vector3 up = rig.UpWorld, back = -rig.AimWorld;
+            if (_relocate.HasValue)
+            {
+                Runtime.RigidPose to = _relocate.Value;
+                portAt = to.TransformPoint(portAt);
+                right = to.rotation * right;
+                up = to.rotation * up;
+                back = to.rotation * back;
+            }
             Vector3 velocity = hand + right * Random.Range(1.8f, 2.6f) + up * Random.Range(0.8f, 1.5f) + back * Random.Range(0.1f, 0.5f);
             // The port is where the gun was drawn last frame (it is placed again before this frame renders): led by the hand's
             // motion over a frame, or on a swing the case came out a couple of centimetres behind the port (visual hunt, 2026-10-20).

@@ -1,0 +1,63 @@
+using UnityEngine;
+
+namespace RavenfieldVR.Weapons
+{
+    /// <summary>The second pistol's rounds: its magazine, its chamber, its slide held back on empty.</summary>
+    internal sealed class AkimboAmmo
+    {
+        public readonly int Capacity;
+        public int MagRounds;
+        public bool Chambered;
+        public bool MagInserted = true;
+        public bool SlideLocked;
+
+        public AkimboAmmo(int capacity)
+        {
+            Capacity = Mathf.Max(1, capacity);
+        }
+
+        public int Loaded => (MagInserted ? MagRounds : 0) + (Chambered ? 1 : 0);
+        public bool CanFire => Chambered && !SlideLocked;
+
+        /// <summary>Loaded with <paramref name="loaded"/> rounds, a magazine in (a spawn, a resupply).</summary>
+        public void Set(int loaded)
+        {
+            loaded = Mathf.Clamp(loaded, 0, Capacity + 1);
+            Chambered = loaded > 0;
+            MagRounds = Mathf.Max(0, loaded - 1);
+            MagInserted = true;
+            SlideLocked = false;
+        }
+
+        /// <summary>Rounds from outside (a refill): into its magazine, up to its room. Returns what it took.</summary>
+        public int Refill(int rounds)
+        {
+            if (!MagInserted || rounds <= 0)
+            {
+                return 0;
+            }
+            int took = Mathf.Min(rounds, Mathf.Max(0, Capacity - MagRounds));
+            MagRounds += took;
+            if (!Chambered && !SlideLocked && MagRounds > 0)
+            {
+                MagRounds--;
+                Chambered = true;
+            }
+            return took;
+        }
+
+        public void OnShot(bool lockOnEmpty)
+        {
+            Chambered = false;
+            if (MagInserted && MagRounds > 0)
+            {
+                MagRounds--;
+                Chambered = true;
+            }
+            else if (lockOnEmpty)
+            {
+                SlideLocked = true;
+            }
+        }
+    }
+}
