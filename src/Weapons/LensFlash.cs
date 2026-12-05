@@ -465,7 +465,10 @@ namespace RavenfieldVR.Weapons
                 }
                 return; // behind the eyes
             }
-            _gunAhead = ahead;
+            if (held != null)
+            {
+                _gunAhead = ahead; // (the drawn gun's plume only: a free hand's shot moved it off the drawn gun's flash; wave 36)
+            }
             float strongest = 0f, seenMost = 0f;
             // Now and then (about one shot in three) the whole view flashes with it, a loud gun's more: the same in both eyes,
             // only where the limiter gives this shot a full flash (Tasks 239).

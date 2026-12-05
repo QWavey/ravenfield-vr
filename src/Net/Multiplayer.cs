@@ -393,7 +393,6 @@ namespace RavenfieldVR.Net
             {
                 ForgetRejoin(); // (a join of his own: a rejoin still pending to the last game does not fire after it; flow scout)
             }
-            End("Not in a game.");
             try
             {
                 ulong host = UdpTransport.Parse(address, DefaultPort);
@@ -403,6 +402,7 @@ namespace RavenfieldVR.Net
                     Say($"\"{address}\" is not an address this PC finds (a number like 192.168.1.20, or a name, with :port if it is not {DefaultPort}).");
                     return;
                 }
+                End("Not in a game."); // (only once the address is one: a typo ended the game everyone was in; wave 36)
                 var transport = new UdpTransport(0);
                 Begin(NetSession.Join(transport, host, OwnInfo()), transport);
                 OwnJoin();

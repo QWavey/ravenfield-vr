@@ -707,7 +707,7 @@ namespace RavenfieldVR.Weapons
                     case CueKind.Event:
                         // The clip the event would play, through our own source: no dependence on the mod's sound
                         // bank being set up (or its index being valid) at runtime.
-                        return cue.Clips != null && cue.Clips.Length > 0 ? PlayClip(cue, volume) : SendEvent(cue);
+                        return cue.Clips != null && cue.Clips.Length > 0 ? PlayClip(cue, volume) : SendEvent(cue, volume);
                     case CueKind.AudioObject:
                         return PlayAudioObject(cue, volume);
                     case CueKind.ClipSlice:
@@ -730,8 +730,10 @@ namespace RavenfieldVR.Weapons
             }
         }
 
-        private bool SendEvent(SoundCue cue)
+        private bool SendEvent(SoundCue cue, float volume)
         {
+            // (At the caller's level too, as PlayClip: a quiet action whose event was found only at run time, the light switch, a cover
+            // tap, sounded at full; wave 36.)
             GameObject target = EventTarget;
             SoundBank bank = target.GetComponent<SoundBank>();
             if (cue.Function != "EmitParticles" && (bank == null || bank.clips == null || bank.clips.Length == 0
@@ -750,14 +752,14 @@ namespace RavenfieldVR.Weapons
                 }
                 if (Whole(clip))
                 {
-                    return PlayStartOf(clip, Audible(bank.clipVolume));
+                    return PlayStartOf(clip, Audible(bank.clipVolume) * volume);
                 }
-                if (Stroke(clip, Audible(bank.clipVolume)))
+                if (Stroke(clip, Audible(bank.clipVolume) * volume))
                 {
                     return true;
                 }
                 AudioSource src = OneShotSource(_rig.Weapon.reloadAudio != null ? _rig.Weapon.reloadAudio : _rig.Weapon.audio);
-                src.PlayOneShot(clip, Audible(bank.clipVolume));
+                src.PlayOneShot(clip, Audible(bank.clipVolume) * volume);
                 return true;
             }
             switch (cue.Function)
@@ -896,7 +898,7 @@ namespace RavenfieldVR.Weapons
             src.volume = cue.Start > 0.03f ? 0f : _sliceBaseVolume[i];
             src.Play();
             _sliceStartDsp[i] = now;
-            _sliceStopDsp[i] = now + cue.Length / Math.Max(0.5f, Math.Abs(src.pitch)); // (clip seconds at its pitch, as SoundVoices: a pitched gun's slice ran past its cut; sound scout)
+            _sliceStopDsp[i] = now + cue.Length / Math.Max(0.2f, Math.Abs(src.pitch)); // (0.2 as Configure keeps a pitch: at 0.3 the slice was cut at 60%; wave 36) // (clip seconds at its pitch, as SoundVoices: a pitched gun's slice ran past its cut; sound scout)
             src.SetScheduledEndTime(_sliceStopDsp[i] + FadeTime);
             return true;
         }

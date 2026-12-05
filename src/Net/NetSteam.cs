@@ -559,7 +559,10 @@ namespace RavenfieldVR.Net
                 {
                     if (!ioFailure && result.m_EChatRoomEnterResponse == success)
                     {
-                        LeaveQuietly(result.m_ulSteamIDLobby); // (entered after it was given up: left, the lobby in use kept)
+                        if (result.m_ulSteamIDLobby != Current) // (the same lobby joined again since and in use: kept; wave 36)
+                        {
+                            LeaveQuietly(result.m_ulSteamIDLobby); // (entered after it was given up: left, the lobby in use kept)
+                        }
                     }
                     done(0, "given up");
                     return;
