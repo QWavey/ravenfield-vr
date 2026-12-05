@@ -40,6 +40,53 @@ namespace RavenfieldVR.Weapons
         /// </summary>
         internal AkimboAmmo Partner;
         private int PartnerLoaded => Partner != null ? Partner.Loaded : 0;
+
+        /// <summary>
+        /// A picked-up akimbo pair's second pistol's loaded rounds, for the pair made at the draw (<see cref="TakePartner"/>); -1: none kept.
+        /// </summary>
+        private int _partnerPending = -1;
+
+        /// <summary>A picked-up pair restored as it was put down: its second pistol's rounds kept for the draw (none for any other weapon).</summary>
+        internal void HandPartner(int loaded)
+        {
+            if (Partner == null && loaded >= 0)
+            {
+                _partnerPending = loaded;
+            }
+        }
+
+        /// <summary>
+        /// The second pistol of a pair, found at the draw: its rounds kept from the put-down, else its half taken from this one's magazine,
+        /// the rest of this state as it is. It took the game's count anew, and with it every put-down state was lost: a locked slide's rounds
+        /// (the game's count is none for a locked gun) and a magazine out (wave 45).
+        /// </summary>
+        internal void TakePartner(AkimboAmmo partner)
+        {
+            Partner = partner;
+            if (_partnerPending >= 0)
+            {
+                partner.Set(_partnerPending);
+                _partnerPending = -1;
+            }
+            else
+            {
+                int own = (MagInserted || !UsesDetachableMag ? MagRounds : 0) + (Chambered ? 1 : 0);
+                int second = Mathf.Min(partner.Capacity + 1, own / 2);
+                partner.Set(second);
+                int fromMag = Mathf.Min(second, MagRounds);
+                MagRounds -= fromMag;
+                if (second > fromMag)
+                {
+                    Chambered = false; // (two rounds: the magazine's one and the chambered one, one each)
+                }
+                MagOwner._pouchAtSeat = Mathf.Min(MagOwner._pouchAtSeat, MagRounds);
+            }
+            if (partner.Loaded <= 0 && Rig.LockOnEmpty && UsesChamber && !Rig.CyclesByHand)
+            {
+                partner.SlideLocked = true; // (an empty second pistol of a gun that locks open: caught back as the first is; wave 42)
+            }
+            Sync();
+        }
         /// <summary>
         /// A round in the chamber. Shared with a fire-mode variant as the magazine is (one gun, one chamber): its own, set from its
         /// weapon's full load when it was made, gave the first switch to it with the magazine empty a round to fire it did not

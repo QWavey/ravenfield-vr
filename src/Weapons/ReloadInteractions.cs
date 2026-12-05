@@ -703,6 +703,13 @@ namespace RavenfieldVR.Weapons
                 // Back from a pause: re-anchor the motion baselines so a hand that moved while paused does not jump a kick or
                 // a rack on the first frame back (the cockpit re-anchors its wheel and stick the same way, 2026-10-21).
                 ReanchorMotion(off);
+                if (_graceHeld != null)
+                {
+                    // The old magazine's moment in an open hand is counted in real time: a pause inside it ran it out and the magazine
+                    // fell on the first frame back. It gets its moment again (wave 44, parked; wave 45).
+                    _graceUntil = _graceUntil >= 0f ? Time.unscaledTime + PalmGrace : -1f;
+                    _graceOpenBy = Time.unscaledTime + GraceOpenWindow;
+                }
             }
             _wasPaused = paused;
             // Grenades: the pin (ThrowableHandler) and loose props (WeaponSystem) take the off hand's grab. A grip closed a
@@ -1000,7 +1007,7 @@ namespace RavenfieldVR.Weapons
             // out when the hand passes the hip a moment later. Parts of the gun win when about as close.
             // (Not when the seated magazine is within reach: the pouch won, spent a magazine's rounds from the reserve and
             // the fresh one could not go in; 255.I1-1.)
-            if (Manual && _sys.Zones.InPouch(palm) && !(caught != null && Ours(caught)) // (a magazine of this gun in reach wins, as said above: by the scores a pouch 5 cm off took a squeeze 8 cm from it)
+            if (Manual && _sys.Zones.InPouch(palm) && !(_palmed != null && _almostSeated != null) && !(caught != null && Ours(caught)) // (a magazine of this gun in reach wins, as said above: by the scores a pouch 5 cm off took a squeeze 8 cm from it)
                 && !(Ammo.UsesDetachableMag && Ammo.MagInserted && Vector3.Distance(palm, SeatedMagBaseWorld) < radius * 1.1f)
                 && (off.GrabPressed || Vector3.Distance(_pressPalm, _sys.Zones.Pouch) < BodyZones.PouchRadius + 0.05f)
                 && !_sys.Zones.HolsterNearerThanPouch(palm, _held.Weapon.user != null ? _held.Weapon.user.activeWeaponSlot : -1)

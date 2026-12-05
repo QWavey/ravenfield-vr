@@ -144,7 +144,16 @@ namespace RavenfieldVR.Weapons
                             }
                         }
                     }
-                    _magBScale = _magB != null ? _magB.localScale : Vector3.one;
+                    // (Its shown scale, not the hidden one a magazine out at the last release rests at; wave 45.)
+                    if (_magB != null && _magB.localScale.sqrMagnitude > 1e-6f)
+                    {
+                        if (ShownMagScale.Count > 64)
+                        {
+                            ShownMagScale.Clear(); // (models of a past match: a fresh start costs one remembered scale each)
+                        }
+                        ShownMagScale[_magB] = _magB.localScale;
+                    }
+                    _magBScale = _magB != null && ShownMagScale.TryGetValue(_magB, out Vector3 shown) ? shown : Vector3.one;
                 }
                 // Its slide: as its magazine, the piece of it nearest the first pistol's slide once moved onto it.
                 if (Rig.Slide != null && Rig.Slide.GetComponentInChildren<Renderer>(true) != null)
@@ -180,8 +189,7 @@ namespace RavenfieldVR.Weapons
             _gripHand = ModHand.Find(Weapon.transform, Rig.Data.ArmRight);
             if (state.Partner == null)
             {
-                state.Partner = Ammo;
-                state.AdoptWeaponAmmo(); // (splits the game's count: half to each pistol)
+                state.TakePartner(Ammo); // (half of the first's rounds to the second, or the second's own kept from a put-down; wave 45)
             }
             Log.InfoOnce("akimbo:" + Rig.Data.Key, $"{Rig.Data.Key}: akimbo: the second pistol '{rootB.name}' (muzzle {b}) goes to the free hand, {(Rig.ToWorld(Vector3.zero) - rootB.position).magnitude * 100f:0} cm from the gun body; "
                                                 + $"{_partsB.Count} part(s), its magazine {(_magB != null ? "'" + _magB.name + "'" : "not found")}; {Ammo.Capacity} + {state.Capacity} rounds.");
@@ -328,6 +336,12 @@ namespace RavenfieldVR.Weapons
                 return null;
             }
         }
+
+        /// <summary>
+        /// The shown scale of each second pistol's magazine part, kept from when it was seen shown: a magazine out at a release rests at the
+        /// hidden scale, and the next draw read that one and never showed a magazine in that pistol again (wave 45).
+        /// </summary>
+        private static readonly Dictionary<Transform, Vector3> ShownMagScale = new Dictionary<Transform, Vector3>();
 
         /// <summary>A weapon named as a pair of pistols.</summary>
         private static readonly System.Text.RegularExpressions.Regex PairName = new System.Text.RegularExpressions.Regex(@"akimbo|dual|double|双持", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
@@ -506,7 +520,8 @@ namespace RavenfieldVR.Weapons
                 {
                     SeatB();
                 }
-                _wellLeftPouch = !atPouch || Ammo.MagInserted && _wellLeftPouch;
+                // (Kept while a menu or pause stops the seat: cleared then, the well had to leave the pouch again after it; wave 45.)
+                _wellLeftPouch = !atPouch || (blocked || Ammo.MagInserted) && _wellLeftPouch;
                 // The first pistol's well at the pouch too: the free hand cannot bring it a magazine.
                 if (!blocked && _held.Reload != null) // (the gun hand's pistol at the pouch: not while paused; akimbo scenario scout)
                 {
@@ -825,6 +840,10 @@ namespace RavenfieldVR.Weapons
                 // (No reserve to seat: a dull tick and a short buzz so the push at the pouch is felt, not silent. Edge-triggered: once per entry into the pouch. (Tasks 431))
                 _held.Sounds?.Play(MechSound.DryFire, MagWellB, 0.4f);
                 _hand?.Haptic(0.04f, 120f, 0.4f);
+                if (!a.InfiniteSpare && a.SpareAmmo <= 0)
+                {
+                    _sys.FlashMessage("NO AMMO"); // (the tick alone said nothing of why: the pistol looked broken; wave 45)
+                }
                 return;
             }
             a.TakeSpare(rounds);

@@ -117,7 +117,8 @@ namespace RavenfieldVR.Weapons
                     MagOut = magOut,
                     SlideBack = slideBack,
                     SlideHome = slideHome,
-                    EmptyChamber = EmptyChamberOf(w)
+                    EmptyChamber = EmptyChamberOf(w),
+                    PartnerLoaded = PartnerLoadedOf(w)
                 };
                 BeltStateOf(w, out drop.CoverOpen, out drop.BeltUnlaid, out drop.BeltLifted);
                 ChamberStateOf(w, out drop.SpentCases, out drop.ActionOpen);

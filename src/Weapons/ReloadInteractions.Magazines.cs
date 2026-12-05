@@ -1417,7 +1417,8 @@ namespace RavenfieldVR.Weapons
                 _kickTicked = false; // (off the line: the next time it is lined up on the old one is felt again; reload 30)
                 return false;
             }
-            if (Time.unscaledTime - _seatedAt < 0.4f)
+            // (Nor the old one kept in the open hand after the seat, at the well lip as the hand opens: it knocked the fresh one out; wave 45.)
+            if (Time.unscaledTime - _seatedAt < 0.4f || ReferenceEquals(prop, _graceHeld))
             {
                 return false; // the push that just seated a magazine must not knock it straight back out with the next one
             }

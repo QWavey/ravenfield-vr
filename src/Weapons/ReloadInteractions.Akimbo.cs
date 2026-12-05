@@ -37,6 +37,10 @@ namespace RavenfieldVR.Weapons
                 _akimboWellLeftPouch = false;
                 _held.Sounds?.Play(MechSound.DryFire, SeatPose.position, 0.4f);
                 dom.Haptic(0.04f, 120f, 0.4f);
+                if (!Ammo.InfiniteSpare && Ammo.SpareAmmo <= 0)
+                {
+                    _sys.FlashMessage("NO AMMO"); // (the tick alone said nothing of why: the pistol looked broken; wave 45)
+                }
                 return;
             }
             if (_ejecting != null)

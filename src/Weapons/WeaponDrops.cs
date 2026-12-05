@@ -24,6 +24,11 @@ namespace RavenfieldVR.Weapons
         public int Ammo = -1;
         public int Spare = -1;
         /// <summary>
+        /// Of <see cref="Ammo"/>: an akimbo pair's second pistol's loaded rounds (-1: no pair). Its first pistol's state is restored from the
+        /// rest and the second gets these: a pair put down locked back or with a magazine out came back with both pistols empty (wave 45).
+        /// </summary>
+        public int PartnerLoaded = -1;
+        /// <summary>
         /// The player's own weapon put down in a swap (or whose holster slot was taken): the only copy of it, not culled by
         /// lifetime. Past six of them the oldest becomes an ordinary drop with a fresh lifetime (Cull).
         /// </summary>

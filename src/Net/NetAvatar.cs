@@ -20,6 +20,12 @@ namespace RavenfieldVR.Net
     internal static class NetAvatar
     {
         internal const int HasGun = 1, LeftHand = 2, RightHand = 4, GunInLeft = 8, Magazine = 16;
+
+        /// <summary>
+        /// With <see cref="Magazine"/>: the gun has its magazine in all the same (the old one in the hand after a seat). The copy keeps its
+        /// magazine drawn; without it the gun looked empty to the others until the old one was put away (wave 45). Older versions ignore it.
+        /// </summary>
+        internal const int WellFull = 32;
         private const float SendEvery = 1f / 30f, FreshFor = 0.6f;
 
         /// <summary>What a VR player's game told last, and where the stand-in's hands and gun are being eased to.</summary>
@@ -313,6 +319,13 @@ namespace RavenfieldVR.Net
             {
                 _playingRemote = false;
             }
+        }
+
+        /// <summary>The gun has its magazine in (<see cref="WellFull"/>).</summary>
+        private static bool GunLoaded(Weapon w)
+        {
+            Weapons.AmmoState s = w != null && Weapons.WeaponSystem.Instance != null ? Weapons.WeaponSystem.Instance.StateFor(w, false) : null;
+            return s != null && s.MagInserted;
         }
 
         /// <summary>This player fired the gun in his free hand: counted, so the others hear it at his hand.</summary>
@@ -662,7 +675,7 @@ namespace RavenfieldVR.Net
             // at all, and his head stayed still while he drove and looked about; joined-player scout, 2026-11-14).
             bool handsOwn = HandsFree(player);
             int flags = handsOwn ? (left.Tracked ? LeftHand : 0) | (right.Tracked ? RightHand : 0) | (Input.VRInput.GunHand == Input.Hand.Left ? GunInLeft : 0)
-                        | (rig.Off.Role == HandRole.Magazine ? Magazine : 0) : 0;
+                        | (rig.Off.Role == HandRole.Magazine ? Magazine | (GunLoaded(player.activeWeapon) ? WellFull : 0) : 0) : 0;
             Vector3 muzzle = Vector3.zero;
             Quaternion muzzleRot = Quaternion.identity;
             Weapon gun = handsOwn ? player.activeWeapon : null;
@@ -1355,12 +1368,12 @@ namespace RavenfieldVR.Net
                     p.MagazineOf = held;
                     p.MagazineBox = MagazineCopy(held, out p.MagazineMiddle, out p.MagazinePart);
                 }
-                if (magazine && !p.MagazinePartHidden && p.MagazinePart != null)
+                if (magazine && !p.Is(WellFull) && !p.MagazinePartHidden && p.MagazinePart != null)
                 {
                     SetPartDrawn(p.MagazinePart, false);
                     p.MagazinePartHidden = true;
                 }
-                else if (!magazine && p.MagazinePartHidden)
+                else if ((!magazine || p.Is(WellFull)) && p.MagazinePartHidden)
                 {
                     ShowMagazinePart(p);
                 }

@@ -150,9 +150,17 @@ namespace RavenfieldVR.Weapons
             AmmoState st = WeaponSystem.Instance != null ? WeaponSystem.Instance.StateFor(w, create: false) : null;
             if (st != null && st.Participates && st.SlideLocked && !st.Chambered)
             {
-                return st.MagInserted ? st.MagRounds : 0;
+                // (And an akimbo pair's second pistol: its rounds were left out of the put-down count; wave 45.)
+                return (st.MagInserted ? st.MagRounds : 0) + (st.Partner != null ? st.Partner.Loaded : 0);
             }
             return Mathf.Max(0, w.ammo);
+        }
+
+        /// <summary>An akimbo pair's second pistol's loaded rounds (<see cref="DroppedWeapon.PartnerLoaded"/>), -1 for any other weapon.</summary>
+        private static int PartnerLoadedOf(Weapon w)
+        {
+            AmmoState st = w != null && WeaponSystem.Instance != null ? WeaponSystem.Instance.StateFor(w, create: false) : null;
+            return st != null && st.Partner != null ? st.Partner.Loaded : -1;
         }
 
         /// <summary>
@@ -241,6 +249,9 @@ namespace RavenfieldVR.Weapons
             AmmoState state = WeaponSystem.Instance?.StateFor(w, create: d.MagOut || d.SlideBack || d.SlideHome || d.EmptyChamber || d.CoverOpen || d.BeltUnlaid || d.SpentCases > 0 || d.ActionOpen
                                                                          || d.BoltOpen || d.SpentInChamber);
             state?.AdoptWeaponAmmo();
+            // (An akimbo pair's count holds its second pistol's loaded rounds: the first's state below is the rest, the second's go to the
+            // pair made at the draw; wave 45.)
+            int partner = state != null && state.Partner != null ? state.Partner.Loaded : Mathf.Max(0, d.PartnerLoaded);
             if (state != null && (d.SpentCases > 0 || d.ActionOpen))
             {
                 state.SpentCases = d.SpentCases;
@@ -251,14 +262,16 @@ namespace RavenfieldVR.Weapons
             {
                 // Every round back in the magazine or tube, the chamber empty: it is worked before it fires, as it was put down.
                 state.Chambered = false;
-                state.MagRounds = Mathf.Clamp(d.Ammo, 0, state.Capacity);
+                state.MagRounds = Mathf.Clamp(d.Ammo - partner, 0, state.Capacity);
+                state.HandPartner(d.PartnerLoaded);
                 state.Sync();
             }
             if (state != null && (d.MagOut || d.SlideBack))
             {
-                state.Chambered = !d.SlideBack && d.Ammo > 0;
+                state.Chambered = !d.SlideBack && d.Ammo - partner > 0;
                 state.MagInserted = !d.MagOut;
-                state.MagRounds = d.SlideBack && !d.MagOut ? Mathf.Clamp(d.Ammo, 0, state.Capacity) : 0;
+                state.MagRounds = d.SlideBack && !d.MagOut ? Mathf.Clamp(d.Ammo - partner, 0, state.Capacity) : 0;
+                state.HandPartner(d.PartnerLoaded);
                 if (d.SlideBack)
                 {
                     state.SlideLocked = true;
@@ -475,6 +488,7 @@ namespace RavenfieldVR.Weapons
                 swapped.SlideBack = swapSlideBack;
                 swapped.SlideHome = swapSlideHome;
                 swapped.EmptyChamber = EmptyChamberOf(current);
+                swapped.PartnerLoaded = PartnerLoadedOf(current);
                 BeltStateOf(current, out swapped.CoverOpen, out swapped.BeltUnlaid, out swapped.BeltLifted);
                 ChamberStateOf(current, out swapped.SpentCases, out swapped.ActionOpen);
                 BoltStateOf(current, swapped);

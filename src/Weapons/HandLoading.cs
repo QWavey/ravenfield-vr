@@ -166,7 +166,9 @@ namespace RavenfieldVR.Weapons
         internal static void Update(WeaponSystem sys)
         {
             // (Knocked over: no round squeezed out of a magazine in the hand lying on the ground; wave 44.)
-            if (!Enabled || sys.Rig == null || GameContext.GameMenuOpen || GameManager.IsPaused() || GameContext.PlayerActor != null && GameContext.PlayerActor.fallenOver)
+            // (With only ChamberByHand on, the default, a round in the fingers still palms more lying ones: the magazine part below stays
+            // LoadMagazinesByHand's; wave 45.)
+            if (!Enabled && !ChamberEnabled || sys.Rig == null || GameContext.GameMenuOpen || GameManager.IsPaused() || GameContext.PlayerActor != null && GameContext.PlayerActor.fallenOver)
             {
                 return;
             }
@@ -196,6 +198,10 @@ namespace RavenfieldVR.Weapons
                     }
                     continue;
                 }
+                if (!Enabled)
+                {
+                    continue; // (rounds out of a magazine in the hand: loading magazines by hand only)
+                }
                 if ((sys.Held != null && h == sys.Rig.Dominant) || !h.Tracked || !(h.Held is MagazineProp mag) || mag.Go == null
                     || mag.Kind != PropKind.Magazine
                     // (Not a belt box's or an en-bloc clip's rounds, which loading by hand leaves alone everywhere else: Applies; scout.)
@@ -210,7 +216,8 @@ namespace RavenfieldVR.Weapons
                     VRGameInput.SupportTriggerLightsOnly = false;
                 }
                 // (Its top is inside the well on the rail: no round out through the gun. Nor with the laser on a panel: the click let one out.)
-                if (mag.OnRail || VRGameInput.GunInputBlocked || !VRInput.GetPressed(trigger, h.Side))
+                // (Nor while the round before still goes in under the lips: its press shares this top; wave 45.)
+                if (mag.OnRail || RoundPressIn.Busy(mag.Go.transform) || VRGameInput.GunInputBlocked || !VRInput.GetPressed(trigger, h.Side))
                 {
                     continue;
                 }
