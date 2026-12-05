@@ -309,7 +309,9 @@ namespace RavenfieldVR.Weapons
                 return;
             }
 
-            if (d.Action == ActionType.SingleShot && Longest(sampler.LocalBounds(mag)) < 0.12f)
+            // (Not a part named as a round or shell: a grenade launcher's 'Grenade Shell' is the round itself, and the climb took the THUMPER's
+            // whole 45 cm 'Barrel' for its rocket; gun sweep, 2026-12-05.)
+            if (d.Action == ActionType.SingleShot && Longest(sampler.LocalBounds(mag)) < 0.12f && !RoundName.IsMatch(mag.name))
             {
                 // A launcher's rocket found as a near-empty part (the scoped RPG-7V's "RPG-7_Rocket" holds only its 3 mm
                 // safety pin; the rocket's mesh is its sibling): the container above it that moves with it in the reload
@@ -321,6 +323,10 @@ namespace RavenfieldVR.Weapons
                     if (gunBody != null && (gunBody.IsChildOf(up) || upBounds.Contains(sampler.Idle(up).Inverse().TransformPoint(gripWorld))))
                     {
                         break; // the launcher itself (it holds the grip or the gun body): the Panzerfaust 3 handed out its whole launcher
+                    }
+                    if (BarrelName.IsMatch(up.name))
+                    {
+                        break; // (the launcher's barrel: never its rocket)
                     }
                     float size = Longest(upBounds);
                     if (size > 0.15f && size < 1.6f && index.ContainsKey(up) && HoldsRocketSizedMesh(up) && !IsNotMag(up.name, true))

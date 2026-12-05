@@ -55,6 +55,32 @@ namespace RavenfieldVR.Weapons
             }
         }
 
+        /// <summary>
+        /// An armless gun's estimated grip (36 cm behind the muzzle for a long gun) on a model shorter than that: it hung in the air behind
+        /// the gun (the HK416-D's M320 and the QBZ192-D's QLG under-barrel launchers, 6 to 13 cm behind their rear; gun sweep, 2026-12-05).
+        /// Brought onto the model, 3 cm inside its rear end, the estimated support hand with it and kept short of the muzzle. A gun as
+        /// long as the estimate or longer (every rifle, a pistol) is left as it was.
+        /// </summary>
+        private static void EstimatedGripOnModel(WeaponRigData d, bool supportFromHand)
+        {
+            if (d.HandsMethod != "estimated" || d.ModelRearFromMuzzle <= 0.08f)
+            {
+                return;
+            }
+            float back = Vector3.Dot(d.MuzzlePoint - d.GripPoint, d.AimAxis);
+            float most = d.ModelRearFromMuzzle - 0.03f;
+            if (back <= most + 0.02f)
+            {
+                return;
+            }
+            d.GripPoint += d.AimAxis * (back - most);
+            if (!supportFromHand && d.HasSupportPoint)
+            {
+                d.SupportPoint = d.GripPoint + d.AimAxis * Mathf.Min(0.24f, most * 0.6f);
+            }
+            d.Notes += $"estimated grip {(back - most) * 100f:0} cm behind the model's rear: brought onto it ";
+        }
+
         private static readonly Regex TwinSuffix = new Regex(@"\s*[\(\[][^\)\]]*[\)\]]\s*$");
 
         /// <summary>

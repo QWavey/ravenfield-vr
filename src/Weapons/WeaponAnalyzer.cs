@@ -717,6 +717,7 @@ namespace RavenfieldVR.Weapons
                 if (handR == null)
                 {
                     Guarded(d, "hands from a twin", () => GripFromTwin(d));
+                    Guarded(d, "grip on the model", () => EstimatedGripOnModel(d, handL != null));
                 }
                 Guarded(d, "sights", () => AnalyzeSights(d, sampler));
                 Guarded(d, "eye", () => AlignEyeToScopeModel(d, root, armRelated, sampler, w, gunIdle));
