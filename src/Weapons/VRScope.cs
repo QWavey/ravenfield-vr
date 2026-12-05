@@ -622,6 +622,7 @@ namespace RavenfieldVR.Weapons
             // (Destroyed this frame its root still reads alive until the frame's end: its camera, its texture given back, drew once more; scout.)
             if (_destroyed || !_shown || _root == null)
             {
+                _nearLatched = false; // (hidden: shown again it starts from the narrow test, not a latch from before; review)
                 return;
             }
             Transform head = _vrRig.Head;
