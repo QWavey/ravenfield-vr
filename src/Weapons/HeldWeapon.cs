@@ -2880,9 +2880,11 @@ namespace RavenfieldVR.Weapons
             {
                 return false;
             }
-            if (weapon is MeleeWeapon)
+            if (weapon is MeleeWeapon || weapon is SquadLeaderKit)
             {
-                return false; // a blade is held in the glove: a 'Medic Knife' (no projectile) matched the name below
+                // A blade is held in the glove: a 'Medic Knife' (no projectile) matched the name below. So is a squad leader's kit, a tool
+                // in the hand: the 'Strategy Kit' matched 'kit' and was held as a bag, the glove hidden for the whole hold (gun pass 2).
+                return false;
             }
             // (And a sentry gun's or turret's deployment box, 部署箱 in every one of that family's names: a 1 m crate was held in a grenade's
             // fist with the glove on it; gun pass 2.)
