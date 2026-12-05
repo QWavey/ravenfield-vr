@@ -520,11 +520,11 @@ namespace RavenfieldVR.Setup
                     {
                         File.Copy(file, bak);
                     }
-                    File.Replace(tmp, file, null);
+                    WithRetry(() => File.Replace(tmp, file, null));
                 }
                 else
                 {
-                    File.Move(tmp, file);
+                    WithRetry(() => File.Move(tmp, file));
                 }
             }
             finally
@@ -532,6 +532,26 @@ namespace RavenfieldVR.Setup
                 if (File.Exists(tmp))
                 {
                     File.Delete(tmp); // (a failed replace left it beside Steam's file; shortcut scout)
+                }
+            }
+        }
+
+        /// <summary>
+        /// A file a virus scanner (or anything) holds for a moment, as one just written is: tried again twice, 150 ms apart. It failed the
+        /// offline suite once (the made shortcuts.vdf "used by another process"), and the setup then left a user's library without the item.
+        /// </summary>
+        private static void WithRetry(Action write)
+        {
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    write();
+                    return;
+                }
+                catch (IOException) when (attempt < 3)
+                {
+                    System.Threading.Thread.Sleep(150);
                 }
             }
         }
