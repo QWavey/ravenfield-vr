@@ -1,3 +1,4 @@
+using System;
 using HarmonyLib;
 using RavenfieldVR.Core;
 using RavenfieldVR.Input;
@@ -90,20 +91,42 @@ namespace RavenfieldVR.Weapons
             }
             // (A round that came out of no reserve, the pouch's without end when magazines are loaded by hand, is simply in the gun now;
             // one out of the reserve was taken from it when it came into the hand.)
+            // Seen going in (RoundPressIn): lined up over the port along the bore, then on forward into the chamber on the bore's line; it
+            // vanished from the fingers at the port (the user, 2026-12-05, "like in h3vr"). The gun is loaded at once; the sound with it.
+            WeaponRig rig = gun.ActiveRig;
+            Vector3 aim = rig.AimWorld.normalized, up = rig.UpWorld;
+            RoundPressIn.Size(c, out float radius, out float length);
+            Vector3 muzzle = rig.ToWorld(rig.Data.MuzzlePoint);
+            Vector3 chamber = muzzle + aim * Vector3.Dot(port - muzzle, aim);
+            if ((chamber - port).sqrMagnitude > 0.06f * 0.06f)
+            {
+                chamber = port; // (a bore line far off the port: an odd analysis; into the port itself then)
+            }
+            VRHand roundHand = h, gunHand = sys.Rig.Dominant;
+            Action click = () =>
+            {
+                // (The gun's own shell sound, as its seats play it: the system's generic one was heard here; sound pass, 2026-12-05.)
+                if (gun.Sounds != null)
+                {
+                    gun.Sounds.Play(MechSound.ShellIn, port, 0.6f);
+                }
+                else
+                {
+                    sys.Sounds.Play(MechSound.ShellIn, port, 0.6f);
+                }
+                gun.Nudge(-rig.UpWorld * 0.03f);
+                roundHand.Haptic(0.03f, 150f, 0.55f);
+                gunHand.Haptic(0.02f, 150f, 0.35f);
+            };
+            RoundPressIn press = rig.GunBody != null
+                ? RoundPressIn.Start(c, rig.GunBody, port - aim * (length * 0.35f) + up * (radius * 0.5f), chamber + aim * (length * 0.3f), aim, up, click, null)
+                : null;
             Casings.LoadedAway(c);
             Free(h);
-            // (The gun's own shell sound, as its seats play it: the system's generic one was heard here; sound pass, 2026-12-05.)
-            if (gun.Sounds != null)
+            if (press == null)
             {
-                gun.Sounds.Play(MechSound.ShellIn, port, 0.6f);
+                click();
             }
-            else
-            {
-                sys.Sounds.Play(MechSound.ShellIn, port, 0.6f);
-            }
-            gun.Nudge(-gun.ActiveRig.UpWorld * 0.03f);
-            h.Haptic(0.03f, 150f, 0.55f);
-            sys.Rig.Dominant.Haptic(0.02f, 150f, 0.35f);
             Log.InfoOnce("chamber-hand:" + c.Key, $"{c.Key}: a round put into the open chamber by hand ({(ammo.SlideLocked ? "the slide caught back" : "the bolt open")}).");
             return true;
         }
@@ -362,16 +385,41 @@ namespace RavenfieldVR.Weapons
                         {
                             mag.PouchRounds++;
                         }
+                        // Seen going in, as in H3VR: the round lines up across the feed lips, clicks under them and is pressed down into
+                        // the magazine (RoundPressIn); it vanished from the fingers 4.5 cm off it (the user, 2026-12-05). The count is
+                        // the magazine's at once, the click and the first round's new look come as it goes under the lips.
+                        Transform frame = mag.Go.transform;
+                        Vector3 up = frame.TransformDirection(mag.InsertDirLocal).normalized;
+                        Vector3 front = Vector3.ProjectOnPlane(frame.TransformDirection(mag.FrontLocal), up).normalized;
+                        RoundPressIn.Size(c, out float radius, out float length);
+                        MagazineProp into = mag;
+                        VRHand roundHand = h, magHand = other;
+                        float pitch = 0.95f + 0.35f * mag.Rounds / mag.Owner.Capacity;
+                        bool first = mag.Rounds == 1;
+                        Action click = () =>
+                        {
+                            // Clicked in a little higher with each round, as the spring under them is pressed down (idea 7: counted by ear):
+                            // the end of the gun's own magazine-in sound, the latch's click, game audio only.
+                            Vector3 at = into.Go != null ? into.Go.transform.TransformPoint(into.TipLocal) : top;
+                            GameSounds.PlayPart(into.Data, MechSound.MagIn, at, 0.6f, 0.4f, 0.3f, pitch);
+                            roundHand.Haptic(0.02f, 160f, 0.45f);
+                            magHand.Haptic(0.02f, 160f, 0.45f);
+                        };
+                        Action done = () =>
+                        {
+                            if (first && into.Go != null && into.Rounds > 0)
+                            {
+                                LookAgain(sys, magHand, into);
+                            }
+                        };
+                        RoundPressIn press = RoundPressIn.Start(c, frame, top + up * (radius + 0.0015f), top - up * (radius * 1.8f) - front * (length * 0.12f),
+                            front, up, click, done);
                         Casings.LoadedAway(c);
                         Free(h);
-                        // Clicked in a little higher with each round, as the spring under them is pressed down (idea 7: counted by ear):
-                        // the end of the gun's own magazine-in sound, the latch's click, game audio only.
-                        GameSounds.PlayPart(mag.Data, MechSound.MagIn, top, 0.6f, 0.4f, 0.3f, 0.95f + 0.35f * mag.Rounds / mag.Owner.Capacity);
-                        h.Haptic(0.02f, 160f, 0.45f);
-                        other.Haptic(0.02f, 160f, 0.45f);
-                        if (mag.Rounds == 1)
+                        if (press == null)
                         {
-                            LookAgain(sys, other, mag);
+                            click();
+                            done();
                         }
                     }
                 }
