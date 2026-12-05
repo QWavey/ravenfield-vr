@@ -337,6 +337,21 @@ namespace RavenfieldVR.Weapons
             }
             // The weapon may already be gone (replaced or destroyed by the game): the prop's own axis then.
             Vector3 insert = Rig.GunBody != null ? SeatPose.TransformDirection(prop.InsertDirLocal) : prop.InsertDirWorld;
+            if (Rig.GunBody != null && prop.RailDepth > 0.002f)
+            {
+                // Cut short (a fresh one seated, kicked or palmed while it was still sliding out): it was dropped from where it was, inside
+                // the well, drawn in the fresh one's place and falling out of the gun (the user, 2026-12-05: "the one mag that was in the gun
+                // sometimes spawns on the position of the fresh mag ... mostly when doing it fast"). It leaves the well first, set aside by
+                // its own width away from the gun hand, as a kicked one is.
+                RigidPose seat = SeatPose;
+                Vector3 up = Rig.UpWorld, aim = Rig.AimWorld;
+                Vector3 gunRight = Vector3.Cross(up.y >= 0f ? up : -up, aim).normalized;
+                Vector3 side = _sys.Rig.Dominant.IsLeft ? gunRight : -gunRight;
+                Log.InfoOnce("ejectcut:" + Data.Key, $"{Data.Key}: the old magazine was still {prop.RailDepth * 100f:0.0} cm in the well when the fresh one went in: set clear of the well first.");
+                prop.RailDepth = 0f;
+                RigidPose clear = prop.RailPose(seat);
+                new RigidPose(clear.position + side * Mathf.Max(0.02f, prop.CrossHalf * 2f) - insert * 0.01f, clear.rotation).ApplyTo(prop.Go.transform);
+            }
             // (The gun hand's smoothed throw, not this frame's raw tracking: one spike at the release threw the magazine behind the gun or
             // up into the view; the user, 2026-11-28.)
             prop.Drop(Vector3.ClampMagnitude(_sys.Rig.Dominant.ThrowVelocity(), 4f) - insert * 1.1f + Vector3.down * 0.25f, Random.insideUnitSphere * 1.5f);

@@ -447,8 +447,8 @@ namespace RavenfieldVR.Core
                 "You spawn with empty hands, every weapon in its holster: reach for one to draw it (needs HolsterSwitching). Off: you spawn holding your first weapon, as in the flat game.");
             TriggerReleasesSlide = cfg.Bind("Weapons", "TriggerReleasesSlide", true,
                 "Pulling the trigger with the slide or bolt locked open sends it forward, like the slide release button (it chambers a round from a loaded magazine; with none to chamber, it stays back).");
-            MagSlapReleasesSlide = cfg.Bind("Weapons", "MagSlapReleasesSlide", true,
-                "Slamming a loaded magazine home into a gun whose slide or bolt is locked open sends it forward and chambers a round, as in Boneworks (a gentle push leaves it locked).");
+            MagSlapReleasesSlide = cfg.Bind("Weapons", "MagSlapReleasesSlide", false,
+                "Slamming a loaded magazine home into a gun whose slide or bolt is locked open sends it forward and chambers a round, as in Boneworks. Off (the default): the slide stays locked until it is racked or released, as in H3VR.");
             MagazineReadout = cfg.Bind("UI", "MagazineReadout", true,
                 "Look at the top of a magazine in your hand (or one lying within reach) to see how many rounds it holds.");
             ShowHolsters = cfg.Bind("Weapons", "ShowHolsters", true,
@@ -624,6 +624,18 @@ namespace RavenfieldVR.Core
                     RenderScale.Value = 1.2f;
                 }
                 revision.Value = 6;
+            }
+            if (revision.Value < 7)
+            {
+                // A magazine slammed in fast chambered the gun with nothing racked, and it fired at once (the user, 2026-12-05: "when
+                // inserting a mag fast, the gun gets chambered without the user needing to do something ... also a bug"). Off by
+                // default now; set once, as grip to hold was (an on/off setting cannot tell the old default from a choice).
+                if (MagSlapReleasesSlide.Value)
+                {
+                    Log.Info("Settings: MagSlapReleasesSlide turned off (the new default, settings revision 7): a slammed magazine no longer drops a locked slide; set it back to true in the config for the Boneworks way.");
+                }
+                MagSlapReleasesSlide.Value = false;
+                revision.Value = 7;
             }
         }
 
