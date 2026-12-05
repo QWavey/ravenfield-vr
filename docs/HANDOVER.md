@@ -1,5 +1,8 @@
 # Handover
 
+## RUN 2026-12-05 morning (work-until-limit 85, .claude/wul-ravenfield-*; baseline session 3, weekly 22)
+1.20.2 INSTALLED 12:17 (the night's auto-install had died). Done: Tasks 446 (slam release off by default + config rev 7; a cut-short eject leaves the well first), Tasks 447 (round 12 drafts). RUNNING: the deep per-gun pass, one Haiku per gun, all 268 (run wf_5d92ccce-51f, script gun-deep-pass; findings with drafted edits in its journal.jsonl; collect with scratchpad collect_deep.py). NEXT: triage its findings (verify against today's code, apply the safe drafted edits one by one with a build, cluster shared causes), then version + package; splitscreen out of scope.
+
 ## TOMORROW (the user, 2026-12-05 ~02:40, going to sleep; the work-until-limit run stopped here at session 79 of 85 on the user's word)
 **1.20.2 packaged; installs by itself once the user closes Ravenfield (a background wait ran install.ps1; check BepInEx/plugins/RavenfieldVR/install-manifest.txt says 1.20.2).** Do these tomorrow, not before:
 1. **A deep per-gun pass: one Haiku 5.5 agent per gun (all 268), each taking a lot of time on its one gun.** Each treats its gun as "broken" (it is not: the point is to find its bugs): sound bugs (wrong, missing, doubled, at the wrong place), pull/rack bugs (the slide, bolt, handle or pump not coming back, wrong travel, wrong grab place), magazine and shell loading, cases, parts drawn, sights. They fix what they find (drafted exact edits, applied one by one with a build each: scratchpad apply_patches.py, or the user's own tooling), verified against today's code (the rig.json export is still 2026-10-19; a fresh export with -rfvr-export only if the user starts the game for it).
