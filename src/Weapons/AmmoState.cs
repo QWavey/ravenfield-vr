@@ -39,7 +39,11 @@ namespace RavenfieldVR.Weapons
         /// the first pistol's, at the other half of the capacity, and the game's count is the two together.
         /// </summary>
         internal AkimboAmmo Partner;
-        private int PartnerLoaded => Partner != null ? Partner.Loaded : 0;
+        // (A picked-up pair's second pistol's rounds kept for its draw count too: put down again before the draw, they were lost; review 1.20.10.)
+        private int PartnerLoaded => Partner != null ? Partner.Loaded : Mathf.Max(0, _partnerPending);
+
+        /// <summary>An akimbo pair's second pistol's loaded rounds, or those kept for its draw (-1: no pair).</summary>
+        internal int PartnerRecord => Partner != null ? Partner.Loaded : _partnerPending;
 
         /// <summary>
         /// A picked-up akimbo pair's second pistol's loaded rounds, for the pair made at the draw (<see cref="TakePartner"/>); -1: none kept.

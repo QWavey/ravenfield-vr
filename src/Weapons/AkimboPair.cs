@@ -145,7 +145,8 @@ namespace RavenfieldVR.Weapons
                         }
                     }
                     // (Its shown scale, not the hidden one a magazine out at the last release rests at; wave 45.)
-                    if (_magB != null && _magB.localScale.sqrMagnitude > 1e-6f)
+                    // (Shown: above the hidden 1e-4 an axis, whatever the model's own size or mirroring; review 1.20.10.)
+                    if (_magB != null && Mathf.Abs(_magB.localScale.x) > 2e-4f)
                     {
                         if (ShownMagScale.Count > 64)
                         {

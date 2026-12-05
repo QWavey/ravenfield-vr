@@ -695,7 +695,10 @@ namespace RavenfieldVR.Weapons
                     {
                         _graceUntil = Time.unscaledTime + PalmGrace; // (the first opening right after a seat made with the grip held)
                     }
-                    if (Time.unscaledTime < _graceUntil && !Stows(off))
+                    // (A hand still fast inside the pouch at the end gets a moment more to put it away: Stows wants a slow hand, and it was
+                    // thrown from the pouch; wave 45.)
+                    float until = _graceUntil + (_sys.Zones.InPouch(off.Palm.position) ? 0.5f : 0f);
+                    if (Time.unscaledTime < until && !Stows(off))
                     {
                         return; // (the old one in the open hand a moment longer: see _graceHeld)
                     }

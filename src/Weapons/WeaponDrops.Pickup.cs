@@ -151,7 +151,7 @@ namespace RavenfieldVR.Weapons
             if (st != null && st.Participates && st.SlideLocked && !st.Chambered)
             {
                 // (And an akimbo pair's second pistol: its rounds were left out of the put-down count; wave 45.)
-                return (st.MagInserted ? st.MagRounds : 0) + (st.Partner != null ? st.Partner.Loaded : 0);
+                return (st.MagInserted ? st.MagRounds : 0) + Mathf.Max(0, st.PartnerRecord);
             }
             return Mathf.Max(0, w.ammo);
         }
@@ -160,7 +160,7 @@ namespace RavenfieldVR.Weapons
         private static int PartnerLoadedOf(Weapon w)
         {
             AmmoState st = w != null && WeaponSystem.Instance != null ? WeaponSystem.Instance.StateFor(w, create: false) : null;
-            return st != null && st.Partner != null ? st.Partner.Loaded : -1;
+            return st != null ? st.PartnerRecord : -1;
         }
 
         /// <summary>

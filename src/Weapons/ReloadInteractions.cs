@@ -703,7 +703,8 @@ namespace RavenfieldVR.Weapons
                 // Back from a pause: re-anchor the motion baselines so a hand that moved while paused does not jump a kick or
                 // a rack on the first frame back (the cockpit re-anchors its wheel and stick the same way, 2026-10-21).
                 ReanchorMotion(off);
-                if (_graceHeld != null)
+                // (Not an expired one: its magazine was let go or is no longer in the hand; review 1.20.10.)
+                if (_graceHeld != null && (_graceUntil < 0f || Time.unscaledTime < _graceUntil))
                 {
                     // The old magazine's moment in an open hand is counted in real time: a pause inside it ran it out and the magazine
                     // fell on the first frame back. It gets its moment again (wave 44, parked; wave 45).
