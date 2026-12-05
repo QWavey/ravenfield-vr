@@ -56,7 +56,14 @@ namespace RavenfieldVR.Weapons
                     MovePart(Rig.Slide, d.SlideRestLocal, d.SlideTravel * slideShare - onHandle);
                     MoveCompanions(d.SlideTravel * slideShare);
                 }
-                MovePart(Rig.Handle, d.HandleRestLocal, d.HandleTravel * Mathf.Clamp01(handle));
+                // A handle on the slide (the K13 S's T '416F ZG' under its bolt) rides on it: its own offset is what it has beyond the
+                // slide's, as a slide under its handle above, or the two strokes added up and the T went back twice as far (gun pass 2).
+                // Only for a stroke the same way: a bolt-action handle that lifts keeps its own.
+                bool handleRidesSlide = Rig.Handle != null && Rig.Slide != null && Rig.Handle != Rig.Slide && Rig.Handle.IsChildOf(Rig.Slide) && !d.LeverTurns
+                                        && d.SlideTravel.sqrMagnitude > 1e-6f && d.HandleTravel.sqrMagnitude > 1e-6f
+                                        && Vector3.Dot(d.HandleTravel.normalized, d.SlideTravel.normalized) > 0.8f;
+                Vector3 onSlide = handleRidesSlide ? d.SlideTravel * slideShare : Vector3.zero;
+                MovePart(Rig.Handle, d.HandleRestLocal, d.HandleTravel * Mathf.Clamp01(handle) - onSlide);
                 MoveHandleCompanions(d.HandleTravel * Mathf.Clamp01(handle));
                 _slideMoved = true;
             }
