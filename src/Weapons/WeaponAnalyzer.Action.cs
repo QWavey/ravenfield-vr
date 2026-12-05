@@ -179,7 +179,15 @@ namespace RavenfieldVR.Weapons
                 dir = -d.AimAxis; // keep racking straight back even if the fire clip arcs
             }
             d.SlideTravel = dir * travel;
-            Bounds b = sampler.GunSpaceBoundsNear(slide, gunIdle, 0.5f);
+            // (Without a sight riding on it: an RDS's 'Sight (1)' sheet on the FNX-45 [RDS] slides stretched the box, and the place to take
+            // the slide went 6 cm forward of the rear serrations; gun pass, 2026-12-05. The near box when that leaves nothing.)
+            Vector3 slideAt = sampler.Idle(slide).position;
+            Bounds b = sampler.GunSpaceBoundsWhere(slide, gunIdle, t => (sampler.Idle(t).position - slideAt).sqrMagnitude > 0.25f
+                || t != slide && (PoseSampler.IsLaserModule(t, slide) || OpticName.IsMatch(t.name)));
+            if (b.size.sqrMagnitude <= 1e-6f)
+            {
+                b = sampler.GunSpaceBoundsNear(slide, gunIdle, 0.5f);
+            }
             if (b.size.sqrMagnitude > 1e-6f)
             {
                 float along = Mathf.Abs(Vector3.Dot(b.extents, new Vector3(Mathf.Abs(d.AimAxis.x), Mathf.Abs(d.AimAxis.y), Mathf.Abs(d.AimAxis.z))));
