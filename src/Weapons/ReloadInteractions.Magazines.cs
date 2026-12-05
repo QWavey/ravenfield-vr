@@ -1658,7 +1658,13 @@ namespace RavenfieldVR.Weapons
                 // unlatched and drops out at the next shot (idea 8).
                 if (VRConfig.UnderSeatedMagazineFalls.Value)
                 {
+                    // In without its click: the latch never caught, so no click and no push into the gun, only a light touch in the hand. The
+                    // missing click is how it is noticed before the shot that shakes it out (feature-gap scout, 2026-12-05: it clicked as a
+                    // seated one does, and fell out with no warning).
+                    _quietSeat = true;
                     SeatProp(off, prop);
+                    _quietSeat = false;
+                    off.Haptic(0.015f, 90f, 0.2f);
                     Ammo.MagLoose = true;
                 }
                 else
