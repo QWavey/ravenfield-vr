@@ -2884,7 +2884,9 @@ namespace RavenfieldVR.Weapons
             {
                 return false; // a blade is held in the glove: a 'Medic Knife' (no projectile) matched the name below
             }
-            return System.Text.RegularExpressions.Regex.IsMatch(weapon.name, @"\b(bag|kit|medkit|medic|ammo ?box|first ?aid)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            // (And a sentry gun's or turret's deployment box, 部署箱 in every one of that family's names: a 1 m crate was held in a grenade's
+            // fist with the glove on it; gun pass 2.)
+            return System.Text.RegularExpressions.Regex.IsMatch(weapon.name, @"\b(bag|kit|medkit|medic|ammo ?box|first ?aid)\b|部署箱", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         }
 
         /// <summary>The snap-off notes are said (once per hold: SnapHands runs every frame).</summary>

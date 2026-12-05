@@ -1037,6 +1037,12 @@ namespace RavenfieldVR.Weapons
                 d.SlideTravel = d.HandleTravel;
             }
             d.SlideMethod += $" + handle by name '{best.name}'";
+            if (ArPattern.IsMatch(d.Key ?? ""))
+            {
+                // An AR's T found by name stays forward on a shot, as the one found from the reload does (HandleStaysOnShot reads this):
+                // the PATRIOT's slide, its 'Chamber Lid', went 7 cm back at every shot with the T left forward (gun pass 2).
+                d.SlideMethod += " (AR-pattern: its own handle)";
+            }
         }
 
         /// <summary>
