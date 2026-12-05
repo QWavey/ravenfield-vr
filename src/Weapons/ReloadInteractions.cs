@@ -1742,6 +1742,7 @@ namespace RavenfieldVR.Weapons
             }
             MagazineProp palmed = _palmed;
             _palmed = null;
+            _graceHeld = null; // (an in-place switch keeps this reload: the old magazine's grace held the next one in an open hand; wave 41)
             if (off.Model != null)
             {
                 off.Model.Palming = false;

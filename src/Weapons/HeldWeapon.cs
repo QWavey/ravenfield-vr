@@ -1526,7 +1526,7 @@ namespace RavenfieldVR.Weapons
             int now = a.GetCurrentAnimatorStateInfo(0).fullPathHash;
             if (w.ammo <= 0)
             {
-                if (Time.unscaledTime - _lastShotAt > 0.4f)
+                if (Time.unscaledTime - _lastShotAt > 0.4f / Mathf.Max(0.05f, Time.timeScale)) // (in game time: the animator runs at the world's pace; wave 41)
                 {
                     _emptyState = now;
                     AnimatorPoses[key] = (_loadedRestState, now);
@@ -1565,7 +1565,8 @@ namespace RavenfieldVR.Weapons
                 return;
             }
             // Never the pose it held empty (a gun drawn empty is still in it for a moment after its first round is in).
-            if (Time.unscaledTime - _lastShotAt > 0.6f && now != _emptyState && !ammo.SlideLocked) // (the animator is told 0 with the slide locked: its slide-back pose learned as the loaded one left it back after a refill)
+            // (0.6 s of game time: in slow motion the shot's slide-back state was still playing at 0.6 real seconds and was learned as the rest; wave 41.)
+            if (Time.unscaledTime - _lastShotAt > 0.6f / Mathf.Max(0.05f, Time.timeScale) && now != _emptyState && !ammo.SlideLocked) // (the animator is told 0 with the slide locked: its slide-back pose learned as the loaded one left it back after a refill)
             {
                 _loadedRestState = now;
                 AnimatorPoses[key] = (now, _emptyState);

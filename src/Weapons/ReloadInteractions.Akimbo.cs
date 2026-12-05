@@ -57,7 +57,10 @@ namespace RavenfieldVR.Weapons
         /// A copy of this gun's magazine with <paramref name="rounds"/>, dropped from the second pistol's well (<paramref name="firstToSecond"/>
         /// takes this pistol's seat to it). False when the gun has no magazine part to copy.
         /// </summary>
-        internal bool AkimboDropMagazine(int rounds, RigidPose firstToSecond)
+        /// <param name="rounds">Its rounds.</param>
+        /// <param name="firstToSecond">This pistol's seat taken to the second's.</param>
+        /// <param name="pouch">Of them, the endless pouch's (loading by hand): marked so, they go to no reserve.</param>
+        internal bool AkimboDropMagazine(int rounds, RigidPose firstToSecond, int pouch = 0)
         {
             if (Rig.Magazine == null || Rig.GunBody == null)
             {
@@ -70,6 +73,7 @@ namespace RavenfieldVR.Weapons
             }
             prop.NotFresh();
             prop.Owner = Ammo; // (its rounds this gun's: back to the reserve if it is left to despawn)
+            prop.PouchRounds = Mathf.Clamp(pouch, 0, rounds); // (of no one's: not back to the reserve; wave 41)
             prop.RailDepth = prop.RailLength;
             firstToSecond.Multiply(prop.RailPose(SeatPose)).ApplyTo(prop.Go.transform);
             prop.OnRail = false;

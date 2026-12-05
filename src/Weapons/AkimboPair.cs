@@ -760,18 +760,20 @@ namespace RavenfieldVR.Weapons
                 return;
             }
             int rounds = Ammo.MagRounds;
+            int pouch = Ammo.PouchLeft; // (its rounds of no one's go out as such: to the reserve they made ammo of nothing; wave 41)
             Ammo.MagInserted = false;
             Ammo.MagRounds = 0;
+            Ammo.PouchAtSeat = 0;
             _held.Ammo.Sync();
             Vector3 at = MagWellB;
             _held.Sounds?.Play(MechSound.MagOut, at);
             _hand?.Haptic(0.05f, 90f, 0.6f);
-            if (_held.Reload != null && !_held.Reload.AkimboDropMagazine(rounds, FirstToSecond))
+            if (_held.Reload != null && !_held.Reload.AkimboDropMagazine(rounds, FirstToSecond, pouch))
             {
-                // No magazine of its own to drop (a pistol with none drawn): its rounds back to the reserve, as a dropped one's.
+                // No magazine of its own to drop (a pistol with none drawn): its rounds back to the reserve, as a dropped one's (not the pouch's).
                 if (VRConfig.ReturnRoundsOnMagDrop.Value)
                 {
-                    _held.Ammo.ReturnSpare(rounds);
+                    _held.Ammo.ReturnSpare(rounds - pouch);
                 }
             }
         }
@@ -783,8 +785,13 @@ namespace RavenfieldVR.Weapons
             // (The chambered round counts in the room without chamber plus one, as AmmoState.InsertMagazine has it; reload 30.)
             int room = Mathf.Max(0, Ammo.Capacity - (!VRConfig.ChamberPlusOne.Value && Ammo.Chambered ? 1 : 0));
             int rounds = Mathf.Min(prop.Rounds, room);
-            a.ReturnSpare(prop.Rounds - rounds); // (more than one pistol's magazine holds: the rest to the reserve)
+            // (The pouch's rounds were pressed in last: the ones over the room are theirs first, and go to no reserve; wave 41.)
+            int pouchOver = Mathf.Min(prop.PouchRounds, prop.Rounds - rounds);
+            a.ReturnSpare(prop.Rounds - rounds - pouchOver); // (more than one pistol's magazine holds: the rest to the reserve)
+            Ammo.PouchAtSeat = Mathf.Min(prop.PouchRounds - pouchOver, rounds);
+            Ammo.RoundsAtSeat = rounds;
             prop.Rounds = 0;
+            prop.PouchRounds = 0;
             Ammo.MagInserted = true;
             Ammo.MagRounds = rounds;
             bool slam = (Ammo.SlideLocked || !Ammo.Chambered) && Ammo.MagRounds > 0 && !Ammo.Chambered;

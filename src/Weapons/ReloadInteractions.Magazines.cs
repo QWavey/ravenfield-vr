@@ -129,6 +129,7 @@ namespace RavenfieldVR.Weapons
         /// </summary>
         internal void DropPalmed(VRHand off)
         {
+            _graceHeld = null; // (a life's end ends the grace of the magazine it held too: picked up in the next life it hung in an open hand; wave 41)
             MagazineProp palmed = _palmed;
             _palmed = null;
             if (palmed == null)

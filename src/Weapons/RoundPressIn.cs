@@ -136,7 +136,10 @@ namespace RavenfieldVR.Weapons
                 Finish(); // (the magazine let go into a well, put away or made again: the round is in it already)
                 return;
             }
-            _t += Time.unscaledDeltaTime;
+            if (!GameManager.IsPaused())
+            {
+                _t += Time.unscaledDeltaTime; // (held in a pause: its click and look land on resume, not in the frozen match; wave 41)
+            }
             if (_t < AlignSeconds)
             {
                 float u = _t / AlignSeconds;
