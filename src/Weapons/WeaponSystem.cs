@@ -675,6 +675,10 @@ namespace RavenfieldVR.Weapons
                 AmmoState state = StateFor(weapon, create: true);
                 Held = new HeldWeapon(this, weapon, rig, state);
                 AkimboPair.Current = AkimboPair.TryMake(this, Held); // (two pistols: the second to the free hand)
+                if (AkimboPair.Current == null)
+                {
+                    state.ForgetPartner(); // (not split this time: a picked-up pair's second's rounds kept for the draw go into this one; review evening)
+                }
                 if (Log.DebugOn)
                 {
                     Log.Debug($"Holding {weapon.name} ({rig.Data.Action})"); // (built only when logged: every draw before)

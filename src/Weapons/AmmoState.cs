@@ -60,6 +60,24 @@ namespace RavenfieldVR.Weapons
         }
 
         /// <summary>
+        /// Drawn and not split into two pistols (refused, or not a pair any more): the rounds kept for a second pistol go into this magazine,
+        /// up to its room, the rest to the reserve. They stayed in the game's count, shown and never fireable (review evening).
+        /// </summary>
+        internal void ForgetPartner()
+        {
+            if (Partner != null || _partnerPending < 0)
+            {
+                return;
+            }
+            int kept = _partnerPending;
+            _partnerPending = -1;
+            int into = MagInserted || !UsesDetachableMag ? Mathf.Min(kept, Mathf.Max(0, Capacity - MagRounds)) : 0;
+            MagRounds += into;
+            ReturnSpare(kept - into);
+            Sync();
+        }
+
+        /// <summary>
         /// The second pistol of a pair, found at the draw: its rounds kept from the put-down, else its half taken from this one's magazine,
         /// the rest of this state as it is. It took the game's count anew, and with it every put-down state was lost: a locked slide's rounds
         /// (the game's count is none for a locked gun) and a magazine out (wave 45).
