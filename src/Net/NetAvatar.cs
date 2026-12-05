@@ -613,6 +613,7 @@ namespace RavenfieldVR.Net
                 p.GripL = r.Byte() / 255f;
                 p.GripR = r.Byte() / 255f;
             }
+            int slotBefore = p.SecondSlot;
             p.SecondSlot = -1;
             if (r.Remaining >= 2)
             {
@@ -644,6 +645,12 @@ namespace RavenfieldVR.Net
             p.Left = Vector3.ClampMagnitude(p.Left, 3f);
             p.Right = Vector3.ClampMagnitude(p.Right, 3f);
             p.Muzzle = Vector3.ClampMagnitude(p.Muzzle, 4f);
+            if (p.SecondSlot != slotBefore)
+            {
+                // (The hip copies follow the free hand's gun at once: on the 0.5 s upkeep alone the gun showed twice, at the hip and in
+                // the hand, or not at all, for up to half a second; net pass, 2026-12-05.)
+                remote.NextCarriedCheck = 0f;
+            }
             p.Heard = Time.unscaledTime;
         }
 

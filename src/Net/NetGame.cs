@@ -2812,8 +2812,13 @@ namespace RavenfieldVR.Net
                     Vector3 velocity = Vector3.zero, facing = a.transform.forward;
                     if (alive && c != null)
                     {
+                        // (A trigger held on a dry gun is no fire: the stand-in, kept full on the other PCs, fired bursts its owner's
+                        // empty gun only clicked; a VR trigger reaches the game's fire key whatever the gun holds. Guns with no
+                        // magazine count of their own, and an endless one's -1, as before; net pass, 2026-12-05.)
+                        Weapon inHand = a.activeWeapon;
+                        bool wantsFire = c.WantsToFire() && (inHand == null || inHand.configuration == null || inHand.configuration.ammo <= 0 || inHand.ammo != 0);
                         flags |= (c.Crouch() || a.stance == Actor.Stance.Crouch ? Crouched : 0) | (a.stance == Actor.Stance.Prone ? Proned : 0) | (c.IsSprinting() ? Sprinting : 0)
-                                 | (c.WantsToFire() || FiredJustNow(a) ? Firing : 0) | (c.Aiming() ? Aimed : 0) | (a.IsSeated() ? Seated : 0)
+                                 | (wantsFire || FiredJustNow(a) ? Firing : 0) | (c.Aiming() ? Aimed : 0) | (a.IsSeated() ? Seated : 0)
                                  | (a.IsOnLadder() ? OnLadder : 0) | (!a.IsSeated() && !a.IsOnLadder() && !c.OnGround() ? Airborne : 0) | (a.IsSwimming() ? Swimming : 0)
                                  | (a.fallenOver ? Fallen : 0)
                                  | (a.activeWeapon != null && a.activeWeapon.reloading ? Reloading : 0);
