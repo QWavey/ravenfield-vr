@@ -248,6 +248,9 @@ namespace RavenfieldVR.UI
             Stepper("Scope picture (next scope)", () => $"{VRConfig.ScopeResolution.Value} px",
                 d => VRConfig.ScopeResolution.Value = Mathf.Clamp(VRConfig.ScopeResolution.Value + d * 256, 256, 2048)); // next scope drawn
             TogglePair("Unlatched mag falls", VRConfig.UnderSeatedMagazineFalls, "AK magazines stay in", VRConfig.AkMagazinesStayIn);
+            // (Both read live. The slam release went off by default on 2026-12-05 (the user: a fast insert chambered the gun): switchable
+            // here as well as in the file, with the tactical reload's palming beside it.)
+            TogglePair("Mag slam drops slide", VRConfig.MagSlapReleasesSlide, "Tactical reload", VRConfig.MagazinePalming);
         }
 
         private void BuildView()
