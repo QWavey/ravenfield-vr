@@ -22,7 +22,7 @@ namespace RavenfieldVR.Net
         internal static bool TryGive(Weapons.MagazineProp mag)
         {
             NetSession session = NetGame.SessionNow;
-            if (mag == null || mag.Go == null || mag.Rounds <= 0 || session == null || session.State != NetState.Connected || session.PlayerCount < 2
+            if (mag == null || mag.Go == null || mag.Rounds <= mag.PouchRounds || session == null || session.State != NetState.Connected || session.PlayerCount < 2
                 || !NetGame.InMatchNow)
             {
                 return false;
@@ -48,7 +48,7 @@ namespace RavenfieldVR.Net
                 }
                 Out.Reset();
                 Out.String(entry, 120);
-                Out.VarInt(mag.Rounds);
+                Out.VarInt(mag.Rounds - mag.PouchRounds); // (the pouch's rounds are no one's: no reserve gets them, a friend's neither; wave 42)
                 Out.Bool(false); // (a handover, not rounds given back)
                 session.SendTo(r.Owner, NetGame.GiveRounds, Out, true);
                 Log.Info($"Multiplayer: a magazine of {entry} ({mag.Rounds} rounds) handed to {r.Name}.");

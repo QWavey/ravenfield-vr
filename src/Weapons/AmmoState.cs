@@ -429,6 +429,10 @@ namespace RavenfieldVR.Weapons
                 // Two pistols: half each (the second's at most its own magazine and chamber).
                 int second = Mathf.Min(Partner.Capacity + 1, ammo / 2);
                 Partner.Set(second);
+                if (second <= 0 && Rig.LockOnEmpty && UsesChamber && !Rig.CyclesByHand)
+                {
+                    Partner.SlideLocked = true; // (an empty second pistol of a gun that locks open: caught back as the first is; wave 42)
+                }
                 ammo -= second;
             }
             if (Rig.Action == ActionType.SingleShot || !UsesChamber)

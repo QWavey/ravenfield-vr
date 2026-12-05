@@ -178,6 +178,14 @@ namespace RavenfieldVR.Weapons
             if (launcher >= 0 && OnLauncher(w.alternativeWeapons[launcher], off.Palm.position))
             {
                 VRInput.Consume(DigitalAction.Use, off.Side);
+                Weapon current = w.GetActiveSubWeapon();
+                if (w.activeSubWeaponIndex != launcher && current != null && current.reloading)
+                {
+                    // Not while the rifle's own (the game's) reload runs: switched away, the game drops that reload and its end lands on the
+                    // launcher, the rifle left empty and the launcher filled by itself (wave 42). Pressed again after it, it switches.
+                    off.Haptic(0.08f, 40f, 0.5f);
+                    return;
+                }
                 // Pressed again while the launcher is parked (empty or reloading): the gun goes back to what it fired before the
                 // first press, not to the launcher it is on. Pressed while the launcher is already the gun's selection (cycled to
                 // it), the return is the rifle (-1): the launcher cannot be its own return, or the gun's trigger would never switch back.
