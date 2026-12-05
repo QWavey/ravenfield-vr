@@ -537,14 +537,20 @@ namespace RavenfieldVR.Weapons
                 && chamberWaits && VRInput.GetHeld(DigitalAction.Use, off.Side))
             {
                 VRInput.Consume(DigitalAction.Use, off.Side);
-                if (!Ammo.InfiniteSpare && Ammo.SpareAmmo <= 0)
+                // (Loading by hand, the reserve out: a round of no one's, as the pouch gives them to fill magazines without end
+                // (HandLoading.RoundFromPouch); "NO AMMO" here while empty magazines kept coming to be filled; wave 32.)
+                bool endless = !Ammo.InfiniteSpare && Ammo.SpareAmmo <= 0 && HandLoading.Applies(Ammo);
+                if (!Ammo.InfiniteSpare && Ammo.SpareAmmo <= 0 && !endless)
                 {
                     off.Haptic(0.15f, 35f, 0.7f);
                     _sys.FlashMessage("NO AMMO");
                     return;
                 }
-                Ammo.TakeSpare(1);
-                Casings.Case round = Casings.RoundInHand(Data, Data.Key, Ammo, off);
+                if (!endless)
+                {
+                    Ammo.TakeSpare(1);
+                }
+                Casings.Case round = Casings.RoundInHand(Data, Data.Key, endless ? null : Ammo, off);
                 HandLoading.HoldRound(off, round);
                 _held.Sounds.Play(MechSound.Pouch, off.Palm.position, 0.4f);
                 off.Haptic(0.02f, 160f, 0.35f);

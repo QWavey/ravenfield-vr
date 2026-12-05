@@ -90,7 +90,7 @@ namespace RavenfieldVR.Weapons
                 if (Time.unscaledTime - _chamberSaidAt > 1.5f)
                 {
                     _chamberSaidAt = Time.unscaledTime;
-                    sys.FlashMessage(ammo.Chambered ? "CHAMBER NOT EMPTY" : !ammo.ChamberHasRoom ? "NO ROOM" : "ACTION NOT OPEN");
+                    sys.FlashMessage(ammo.Chambered ? "CHAMBER NOT EMPTY" : ammo.SpentInChamber ? "CASE IN CHAMBER" : !ammo.ChamberHasRoom ? "NO ROOM" : "ACTION NOT OPEN"); // (a fired case named: "ACTION NOT OPEN" over an open bolt; wave 32)
                     h.Haptic(0.08f, 40f, 0.5f);
                 }
                 return false;
@@ -282,14 +282,14 @@ namespace RavenfieldVR.Weapons
                 return false;
             }
             VRHand other = sys.Rig.Hands[0] == hand ? sys.Rig.Hands[1] : sys.Rig.Hands[0];
-            if (!(other.Held is MagazineProp mag) || mag.Go == null || mag.OnRail || mag.Kind != PropKind.Magazine || mag.Rounds <= 0
+            if (!other.Tracked || !(other.Held is MagazineProp mag) || mag.Go == null || mag.OnRail || mag.Kind != PropKind.Magazine || mag.Rounds <= 0
                 || mag.Owner != null && mag.Owner.Rig != null && (mag.Owner.Rig.IsMachineGun || mag.Owner.Rig.EnBloc))
             {
                 return false;
             }
             Transform t = mag.Go.transform;
             Vector3 top = t.TransformPoint(mag.TipLocal);
-            if (Vector3.Distance(PinchPoint(hand), top) > TopReach)
+            if (Vector3.Distance(PinchPoint(hand), top) > TopReach || RoundPressIn.Busy(t)) // (the last one still going under the lips: wave 32)
             {
                 return false;
             }
@@ -406,6 +406,16 @@ namespace RavenfieldVR.Weapons
                 h.Haptic(0.02f, 160f, 0.35f);
                 return true;
             }
+            VRHand otherHand = sys.Rig.Hands[0] == h ? sys.Rig.Hands[1] : sys.Rig.Hands[0];
+            if (front.Key != null && otherHand.Held is MagazineProp held && held.Kind == PropKind.Magazine && held.WeaponKey == front.Key && Applies(held.Owner)
+                && held.Rounds + 1 + palm.Count >= held.Owner.Capacity)
+            {
+                // (Its magazine in the other hand takes no more than the hand holds: refused as at the pouch. Taken, the last one stuck in
+                // the fingers at the full magazine's lips without a word; wave 32.)
+                sys.FlashMessage("ENOUGH");
+                h.Haptic(0.12f, 35f, 0.6f);
+                return true;
+            }
             Casings.Case lying = front.Key != null && palm.Count < room ? Casings.Take(h, PinchPoint(h), TakeReach, front.Key) : null;
             if (lying == null)
             {
@@ -468,8 +478,47 @@ namespace RavenfieldVR.Weapons
             next.Palmed = false;
             h.Held = next;
             AwayFirst.Add(next);
+            // Slid up from where it lay in the palm, in the hand's frame (the hand moves meanwhile), not snapped a round's width forward (wave 32).
+            Transform nt = next.Go.transform;
+            Quaternion palmInv = Quaternion.Inverse(h.Palm.rotation);
+            Slides[h] = new Slide { Round = next, Pos = palmInv * (nt.position - h.Palm.position), Rot = palmInv * nt.rotation, At = Time.unscaledTime };
             Casings.Follow(next, h);
+            SlideUp(h, next);
             FollowPalm(h, next);
+        }
+
+        /// <summary>A round come up from the palm into the fingers: where it lay, in the hand's frame, and when (<see cref="SlideUp"/>).</summary>
+        private struct Slide
+        {
+            public Casings.Case Round;
+            public Vector3 Pos;
+            public Quaternion Rot;
+            public float At;
+        }
+
+        private static readonly Dictionary<VRHand, Slide> Slides = new Dictionary<VRHand, Slide>();
+
+        /// <summary>How long (s) a round takes to come up from the palm into the fingers.</summary>
+        private const float SlideUpTime = 0.08f;
+
+        /// <summary>The round just come into the fingers drawn on its way up from its place in the palm (after Casings.Follow put it in the fingers).</summary>
+        private static void SlideUp(VRHand h, Casings.Case c)
+        {
+            if (!Slides.TryGetValue(h, out Slide s))
+            {
+                return;
+            }
+            float t = (Time.unscaledTime - s.At) / SlideUpTime;
+            if (!ReferenceEquals(s.Round, c) || t >= 1f || c.Go == null)
+            {
+                Slides.Remove(h);
+                return;
+            }
+            t = t * t * (3f - 2f * t);
+            Transform tr = c.Go.transform;
+            Vector3 from = h.Palm.position + h.Palm.rotation * s.Pos;
+            Quaternion fromRot = h.Palm.rotation * s.Rot;
+            tr.SetPositionAndRotation(Vector3.Lerp(from, tr.position, t), Quaternion.Slerp(fromRot, tr.rotation, t));
         }
 
         /// <summary>A held or palmed round let go: back into the pouch there (true), else falling with the hand's throw.</summary>
@@ -601,6 +650,7 @@ namespace RavenfieldVR.Weapons
                     continue;
                 }
                 Casings.Follow(c, h);
+                SlideUp(h, c);
                 FollowPalm(h, c);
                 if (_roundSeenCheckAt >= 0f && Time.unscaledTime >= _roundSeenCheckAt)
                 {
