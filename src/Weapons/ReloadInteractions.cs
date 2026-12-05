@@ -905,7 +905,9 @@ namespace RavenfieldVR.Weapons
 
         private void TryGrab(VRHand off)
         {
-            if (Manual && _palmed != null && _almostSeated != null && off.Held == null && Stows(off))
+            // (A squeeze begun at the pouch, as the pouch below takes one: a press made elsewhere a moment before put it away; review evening.)
+            if (Manual && _palmed != null && _almostSeated != null && off.Held == null && Stows(off)
+                && (off.GrabPressed || Vector3.Distance(_pressPalm, _sys.Zones.Pouch) < BodyZones.PouchRadius + 0.05f))
             {
                 // The old magazine palmed while the fresh one waits at its latch to be tapped home: a squeeze at the pouch puts the old one
                 // away. It could not be put away there, and the squeeze drew a third magazine beside it (wave 45).

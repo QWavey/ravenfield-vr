@@ -246,13 +246,14 @@ namespace RavenfieldVR.Weapons
             // locked back gets its state made here and set as it was put down: AdoptWeaponAmmo alone reads a magazine in and a
             // round chambered from the count, so a magazine-out pistol came back with its magazine seated (a fresh one was
             // refused) and a locked-back gun came back with its slide free and a round chambered (30 came back 29+1).
-            AmmoState state = WeaponSystem.Instance?.StateFor(w, create: d.PartnerLoaded > 0 || d.MagOut || d.SlideBack || d.SlideHome || d.EmptyChamber || d.CoverOpen || d.BeltUnlaid || d.SpentCases > 0 || d.ActionOpen
+            AmmoState state = WeaponSystem.Instance?.StateFor(w, create: d.PartnerLoaded >= 0 || d.MagOut || d.SlideBack || d.SlideHome || d.EmptyChamber || d.CoverOpen || d.BeltUnlaid || d.SpentCases > 0 || d.ActionOpen
                                                                          || d.BoltOpen || d.SpentInChamber);
             state?.AdoptWeaponAmmo();
             // (An akimbo pair's count holds its second pistol's loaded rounds: the first's state below is the rest, the second's go to the
             // pair made at the draw; wave 45.)
             int partner = state != null && state.Partner != null ? state.Partner.Loaded : Mathf.Max(0, d.PartnerLoaded);
-            if (state != null && state.Partner == null && d.PartnerLoaded > 0 && !d.EmptyChamber && !d.MagOut && !d.SlideBack)
+            // (An empty second pistol too: kept empty, not given half at the draw; review evening.)
+            if (state != null && state.Partner == null && d.PartnerLoaded >= 0 && !d.EmptyChamber && !d.MagOut && !d.SlideBack)
             {
                 // (A pair put down loaded, with none of the states below: the first pistol's count is the rest, the second's kept for the
                 // draw. The count alone was split in halves at the draw: 8 and 3 came back 6 and 5; wave 46.)

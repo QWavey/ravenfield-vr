@@ -1564,7 +1564,8 @@ namespace RavenfieldVR.Net
             Vector3 at = remote.Actor.Position() + (left ? p.LeftNow : p.RightNow);
             if (p.Is(Magazine))
             {
-                // Beside the held one, toward the fingers (the hand's own side: the left hand's mirrored), a little lower.
+                // Beside the held one, toward the fingers (the hand's own side: the left hand's mirrored), at its depth (the hand's own
+                // pose puts it 2.5 cm lower along the magazine's way in, which the copy does not know).
                 at += turn * new Vector3((left ? 1f : -1f) * (p.PalmedWidth + 0.004f), 0f, 0f);
             }
             p.PalmedBox.transform.SetPositionAndRotation(at - turn * p.PalmedMiddle, turn);

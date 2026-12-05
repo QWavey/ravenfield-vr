@@ -1409,6 +1409,7 @@ namespace RavenfieldVR.Weapons
                 return false;
             }
             prop.Rounds--;
+            prop.PouchRounds = Mathf.Max(0, prop.PouchRounds - 1); // (no one's go in first; review evening)
             // Seen going in: a copy glides from the hand into the port (it was gone from the hand at once; the user, 2026-11-28: "same for the
             // side channel").
             ShellSlideIn.Glide(prop.Go, Rig.GunBody, new RigidPose(port - Rig.UpWorld * 0.012f, prop.Go.transform.rotation), 0.12f);
@@ -1669,6 +1670,7 @@ namespace RavenfieldVR.Weapons
                         // after drawing back a little.
                         Ammo.LoadRounds(1);
                         prop.Rounds--;
+                        prop.PouchRounds = Mathf.Max(0, prop.PouchRounds - 1); // (no one's go in first: the rest the gun's own; review evening)
                         prop.ShowShellCount();
                         // The next one waits at the port's mouth on its line, its way in counted from where the hand is: a little back
                         // and in again, it goes in. Taken off the line until the hand came back to a third of the way, it was drawn in
@@ -1688,7 +1690,9 @@ namespace RavenfieldVR.Weapons
                         return;
                     }
                     int accepted = Ammo.LoadRounds(prop.Rounds);
-                    Ammo.ReturnSpare(prop.Rounds - accepted);
+                    // (The left-over no one's, loose shells off the ground, go to no reserve: they made rounds out of nothing; review evening.)
+                    int unseated = prop.Rounds - accepted;
+                    Ammo.ReturnSpare(unseated - Mathf.Min(Mathf.Max(0, prop.PouchRounds - accepted), unseated));
                     _held.Sounds.Play(MechSound.ShellIn, at);
                     break;
                 }
