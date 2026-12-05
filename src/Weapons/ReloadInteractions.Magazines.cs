@@ -631,6 +631,73 @@ namespace RavenfieldVR.Weapons
             off.Haptic(0.03f, 140f, 0.45f);
         }
 
+        /// <summary>How near (m) the port of a tube or an open barrel loose shells in the hand become the pouch's shells (<see cref="TakeLooseShells"/>).</summary>
+        private const float LooseShellReach = 0.12f;
+
+        /// <summary>
+        /// Loose live shells of this gun in the free hand (taken off the ground, a handful palmed behind the one in the fingers) brought near
+        /// the tube's port or an open barrel: they become the shells the pouch gives, one prop of as many in the hand, and go in as those do,
+        /// one by one. A loose shell went in nowhere: only the pouch's had a way into a tube, a break action's barrels or a cylinder (wave 46).
+        /// True when they did (the hand holds the prop now; the cases are put away).
+        /// </summary>
+        internal bool TakeLooseShells(VRHand off, Casings.Case front, List<Casings.Case> palm)
+        {
+            if (!Manual || front == null || !front.Live || front.Key != Data.Key || off == _sys.Rig.Dominant || !ReferenceEquals(off.Held, front)
+                || !(Data.Action == ActionType.ShellFed || Breaks) || Ammo.TubeRoom <= 0 || Breaks && !Ammo.Open
+                || Rig.GunBody == null)
+            {
+                return false;
+            }
+            Vector3 at = Casings.CentreOf(front);
+            Vector3 seat = ChamberSeat(Breaks ? NearestEmptyChamber(at) : 0).position;
+            if ((at - seat).sqrMagnitude > LooseShellReach * LooseShellReach)
+            {
+                return false;
+            }
+            int count = 1, noOnes = front.Owner == null ? 1 : 0;
+            for (int i = 0; i < palm.Count && count < 4; i++)
+            {
+                if (palm[i] != null && palm[i].Live && palm[i].Key == Data.Key)
+                {
+                    count++;
+                    noOnes += palm[i].Owner == null ? 1 : 0;
+                }
+            }
+            MagazineProp prop = MagazineProp.Create(Rig, PropKind.Shell, count);
+            if (prop == null || prop.Go == null)
+            {
+                return false;
+            }
+            prop.Owner = Ammo;
+            prop.PouchRounds = noOnes; // (the pouch's, of no one's: not to the reserve if let go at the pouch)
+            prop.Go.transform.position = at; // (eased into the hand from where the shell was)
+            Casings.LoadedAway(front);
+            int taken = 1;
+            for (int i = 0; i < palm.Count; i++)
+            {
+                if (palm[i] == null)
+                {
+                    continue;
+                }
+                if (taken < count && palm[i].Live && palm[i].Key == Data.Key)
+                {
+                    Casings.LoadedAway(palm[i]);
+                    taken++;
+                }
+                else
+                {
+                    Casings.LetGo(palm[i], off.Velocity, Random.insideUnitSphere * 0.3f); // (another's round, or a fifth: falls from the hand)
+                }
+            }
+            off.Held = null;
+            prop.Attach(off);
+            prop.FollowHand();
+            prop.ShowShellCount();
+            off.Haptic(0.02f, 160f, 0.35f);
+            Log.InfoOnce("looseshells:" + Data.Key, $"{Data.Key}: {count} loose shell(s) from the hand made the pouch's shells at the {(Breaks ? "open barrel" : "tube's port")}.");
+            return true;
+        }
+
         // ---- held props: free, then on the rail --------------------------------------------------------
 
         /// <summary>Autotest: shells a reach for its two-shell step (0: one, as the test's hand loads).</summary>

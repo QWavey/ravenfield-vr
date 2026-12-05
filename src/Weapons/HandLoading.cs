@@ -402,11 +402,6 @@ namespace RavenfieldVR.Weapons
                 return true; // (also when it is full there: the trigger says so)
             }
             RoundPressIn.Size(front, out float radius, out float _);
-            // (Not for a break action or a revolver: no loose round goes into those by hand, the handful went nowhere; wave 46.)
-            if (sys.Held != null && sys.Held.ActiveRig != null && sys.Held.ActiveRig.Data.Action == ActionType.BreakOpen)
-            {
-                return false;
-            }
             return PalmOf(h).Count < PalmRoom(radius) && Casings.HasLying(PinchPoint(h), TakeReach, front.Key);
         }
 
@@ -715,6 +710,19 @@ namespace RavenfieldVR.Weapons
                 }
                 if (TryChamber(sys, h, c))
                 {
+                    continue;
+                }
+                List<Casings.Case> handful = PalmOf(h);
+                if (sys.Held != null && sys.Held.Reload != null && sys.Held.Reload.TakeLooseShells(h, c, handful))
+                {
+                    // (Loose shells at a tube's port or an open barrel: the pouch's shells now, in the hand as those are; wave 46.)
+                    AwayFirst.Remove(c);
+                    for (int i = 0; i < handful.Count; i++)
+                    {
+                        AwayFirst.Remove(handful[i]);
+                    }
+                    handful.Clear();
+                    Slides.Remove(h);
                     continue;
                 }
                 VRHand other = sys.Rig.Hands[0] == h ? sys.Rig.Hands[1] : sys.Rig.Hands[0];
