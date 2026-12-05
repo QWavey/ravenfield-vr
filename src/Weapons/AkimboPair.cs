@@ -87,6 +87,12 @@ namespace RavenfieldVR.Weapons
             RigidPose gunInv = RigidPose.Of(Rig.GunBody).Inverse();
             Bounds boundsB = BoundsOf(rootB);
             Add(rootB, gunInv);
+            // (Its muzzle kept beside it, not in it: moved with it, or its shots left from where it hung beside the first; 2026-12-05.)
+            Transform muzzleB = Weapon.configuration.muzzles != null && b < Weapon.configuration.muzzles.Length ? Weapon.configuration.muzzles[b] : null;
+            if (muzzleB != null && !muzzleB.IsChildOf(rootB))
+            {
+                Add(muzzleB, gunInv);
+            }
             // (The rig keeps its parked spares at no size: measured so, the Berettas' second magazine was no piece of the second pistol, and
             // never found or drawn. Measured at their own size, put back after; gun pass 2.)
             var shrunk = new List<KeyValuePair<Transform, Vector3>>();
@@ -248,6 +254,18 @@ namespace RavenfieldVR.Weapons
                 return null;
             }
             Transform r0 = TopOf(m0, m1), r1 = TopOf(m1, m0);
+            // A muzzle kept beside its pistol, not in it (an empty under the weapon's root): its "pistol" was the muzzle itself, drawing
+            // nothing, and the pair was refused. The drawn part beside it then, nearest the muzzle and not the other's (2026-12-05).
+            if (r0 != null && r1 != null && r0 != r1 && (Drawn(r0) == null || Drawn(r1) == null))
+            {
+                Transform p0 = Drawn(r0) == null ? NearestDrawnChild(r0.parent, m0.position, r1) : r0;
+                Transform p1 = Drawn(r1) == null ? NearestDrawnChild(r1.parent, m1.position, p0) : r1;
+                if (p0 != null && p1 != null && p0 != p1)
+                {
+                    r0 = p0;
+                    r1 = p1;
+                }
+            }
             if (r0 == null || r1 == null || r0 == r1)
             {
                 if (looksPaired)
@@ -313,6 +331,44 @@ namespace RavenfieldVR.Weapons
 
         /// <summary>A weapon named as a pair of pistols.</summary>
         private static readonly System.Text.RegularExpressions.Regex PairName = new System.Text.RegularExpressions.Regex(@"akimbo|dual|double|双持", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+        /// <summary>The first renderer under <paramref name="t"/> that draws something, or null.</summary>
+        private static Renderer Drawn(Transform t)
+        {
+            foreach (Renderer r in t.GetComponentsInChildren<Renderer>(true))
+            {
+                if (!(r is ParticleSystemRenderer || r is LineRenderer || r is TrailRenderer) && r.bounds.size.sqrMagnitude > 1e-6f)
+                {
+                    return r;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>The child of <paramref name="parent"/> that draws something, nearest <paramref name="point"/>, never <paramref name="not"/>.</summary>
+        private static Transform NearestDrawnChild(Transform parent, Vector3 point, Transform not)
+        {
+            if (parent == null)
+            {
+                return null;
+            }
+            Transform best = null;
+            float bestSq = 0.15f * 0.15f; // (beside it: a pistol's muzzle is at most a hand's width off its slide's box)
+            foreach (Transform child in parent)
+            {
+                if (child == not || not != null && (not.IsChildOf(child) || child.IsChildOf(not)) || Drawn(child) == null)
+                {
+                    continue;
+                }
+                float d = BoundsOf(child).SqrDistance(point);
+                if (d < bestSq)
+                {
+                    bestSq = d;
+                    best = child;
+                }
+            }
+            return best;
+        }
 
         /// <summary>Two boxes of the same pistol: their overall sizes within a third (pure: the offline tests check it).</summary>
         internal static bool TwoCopies(Vector3 size0, Vector3 size1)
