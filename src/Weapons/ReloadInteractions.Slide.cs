@@ -567,10 +567,10 @@ namespace RavenfieldVR.Weapons
         {
             // (Its release lets it home whatever is in the magazine: on an empty one it shuts on an empty chamber, as the real
             // catch pressed down does; it stayed back and the button did nothing. User, 2026-11-11: "yk gun logic".)
-            if (Ammo.RackForward(home: true))
-            {
-                _held.Sounds.Play(MechSound.SlideForward, RackPointWorld);
-            }
+            // (Heard whether it chambers or not: on an empty chamber it went home in silence, where a let-go rack slams the same way; the
+            // FNX-45, Glock 43X, M1911 and others in the gun pass, 2026-12-05.)
+            Ammo.RackForward(home: true);
+            _held.Sounds.Play(MechSound.SlideForward, RackPointWorld);
             _returning = true;
             _sys.Rig.Dominant.Haptic(0.04f, 120f, 0.6f);
         }

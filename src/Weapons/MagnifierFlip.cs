@@ -31,7 +31,9 @@ namespace RavenfieldVR.Weapons
         /// Part names of a magnifier (a flip-in lens). G33, FTC and Unity are common model names. "3x" not after a digit: the GLOCK
         /// 43X family's every part ("43X_BJ", "43X_DX1") read as a magnifier (improve round, 2026-10-22).
         /// </summary>
-        private static readonly Regex PartName = new Regex(@"magnif|flip|(?<![0-9])3x|g33|ftc|unity|mag-?nifier", RegexOptions.IgnoreCase);
+        // (And 放大, "magnify": the HK416-B's 3x magnifier is named 三倍放大, its mount 三倍放大支架, and no word above matched them, so the
+        // hand could not flip it; the only parts so named in the exported guns; gun pass, 2026-12-05.)
+        private static readonly Regex PartName = new Regex(@"magnif|flip|(?<![0-9])3x|g33|ftc|unity|mag-?nifier|放大", RegexOptions.IgnoreCase);
         /// <summary>Names of the main optic (a red dot or a scope). Such a part is skipped unless its name also says magnifier.</summary>
         private static readonly Regex OpticName = new Regex(@"scope|optic|acog|eotech|holo|reflex|red ?dot", RegexOptions.IgnoreCase);
         private static readonly Regex MagnifierWords = new Regex(@"magnif|mag-?nifier|flip", RegexOptions.IgnoreCase);

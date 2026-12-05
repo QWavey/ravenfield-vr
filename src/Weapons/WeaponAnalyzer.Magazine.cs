@@ -2529,7 +2529,9 @@ namespace RavenfieldVR.Weapons
             bool inGrip = gripMeasured && Mathf.Abs(Vector3.Dot(magCentre - d.GripPoint, d.AimAxis)) < 0.05f;
             // A handgun by its slot. A rifle whose support hand holds the magazine well is marked "pistol" (no handguard to
             // steer by), but its magazine still hangs out of the well in front of the grip.
-            bool handgun = d.Slot == 1 || d.IsPistol && d.Slot != 0 && d.Slot != 3;
+            // (Slot 1 only while the analysis still calls it a handgun: a rifle in the secondary slot held two-handed, made a long gun by
+            // AnalyzeHands (the [Sec] BRN180s), lost its magazine kick by its slot alone; gun pass, 2026-12-05.)
+            bool handgun = d.Slot == 1 && d.Handgun || d.IsPistol && d.Slot != 0 && d.Slot != 3;
             string names = w.name + " " + (w.weaponEntry != null ? w.weaponEntry.name : "");
             bool deepWell = DeepWellName.IsMatch(names);
             d.MagKickable = !handgun && !inGrip && !deepWell && !d.EnBloc; // an en-bloc clip is not knocked out by the next one
