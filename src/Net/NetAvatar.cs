@@ -32,6 +32,13 @@ namespace RavenfieldVR.Net
         /// the old one appeared only once the fresh one was in (wave 45). Older versions ignore it.
         /// </summary>
         internal const int Palmed = 64;
+
+        /// <summary>
+        /// His gun takes magazines and has none in (between the old one out and the fresh one in): the copy draws it without its magazine.
+        /// It showed a full gun through the whole reload while his hand was empty or the fresh one waited at its latch (wave 48). Older
+        /// versions ignore it.
+        /// </summary>
+        internal const int GunEmpty = 128;
         private const float SendEvery = 1f / 30f, FreshFor = 0.6f;
 
         /// <summary>What a VR player's game told last, and where the stand-in's hands and gun are being eased to.</summary>
@@ -334,6 +341,13 @@ namespace RavenfieldVR.Net
             {
                 _playingRemote = false;
             }
+        }
+
+        /// <summary>The gun takes magazines and has none in (<see cref="GunEmpty"/>).</summary>
+        private static bool GunMagazineOut(Weapon w)
+        {
+            Weapons.AmmoState s = w != null && Weapons.WeaponSystem.Instance != null ? Weapons.WeaponSystem.Instance.StateFor(w, false) : null;
+            return s != null && s.UsesDetachableMag && !s.MagInserted;
         }
 
         /// <summary>The gun has its magazine in (<see cref="WellFull"/>).</summary>
@@ -695,7 +709,8 @@ namespace RavenfieldVR.Net
                         | (rig.Off.Role == HandRole.Magazine && (rig.Off.Held is Weapons.MagazineProp || ReferenceEquals(rig.Off.Held, Weapons.ReloadInteractions.SeatedHold))
                             ? Magazine | (GunLoaded(player.activeWeapon) ? WellFull : 0) : 0)
                         | (Weapons.WeaponSystem.Instance != null && Weapons.WeaponSystem.Instance.Held != null && Weapons.WeaponSystem.Instance.Held.Reload != null
-                           && Weapons.WeaponSystem.Instance.Held.Reload.HasPalmed ? Palmed : 0) : 0;
+                           && Weapons.WeaponSystem.Instance.Held.Reload.HasPalmed ? Palmed : 0)
+                        | (GunMagazineOut(player.activeWeapon) ? GunEmpty : 0) : 0;
             Vector3 muzzle = Vector3.zero;
             Quaternion muzzleRot = Quaternion.identity;
             Weapon gun = handsOwn ? player.activeWeapon : null;
@@ -1388,12 +1403,24 @@ namespace RavenfieldVR.Net
                     p.MagazineOf = held;
                     p.MagazineBox = MagazineCopy(held, out p.MagazineMiddle, out p.MagazinePart);
                 }
-                if (magazine && !p.Is(WellFull) && !p.MagazinePartHidden && p.MagazinePart != null)
+                // (Also while his gun has no magazine in and his hand none either: the copy drew a full gun through the reload; wave 48.)
+                bool emptyGun = p.Is(GunEmpty) && Usable(kv.Value, out Actor _, out Pose _);
+                if (emptyGun && p.MagazinePart == null && held != null && !ReferenceEquals(p.MagazineOf, held))
+                {
+                    // (Its part found once a gun, as the copy in the hand finds it: none made before the first magazine came into his hand.)
+                    p.MagazineOf = held;
+                    if (p.MagazineBox != null)
+                    {
+                        Object.Destroy(p.MagazineBox);
+                    }
+                    p.MagazineBox = MagazineCopy(held, out p.MagazineMiddle, out p.MagazinePart);
+                }
+                if ((magazine || emptyGun) && !p.Is(WellFull) && !p.MagazinePartHidden && p.MagazinePart != null)
                 {
                     SetPartDrawn(p.MagazinePart, false);
                     p.MagazinePartHidden = true;
                 }
-                else if ((!magazine || p.Is(WellFull)) && p.MagazinePartHidden)
+                else if ((!(magazine || emptyGun) || p.Is(WellFull)) && p.MagazinePartHidden)
                 {
                     ShowMagazinePart(p);
                 }

@@ -1166,6 +1166,10 @@ namespace RavenfieldVR.Net
             // (Its rounds too, loaded and in reserve: the other player may take it now, as it is.)
             Out.VarInt(Mathf.Max(-1, drop.Ammo));
             Out.VarInt(Mathf.Max(-1, drop.Spare));
+            // (As it was put down: its magazine out, its slide back or home, nothing chambered; an akimbo pair's second pistol's rounds. It
+            // came to the others with its magazine in and its slide forward; wave 48. Older versions stop reading before these.)
+            Out.Byte((byte)((drop.MagOut ? 1 : 0) | (drop.SlideBack ? 2 : 0) | (drop.SlideHome ? 4 : 0) | (drop.EmptyChamber ? 8 : 0)));
+            Out.VarInt(Mathf.Max(-1, drop.PartnerLoaded) + 1);
             session.Send(Dropped, Out, true);
         }
 
@@ -1244,6 +1248,7 @@ namespace RavenfieldVR.Net
             public Vector3 At, Velocity;
             public Quaternion Turn;
             public int Ammo = -1, Spare = -1;
+            public int State, PartnerLoaded = -1;
         }
 
         private static readonly Dictionary<int, PendingDrop> PendingDrops = new Dictionary<int, PendingDrop>();
@@ -1255,18 +1260,23 @@ namespace RavenfieldVR.Net
             Vector3 at = r.Vector();
             Quaternion turn = r.Rotation();
             Vector3 velocity = r.SmallVector();
-            int ammo = -1, spare = -1;
+            int ammo = -1, spare = -1, state = 0, partner = -1;
             if (r.Remaining > 0)
             {
                 ammo = Mathf.Clamp(r.VarInt(), -1, 10000);
                 spare = Mathf.Clamp(r.VarInt(), -1, 100000);
             }
+            if (r.Remaining > 0)
+            {
+                state = r.Byte(); // (its put-down state, from 1.20.12: none from an older version)
+                partner = Mathf.Clamp(r.VarInt() - 1, -1, 1000);
+            }
             if (_loading && Finite(at) && Finite(velocity) && PendingDrops.Count < 64)
             {
-                PendingDrops[key] = new PendingDrop { Weapon = weapon, At = at, Turn = turn, Velocity = velocity, Ammo = ammo, Spare = spare };
+                PendingDrops[key] = new PendingDrop { Weapon = weapon, At = at, Turn = turn, Velocity = velocity, Ammo = ammo, Spare = spare, State = state, PartnerLoaded = partner };
                 return;
             }
-            ShowDropNow(key, weapon, at, turn, velocity, ammo, spare);
+            ShowDropNow(key, weapon, at, turn, velocity, ammo, spare, state, partner);
         }
 
         /// <summary>The drops told while this PC loaded, now that the match is in.</summary>
@@ -1278,12 +1288,13 @@ namespace RavenfieldVR.Net
             }
             foreach (KeyValuePair<int, PendingDrop> kv in PendingDrops.ToArray())
             {
-                ShowDropNow(kv.Key, kv.Value.Weapon, kv.Value.At, kv.Value.Turn, kv.Value.Velocity, kv.Value.Ammo, kv.Value.Spare);
+                ShowDropNow(kv.Key, kv.Value.Weapon, kv.Value.At, kv.Value.Turn, kv.Value.Velocity, kv.Value.Ammo, kv.Value.Spare, kv.Value.State, kv.Value.PartnerLoaded);
             }
             PendingDrops.Clear();
         }
 
-        private static void ShowDropNow(int key, string weapon, Vector3 at, Quaternion turn, Vector3 velocity, int ammo = -1, int spare = -1)
+        private static void ShowDropNow(int key, string weapon, Vector3 at, Quaternion turn, Vector3 velocity, int ammo = -1, int spare = -1, int state = 0,
+                                        int partner = -1)
         {
             Weapons.WeaponSystem system = Weapons.WeaponSystem.Instance;
             if (!InMatch || _loading || system == null || system.Drops == null || !Finite(at) || !Finite(velocity) || ShownDrops.Count > 64)
@@ -1302,6 +1313,15 @@ namespace RavenfieldVR.Net
             Weapons.DroppedWeapon shown = system.Drops.Show(entry, new Runtime.RigidPose(at, turn), velocity, ammo, spare);
             if (shown != null)
             {
+                shown.MagOut = (state & 1) != 0;
+                shown.SlideBack = (state & 2) != 0;
+                shown.SlideHome = (state & 4) != 0;
+                shown.EmptyChamber = (state & 8) != 0;
+                shown.PartnerLoaded = partner;
+                if (shown.MagOut)
+                {
+                    Weapons.WeaponDrops.HideMagazine(shown); // (drawn without it, as its owner's lies)
+                }
                 ShownDrops[key] = shown;
             }
         }

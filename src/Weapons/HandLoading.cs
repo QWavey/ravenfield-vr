@@ -765,6 +765,7 @@ namespace RavenfieldVR.Weapons
                             // Clicked in a little higher with each round, as the spring under them is pressed down (idea 7: counted by ear):
                             // the end of the gun's own magazine-in sound, the latch's click, game audio only.
                             Vector3 at = into.Go != null ? into.Go.transform.TransformPoint(into.TipLocal) : top;
+                            Net.NetAvatar.OnMechSound(MechSound.MagIn, at, 0.3f); // (told to the other PCs: the press-in clicks were silent there; wave 48)
                             GameSounds.PlayPart(into.Data, MechSound.MagIn, at, 0.6f, 0.4f, 0.3f, pitch);
                             roundHand.Haptic(0.02f, 160f, 0.45f);
                             magHand.Haptic(0.02f, 160f, 0.45f);
