@@ -2570,6 +2570,21 @@ namespace RavenfieldVR.Weapons
             {
                 if (SecondWeaponName.IsMatch(p.name) && !MagName.IsMatch(p.name))
                 {
+                    // The pair's container holding this gun's own slide too (the akimbo P220s: 'P220 DUAL' over 'HG L' and 'HG R'): a part on the
+                    // slide's own branch under it is this gun's, and its magazine was refused with the other's, so an akimbo gun had none at all
+                    // and neither pistol's magazine came out (gun sweep, 2026-12-05). The other branch is still the other gun's.
+                    if (slide != null && slide.IsChildOf(p))
+                    {
+                        Transform own = slide;
+                        while (own.parent != null && own.parent != p)
+                        {
+                            own = own.parent;
+                        }
+                        if (t == own || t.IsChildOf(own))
+                        {
+                            continue;
+                        }
+                    }
                     return false; // part of the other gun of a pair (even its own magazine is not this gun's)
                 }
             }
