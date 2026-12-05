@@ -1151,6 +1151,9 @@ namespace RavenfieldVR.Input
             System.Array.Clear(WasHeld, 0, WasHeld.Length);
             System.Array.Clear(Axis, 0, Axis.Length); // (the walk stick too: merged into the game's axes before the next Compute; scout)
             _useHeldThroughSwap = false;
+            // (A gun trigger still pulled as VR stopped waits for its release, as one held through a pause does: left false, the next
+            // session's first frame fired a shot nobody pulled for; the next frame clears it if the trigger is up. Round 12 scout.)
+            _fireHeldThroughSwap = true;
             // (The support hand's trigger, set and cleared by the weapon system's update: a launcher trigger held as VR stopped or the
             // scene changed kept Fire held into the next session's first frames; input scout, 2026-11-24.)
             SupportFire = false;

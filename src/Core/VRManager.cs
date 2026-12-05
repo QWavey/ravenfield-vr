@@ -554,9 +554,13 @@ namespace RavenfieldVR.Core
             {
                 return; // (loading, or not spawned yet)
             }
-            _pauseAfterLoad = false;
             bool menuOpen = IngameMenuUi.instance != null && IngameMenuUi.IsOpen();
-            if (!GameManager.IsPaused() && !menuOpen)
+            if (menuOpen)
+            {
+                return; // (the menu up as the match loads: the check stays armed and pauses once the menu is shut; it gave up for good; round 12 scout)
+            }
+            _pauseAfterLoad = false;
+            if (!GameManager.IsPaused())
             {
                 _speedBeforePause = Time.timeScale;
                 GameManager.PauseGame();
