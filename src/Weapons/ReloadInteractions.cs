@@ -339,6 +339,9 @@ namespace RavenfieldVR.Weapons
         /// </summary>
         private MagazineProp _palmed;
 
+        /// <summary>The old magazine is palmed in the free hand beside the fresh one (told to the other PCs: NetAvatar.Palmed).</summary>
+        internal bool HasPalmed => _palmed != null && _palmed.Go != null;
+
         // Mag kick diagnostics and the swept test (the new magazine's tip passing the old one's base between frames).
         private float _kickPrevAlong = float.NaN;
         private float _kickLogAt;
@@ -902,6 +905,27 @@ namespace RavenfieldVR.Weapons
 
         private void TryGrab(VRHand off)
         {
+            if (Manual && _palmed != null && _almostSeated != null && off.Held == null && Stows(off))
+            {
+                // The old magazine palmed while the fresh one waits at its latch to be tapped home: a squeeze at the pouch puts the old one
+                // away. It could not be put away there, and the squeeze drew a third magazine beside it (wave 45).
+                VRInput.Consume(DigitalAction.Grab, off.Side);
+                MagazineProp palmed = _palmed;
+                _palmed = null;
+                if (palmed.Go == null)
+                {
+                    palmed.Despawn();
+                }
+                else
+                {
+                    _sys.ReturnRounds(palmed, palmed.Rounds, Ours(palmed) ? Ammo : null);
+                    _sys.Sounds.Play(MechSound.Pouch, off.Palm.position, 0.5f);
+                    palmed.Rounds = 0;
+                    palmed.Destroy();
+                }
+                off.Haptic(0.03f, 120f, 0.4f);
+                return;
+            }
             Vector3 palm = off.Palm.position;
             float radius = VRConfig.GrabRadius.Value;
             int choice = 0; // 1 catch, 2 rack, 3 pouch, 4 foregrip, 5 feed cover, 6 seated magazine, 7 belt, 8 optic

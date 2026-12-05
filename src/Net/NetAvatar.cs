@@ -26,6 +26,12 @@ namespace RavenfieldVR.Net
         /// magazine drawn; without it the gun looked empty to the others until the old one was put away (wave 45). Older versions ignore it.
         /// </summary>
         internal const int WellFull = 32;
+
+        /// <summary>
+        /// The old magazine palmed in his free hand beside the fresh one (a double magazine reload): the others drew one magazine in his hand,
+        /// the old one appeared only once the fresh one was in (wave 45). Older versions ignore it.
+        /// </summary>
+        internal const int Palmed = 64;
         private const float SendEvery = 1f / 30f, FreshFor = 0.6f;
 
         /// <summary>What a VR player's game told last, and where the stand-in's hands and gun are being eased to.</summary>
@@ -99,6 +105,11 @@ namespace RavenfieldVR.Net
             /// <summary>The weapon whose magazine the copy in his hand is (made again when he holds another), and its middle in the copy.</summary>
             public Weapon MagazineOf;
             public Vector3 MagazineMiddle;
+            /// <summary>The old magazine palmed beside the one in his hand (<see cref="Palmed"/>): a copy of his gun's, its middle, its width across the hand.</summary>
+            public GameObject PalmedBox;
+            public Weapon PalmedOf;
+            public Vector3 PalmedMiddle;
+            public float PalmedWidth;
             /// <summary>The gun's own magazine part, not drawn while his hand holds one (two magazines showed: one seated, one in his hand).</summary>
             public Transform MagazinePart;
             public bool MagazinePartHidden;
@@ -159,6 +170,10 @@ namespace RavenfieldVR.Net
                 if (remote.Pose.MagazineBox != null)
                 {
                     Object.Destroy(remote.Pose.MagazineBox);
+                }
+                if (remote.Pose.PalmedBox != null)
+                {
+                    Object.Destroy(remote.Pose.PalmedBox);
                 }
                 if (remote.Pose.SecondCopy != null)
                 {
@@ -675,7 +690,9 @@ namespace RavenfieldVR.Net
             // at all, and his head stayed still while he drove and looked about; joined-player scout, 2026-11-14).
             bool handsOwn = HandsFree(player);
             int flags = handsOwn ? (left.Tracked ? LeftHand : 0) | (right.Tracked ? RightHand : 0) | (Input.VRInput.GunHand == Input.Hand.Left ? GunInLeft : 0)
-                        | (rig.Off.Role == HandRole.Magazine ? Magazine | (GunLoaded(player.activeWeapon) ? WellFull : 0) : 0) : 0;
+                        | (rig.Off.Role == HandRole.Magazine ? Magazine | (GunLoaded(player.activeWeapon) ? WellFull : 0) : 0)
+                        | (Weapons.WeaponSystem.Instance != null && Weapons.WeaponSystem.Instance.Held != null && Weapons.WeaponSystem.Instance.Held.Reload != null
+                           && Weapons.WeaponSystem.Instance.Held.Reload.HasPalmed ? Palmed : 0) : 0;
             Vector3 muzzle = Vector3.zero;
             Quaternion muzzleRot = Quaternion.identity;
             Weapon gun = handsOwn ? player.activeWeapon : null;
@@ -1408,6 +1425,7 @@ namespace RavenfieldVR.Net
                         p.MagazineBox.transform.SetPositionAndRotation(at - turn * p.MagazineMiddle, turn);
                     }
                 }
+                PlacePalmed(kv.Value, p, held);
                 if (kv.Value.Actor != null && kv.Value.Actor.dead && p.Heard > 0f)
                 {
                     // Dead: the pose is the last life's. A quick respawn showed its hands, gun and head for up to 0.6 s (the pose was still
@@ -1483,6 +1501,69 @@ namespace RavenfieldVR.Net
             {
                 r.forceRenderingOff = !drawn;
             }
+        }
+
+        /// <summary>
+        /// His old magazine palmed beside the fresh one (<see cref="Palmed"/>): a copy of his gun's magazine, beside the one in his hand on the
+        /// side of his fingers, or at the hand alone while the fresh one waits at its latch. None for a gun with no magazine part by name.
+        /// </summary>
+        private static void PlacePalmed(NetGame.Remote remote, Pose p, Weapon held)
+        {
+            bool show = p.Is(Palmed) && held != null && remote.Actor != null && !remote.Actor.dead && Usable(remote, out Actor _, out Pose _);
+            if (p.PalmedBox != null && !ReferenceEquals(p.PalmedOf, held))
+            {
+                Object.Destroy(p.PalmedBox); // (another gun in his hands since)
+                p.PalmedBox = null;
+            }
+            if (show && p.PalmedBox == null && !ReferenceEquals(p.PalmedOf, held))
+            {
+                p.PalmedOf = held; // (tried once a gun: a gun with no magazine part makes none, every frame)
+                p.PalmedBox = MagazineCopy(held, out p.PalmedMiddle, out Transform _);
+                p.PalmedWidth = 0.03f;
+                if (p.PalmedBox != null)
+                {
+                    // Its width across the hand, measured as made (at the origin, unturned): the copy is turned with the hand as the held one is.
+                    Bounds b = new Bounds();
+                    bool any = false;
+                    foreach (Renderer r in p.PalmedBox.GetComponentsInChildren<Renderer>())
+                    {
+                        if (!any)
+                        {
+                            b = r.bounds;
+                            any = true;
+                        }
+                        else
+                        {
+                            b.Encapsulate(r.bounds);
+                        }
+                    }
+                    if (any)
+                    {
+                        p.PalmedWidth = Mathf.Clamp(b.size.x, 0.02f, 0.05f);
+                    }
+                }
+            }
+            if (p.PalmedBox == null)
+            {
+                return;
+            }
+            if (p.PalmedBox.activeSelf != show)
+            {
+                p.PalmedBox.SetActive(show);
+            }
+            if (!show)
+            {
+                return;
+            }
+            bool left = !p.Is(GunInLeft);
+            Quaternion turn = left ? p.LeftRotNow : p.RightRotNow;
+            Vector3 at = remote.Actor.Position() + (left ? p.LeftNow : p.RightNow);
+            if (p.Is(Magazine))
+            {
+                // Beside the held one, toward the fingers (the hand's own side: the left hand's mirrored), a little lower.
+                at += turn * new Vector3((left ? 1f : -1f) * (p.PalmedWidth + 0.004f), 0f, 0f);
+            }
+            p.PalmedBox.transform.SetPositionAndRotation(at - turn * p.PalmedMiddle, turn);
         }
 
         /// <summary>
