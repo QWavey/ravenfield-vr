@@ -130,6 +130,19 @@ namespace RavenfieldVR.Weapons
                 {
                     Vector3 magA = gunInv.TransformPoint(BoundsOf(Rig.Magazine).center);
                     float best = 0.03f;
+                    // (The one found before, first: a magazine out at the last release rests hidden at no size, and the size match below never
+                    // found it again, so it was never shown in that pistol; wave 49.)
+                    foreach (Transform piece in _partsB)
+                    {
+                        foreach (Renderer r in piece.GetComponentsInChildren<Renderer>(true))
+                        {
+                            if (_magB == null && ShownMagScale.ContainsKey(r.transform))
+                            {
+                                _magB = r.transform;
+                                best = 0f;
+                            }
+                        }
+                    }
                     foreach (Transform piece in _partsB)
                     {
                         foreach (Renderer r in piece.GetComponentsInChildren<Renderer>(true))
@@ -154,7 +167,9 @@ namespace RavenfieldVR.Weapons
                         }
                         ShownMagScale[_magB] = _magB.localScale;
                     }
-                    _magBScale = _magB != null && ShownMagScale.TryGetValue(_magB, out Vector3 shown) ? shown : Vector3.one;
+                    // (Never seen shown: the first pistol's own, a copy of the same pistol, before a plain one; wave 49.)
+                    _magBScale = _magB != null && ShownMagScale.TryGetValue(_magB, out Vector3 shown) ? shown
+                        : Mathf.Abs(Rig.Magazine.localScale.x) > 2e-4f ? Rig.Magazine.localScale : Vector3.one;
                 }
                 // Its slide: as its magazine, the piece of it nearest the first pistol's slide once moved onto it.
                 if (Rig.Slide != null && Rig.Slide.GetComponentInChildren<Renderer>(true) != null)

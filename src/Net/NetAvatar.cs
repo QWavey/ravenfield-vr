@@ -707,7 +707,8 @@ namespace RavenfieldVR.Net
                         // (A magazine, or the hand on a seated one: a loose round or shell in the hand has the role too, and the others saw a
                         // magazine in it and the gun's own hidden; wave 46.)
                         | (rig.Off.Role == HandRole.Magazine && (rig.Off.Held is Weapons.MagazineProp || ReferenceEquals(rig.Off.Held, Weapons.ReloadInteractions.SeatedHold))
-                            ? Magazine | (GunLoaded(player.activeWeapon) ? WellFull : 0) : 0)
+                            // (WellFull only for a magazine in the hand itself: the hand on a seated one holds the gun's own, drawn twice; wave 49.)
+                            ? Magazine | (GunLoaded(player.activeWeapon) && rig.Off.Held is Weapons.MagazineProp ? WellFull : 0) : 0)
                         | (Weapons.WeaponSystem.Instance != null && Weapons.WeaponSystem.Instance.Held != null && Weapons.WeaponSystem.Instance.Held.Reload != null
                            && Weapons.WeaponSystem.Instance.Held.Reload.HasPalmed ? Palmed : 0)
                         | (GunMagazineOut(player.activeWeapon) ? GunEmpty : 0) : 0;

@@ -91,6 +91,12 @@ namespace RavenfieldVR.Weapons
             {
                 // (An action drawn only part of the way: the round went in where the chamber is not drawn open, and looked lost; it waits
                 // for the action to be open all the way. A gun with no moving part of its own reads 0 and loads as before. Wave 46 parked.)
+                if (Time.unscaledTime - _chamberSaidAt > 1.5f)
+                {
+                    _chamberSaidAt = Time.unscaledTime;
+                    sys.FlashMessage("OPEN IT"); // (said, as the other refusals are: the bolt looks open; wave 49)
+                    h.Haptic(0.08f, 40f, 0.5f);
+                }
                 return false;
             }
             if (!ammo.ChamberOpenEmpty || !ammo.ChamberHasRoom)

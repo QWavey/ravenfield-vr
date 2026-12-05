@@ -327,7 +327,7 @@ namespace RavenfieldVR.Weapons
                 }
                 prop.OnRail = false;
                 // (With the gun's speed, the gun hand's: from a moving car it was left behind in the air where the car had been; wave 46 parked.)
-                prop.Drop(_sys.Rig != null && _sys.Rig.Dominant != null ? Vector3.ClampMagnitude(_sys.Rig.Dominant.Velocity, 30f) : Vector3.zero, Vector3.zero);
+                prop.Drop(_sys.Rig != null && _sys.Rig.Dominant != null ? Vector3.ClampMagnitude(_sys.Rig.Dominant.ThrowVelocity(), 30f) /* (smoothed: one raw frame's tracking spike flung it; wave 49) */ : Vector3.zero, Vector3.zero);
             }
             else if (prop != null && prop.Go == null && prop.HeldBy == null)
             {
@@ -372,6 +372,11 @@ namespace RavenfieldVR.Weapons
         {
             MagazineProp prop = _ejecting;
             _ejecting = null;
+            if (prop != null && prop.Go == null && prop.HeldBy == null)
+            {
+                prop.Despawn(); // (its object gone while it slid out: its rounds back, as UpdateEject does; they were lost; wave 49)
+                return;
+            }
             if (prop == null || prop.Go == null || prop.HeldBy != null)
             {
                 return; // (one taken by a hand this frame is the hand's: not dropped out of it; reload scout)
@@ -792,6 +797,10 @@ namespace RavenfieldVR.Weapons
                 // palmed one too: left, it stayed drawn in the emptied hand, nothing releasing it (round-6 scout). Not promoted into
                 // the hand: still 45 cm past the gun, it was lost again the next frame.
                 prop.LostByHand = false;
+                if (ReferenceEquals(prop, _graceHeld))
+                {
+                    _graceHeld = null; // (its grace ends with it; wave 49)
+                }
                 _atDetent = false; // (as ReleaseProp: the next magazine's latch starts fresh)
                 prop.Drop(Vector3.zero, Vector3.zero); // out of the hand (Drop frees it)
                 MagazineProp palmed = _palmed;
