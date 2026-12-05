@@ -146,7 +146,12 @@ namespace RavenfieldVR.Weapons
                         // "held" in the open hand before (the let-go was spent on the throw), and could not be thrown or
                         // put away without gripping again. A throw the game refused is an ordinary let-go (it goes back).
                         GripThrowAt = Time.unscaledTime;
-                        _sys.PutAwayAfterThrow();
+                        // (Not the C4's detonator: its charges are out and A sets them off from it, as the trigger's throw keeps it;
+                        // gun pass 2.)
+                        if (!(weapon is RemoteDetonatorWeapon))
+                        {
+                            _sys.PutAwayAfterThrow();
+                        }
                     }
                 }
             }

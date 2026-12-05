@@ -33,6 +33,10 @@ namespace RavenfieldVR.Weapons
             int rounds = Ammo.RoundsForFreshMagazine();
             if (rounds <= 0)
             {
+                // (No reserve: a dull tick once per entry into the pouch, as the second pistol's; it was silent; gun pass 2.)
+                _akimboWellLeftPouch = false;
+                _held.Sounds?.Play(MechSound.DryFire, SeatPose.position, 0.4f);
+                dom.Haptic(0.04f, 120f, 0.4f);
                 return;
             }
             if (_ejecting != null)

@@ -87,64 +87,89 @@ namespace RavenfieldVR.Weapons
             RigidPose gunInv = RigidPose.Of(Rig.GunBody).Inverse();
             Bounds boundsB = BoundsOf(rootB);
             Add(rootB, gunInv);
-            // Pieces of it elsewhere in the model (the akimbo Berettas' second magazine hangs off the root, taken for a parked spare).
+            // (The rig keeps its parked spares at no size: measured so, the Berettas' second magazine was no piece of the second pistol, and
+            // never found or drawn. Measured at their own size, put back after; gun pass 2.)
+            var shrunk = new List<KeyValuePair<Transform, Vector3>>();
             for (int i = 0; i < Rig.SpareParts.Length; i++)
             {
                 Transform t = Rig.SpareParts[i];
-                if (t == null || t.IsChildOf(rootB) || rootB.IsChildOf(t))
+                if (t != null && t.localScale.sqrMagnitude < 1e-6f && Rig.SpareScales[i].sqrMagnitude > 1e-6f)
                 {
-                    continue;
-                }
-                Bounds own = BoundsOf(t);
-                Bounds grown = boundsB;
-                grown.Expand(0.06f);
-                if (own.size.sqrMagnitude > 1e-8f && grown.Contains(own.center))
-                {
-                    Add(t, gunInv);
-                    _unhide.Add(t);
-                    _unhideScale.Add(Rig.SpareScales[i]);
+                    shrunk.Add(new KeyValuePair<Transform, Vector3>(t, t.localScale));
+                    t.localScale = Rig.SpareScales[i];
                 }
             }
-            // Its magazine: the piece of it nearest the first pistol's magazine once moved onto it (within 3 cm).
-            if (Rig.Magazine != null)
+            try
             {
-                Vector3 magA = gunInv.TransformPoint(BoundsOf(Rig.Magazine).center);
-                float best = 0.03f;
-                foreach (Transform piece in _partsB)
+                // Pieces of it elsewhere in the model (the akimbo Berettas' second magazine hangs off the root, taken for a parked spare).
+                for (int i = 0; i < Rig.SpareParts.Length; i++)
                 {
-                    foreach (Renderer r in piece.GetComponentsInChildren<Renderer>(true))
+                    Transform t = Rig.SpareParts[i];
+                    if (t == null || t.IsChildOf(rootB) || rootB.IsChildOf(t))
                     {
-                        Vector3 c = gunInv.TransformPoint(r.bounds.center) + _shift;
-                        float dist = Vector3.Distance(c, magA);
-                        Vector3 sizeA = BoundsOf(Rig.Magazine).size, sizeB = r.bounds.size;
-                        if (dist < best && Mathf.Abs(sizeA.magnitude - sizeB.magnitude) < sizeA.magnitude * 0.35f)
-                        {
-                            best = dist;
-                            _magB = r.transform;
-                        }
+                        continue;
+                    }
+                    Bounds own = BoundsOf(t);
+                    Bounds grown = boundsB;
+                    grown.Expand(0.06f);
+                    if (own.size.sqrMagnitude > 1e-8f && grown.Contains(own.center))
+                    {
+                        Add(t, gunInv);
+                        _unhide.Add(t);
+                        _unhideScale.Add(Rig.SpareScales[i]);
                     }
                 }
-                _magBScale = _magB != null ? _magB.localScale : Vector3.one;
+                // Its magazine: the piece of it nearest the first pistol's magazine once moved onto it (within 3 cm).
+                if (Rig.Magazine != null)
+                {
+                    Vector3 magA = gunInv.TransformPoint(BoundsOf(Rig.Magazine).center);
+                    float best = 0.03f;
+                    foreach (Transform piece in _partsB)
+                    {
+                        foreach (Renderer r in piece.GetComponentsInChildren<Renderer>(true))
+                        {
+                            Vector3 c = gunInv.TransformPoint(r.bounds.center) + _shift;
+                            float dist = Vector3.Distance(c, magA);
+                            Vector3 sizeA = BoundsOf(Rig.Magazine).size, sizeB = r.bounds.size;
+                            if (dist < best && Mathf.Abs(sizeA.magnitude - sizeB.magnitude) < sizeA.magnitude * 0.35f)
+                            {
+                                best = dist;
+                                _magB = r.transform;
+                            }
+                        }
+                    }
+                    _magBScale = _magB != null ? _magB.localScale : Vector3.one;
+                }
+                // Its slide: as its magazine, the piece of it nearest the first pistol's slide once moved onto it.
+                if (Rig.Slide != null && Rig.Slide.GetComponentInChildren<Renderer>(true) != null)
+                {
+                    Bounds slideA = BoundsOf(Rig.Slide);
+                    Vector3 atA = gunInv.TransformPoint(slideA.center);
+                    float best = 0.02f;
+                    foreach (Transform piece in _partsB)
+                    {
+                        foreach (Renderer r in piece.GetComponentsInChildren<Renderer>(true))
+                        {
+                            float dist = Vector3.Distance(gunInv.TransformPoint(r.bounds.center) + _shift, atA);
+                            if (dist < best && r.transform != rootB && Mathf.Abs(r.bounds.size.magnitude - slideA.size.magnitude) < slideA.size.magnitude * 0.3f)
+                            {
+                                best = dist;
+                                _slideB = r.transform;
+                            }
+                        }
+                    }
+                    _slideBRest = _slideB != null ? _slideB.localPosition : Vector3.zero;
+                }
             }
-            // Its slide: as its magazine, the piece of it nearest the first pistol's slide once moved onto it.
-            if (Rig.Slide != null && Rig.Slide.GetComponentInChildren<Renderer>(true) != null)
+            finally
             {
-                Bounds slideA = BoundsOf(Rig.Slide);
-                Vector3 atA = gunInv.TransformPoint(slideA.center);
-                float best = 0.02f;
-                foreach (Transform piece in _partsB)
+                foreach (KeyValuePair<Transform, Vector3> s in shrunk)
                 {
-                    foreach (Renderer r in piece.GetComponentsInChildren<Renderer>(true))
+                    if (s.Key != null)
                     {
-                        float dist = Vector3.Distance(gunInv.TransformPoint(r.bounds.center) + _shift, atA);
-                        if (dist < best && r.transform != rootB && Mathf.Abs(r.bounds.size.magnitude - slideA.size.magnitude) < slideA.size.magnitude * 0.3f)
-                        {
-                            best = dist;
-                            _slideB = r.transform;
-                        }
+                        s.Key.localScale = s.Value;
                     }
                 }
-                _slideBRest = _slideB != null ? _slideB.localPosition : Vector3.zero;
             }
             _gripHand = ModHand.Find(Weapon.transform, Rig.Data.ArmRight);
             if (state.Partner == null)
@@ -306,10 +331,11 @@ namespace RavenfieldVR.Weapons
             {
                 // Taken: by the grip near where it hangs beside the first pistol, or already closed (grip to hold) as it is drawn.
                 if (off.Tracked && off.Role == HandRole.Free && off.Held == null && !blocked
-                    && (off.GrabPressed && Vector3.Distance(off.PalmCentre, GripWorldParked) < 0.15f
+                    && ((off.GrabPressed || off.GrabReaching) && Vector3.Distance(off.PalmCentre, GripWorldParked) < 0.15f
                         || !_posed && (off.GrabHeld || !VRConfig.GripToHoldWeapon.Value)))
                 {
-                    if (off.GrabPressed)
+                    // (A squeeze just before the hand arrived counts too, as every other pickup takes it: only the press frame did; gun pass 2.)
+                    if (off.GrabPressed || off.GrabReaching)
                     {
                         VRInput.Consume(DigitalAction.Grab, off.Side);
                     }
