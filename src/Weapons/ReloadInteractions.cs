@@ -1273,7 +1273,10 @@ namespace RavenfieldVR.Weapons
             // Press check: eased back part way (not far enough to throw it out), the chambered round shows in the port.
             float open = Ammo != null && Ammo.UsesChamber ? Fraction : 0f;
             // (From 30% of the stroke: from 12% it showed with the slide barely moved, the port still shut over it; user, 2026-11-14.)
-            Casings.ShowChamber(_held, open > 0.3f && open < 0.8f && (Ammo.Chambered || Ammo.SpentInChamber), Ammo != null && Ammo.Chambered);
+            // (And a round put by hand into the open action, the slide caught back or the bolt open: it lies in the open chamber until the
+            // action closes on it; pressed in, it vanished at the end of its way in; H3VR scout, 2026-12-05.)
+            bool handPut = Ammo != null && open >= 0.8f && Ammo.Chambered && Ammo.ChamberedOpen && !RoundPressIn.Busy(Rig.GunBody);
+            Casings.ShowChamber(_held, open > 0.3f && open < 0.8f && (Ammo.Chambered || Ammo.SpentInChamber) || handPut, Ammo != null && Ammo.Chambered);
             VRHand off = _sys.Rig.Off;
             UpdateGraspAnchor(off);
             UpdateBeltStrip(off);

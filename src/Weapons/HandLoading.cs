@@ -97,11 +97,14 @@ namespace RavenfieldVR.Weapons
             Vector3 aim = rig.AimWorld.normalized, up = rig.UpWorld;
             RoundPressIn.Size(c, out float radius, out float length);
             Vector3 muzzle = rig.ToWorld(rig.Data.MuzzlePoint);
-            Vector3 chamber = muzzle + aim * Vector3.Dot(port - muzzle, aim);
-            if ((chamber - port).sqrMagnitude > 0.06f * 0.06f)
+            Vector3 bore = muzzle + aim * Vector3.Dot(port - muzzle, aim);
+            if ((bore - port).sqrMagnitude > 0.06f * 0.06f)
             {
-                chamber = port; // (a bore line far off the port: an odd analysis; into the port itself then)
+                bore = port; // (a bore line far off the port: an odd analysis; into the port itself then)
             }
+            // Where Casings.ShowChamber draws a chambered round (on the bore at the port, at most a centimetre toward it, half its length
+            // back): an open action shows the round there once it is in, so it ends where it then lies.
+            Vector3 chamber = bore + Vector3.ClampMagnitude(port - bore, 0.01f) - aim * (length * 0.5f);
             VRHand roundHand = h, gunHand = sys.Rig.Dominant;
             Action click = () =>
             {
@@ -119,7 +122,7 @@ namespace RavenfieldVR.Weapons
                 gunHand.Haptic(0.02f, 150f, 0.35f);
             };
             RoundPressIn press = rig.GunBody != null
-                ? RoundPressIn.Start(c, rig.GunBody, port - aim * (length * 0.35f) + up * (radius * 0.5f), chamber + aim * (length * 0.3f), aim, up, click, null)
+                ? RoundPressIn.Start(c, rig.GunBody, chamber - aim * (length * 0.45f) + (port - bore) + up * (radius * 0.5f), chamber, aim, up, click, null)
                 : null;
             Casings.LoadedAway(c);
             Free(h);
@@ -236,6 +239,59 @@ namespace RavenfieldVR.Weapons
             return true;
         }
 
+        /// <summary>
+        /// A free hand's squeeze at the top of a magazine held in the other hand: its top round off the lips into the fingers, as H3VR takes
+        /// one (its trigger only let one fly out over the top; H3VR scout, 2026-12-05). The round is the magazine's: back to its reserve when
+        /// put away, no one's when it was pressed in from the pouch. True when the squeeze was this.
+        /// </summary>
+        internal static bool TopRoundOff(WeaponSystem sys, VRHand hand)
+        {
+            if (!Enabled || hand.Held != null || !hand.GrabPressed)
+            {
+                return false;
+            }
+            VRHand other = sys.Rig.Hands[0] == hand ? sys.Rig.Hands[1] : sys.Rig.Hands[0];
+            if (!(other.Held is MagazineProp mag) || mag.Go == null || mag.OnRail || mag.Kind != PropKind.Magazine || mag.Rounds <= 0
+                || mag.Owner != null && mag.Owner.Rig != null && (mag.Owner.Rig.IsMachineGun || mag.Owner.Rig.EnBloc))
+            {
+                return false;
+            }
+            Transform t = mag.Go.transform;
+            Vector3 top = t.TransformPoint(mag.TipLocal);
+            if (Vector3.Distance(PinchPoint(hand), top) > TopReach)
+            {
+                return false;
+            }
+            mag.Rounds--;
+            bool fromPouch = mag.PouchRounds > 0; // (the last in, the first out, as the trigger lets them out)
+            if (fromPouch)
+            {
+                mag.PouchRounds--;
+            }
+            WeaponRigData d = mag.Data ?? (mag.Owner != null ? mag.Owner.Rig : null);
+            Casings.Case round = Casings.RoundInHand(d, mag.WeaponKey, fromPouch ? null : mag.Owner, hand);
+            Hold(hand, round);
+            _offTop = round; // (it stays out until it has left the lips once: at the top still, it went straight back in)
+            float fullness = mag.Owner != null && mag.Owner.Weapon != null && mag.Owner.Capacity > 0 ? (float)mag.Rounds / mag.Owner.Capacity : 0.5f;
+            GameSounds.PlayPart(mag.Data, MechSound.MagOut, top, 0f, 0.25f, 0.25f, 1f + 0.3f * fullness);
+            hand.Haptic(0.015f, 180f, 0.3f);
+            other.Haptic(0.015f, 180f, 0.25f);
+            if (mag.Rounds == 0)
+            {
+                LookAgain(sys, other, mag); // its last round off: drawn as the gun's magazine looks empty
+            }
+            return true;
+        }
+
+        /// <summary>How near (m) the free hand's fingers must be to a held magazine's top to take its top round off.</summary>
+        private const float TopReach = 0.05f;
+
+        /// <summary>The round last taken off a magazine's top: not loaded again until it has been away from the lips (<see cref="LoadReach"/> x 1.6).</summary>
+        private static Casings.Case _offTop;
+
+        /// <summary>Where a free hand's fingers pinch (as a lying case or round is taken).</summary>
+        private static Vector3 PinchPoint(VRHand hand) => hand.Palm.position + hand.Palm.rotation * new Vector3(0f, 0.012f, 0.05f);
+
         /// <summary>The gun last held is put away and still carried: the pouch works for it (<see cref="MagazineFromPouch"/>, the pouch shown).</summary>
         internal static bool CarriedStill(Weapon last) => Enabled && Carried(last);
 
@@ -297,7 +353,7 @@ namespace RavenfieldVR.Weapons
             {
                 return false;
             }
-            Casings.Case lying = Casings.Take(hand, hand.Palm.position + hand.Palm.rotation * new Vector3(0f, 0.012f, 0.05f), TakeReach);
+            Casings.Case lying = Casings.Take(hand, PinchPoint(hand), TakeReach);
             if (lying == null)
             {
                 return false;
@@ -378,7 +434,15 @@ namespace RavenfieldVR.Weapons
                     && mag.WeaponKey == c.Key && Applies(mag.Owner) && mag.Rounds < mag.Owner.Capacity) // (Applies: the setting on, not a machine gun's box or a clip; with ChamberByHand alone a round went into the magazine too; not on the rail, its top in the well, as a round is let out only off it)
                 {
                     Vector3 top = mag.Go.transform.TransformPoint(mag.TipLocal);
-                    if (Vector3.Distance(Casings.CentreOf(c), top) < LoadReach)
+                    float fromTop = Vector3.Distance(Casings.CentreOf(c), top);
+                    if (ReferenceEquals(c, _offTop))
+                    {
+                        if (fromTop > LoadReach * 1.6f)
+                        {
+                            _offTop = null; // (away from the lips: it may go back in now)
+                        }
+                    }
+                    else if (fromTop < LoadReach)
                     {
                         mag.Rounds++;
                         if (c.Owner == null)

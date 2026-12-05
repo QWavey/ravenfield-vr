@@ -21,6 +21,25 @@ namespace RavenfieldVR.Weapons
         private const float PressSeconds = 0.07f;
 
         private Transform _frame;
+
+        /// <summary>The presses on their way (a handful at most): what the chamber's drawn round waits for.</summary>
+        private static readonly System.Collections.Generic.List<RoundPressIn> Active = new System.Collections.Generic.List<RoundPressIn>();
+
+        /// <summary>
+        /// A round still on its way into <paramref name="frame"/>: the round Casings.ShowChamber draws in an open chamber waits for it (both
+        /// showed at once for the press's 0.14 s, one going in and one lying there already).
+        /// </summary>
+        internal static bool Busy(Transform frame)
+        {
+            for (int i = 0; i < Active.Count; i++)
+            {
+                if (Active[i] != null && ReferenceEquals(Active[i]._frame, frame))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
         // Kept in the frame's space: the start, the place on the lips and the place pressed in, the round's middle each time.
         private Vector3 _start, _onLips, _pressed;
         private Quaternion _startTurn, _lipsTurn;
@@ -81,6 +100,7 @@ namespace RavenfieldVR.Weapons
             press._onClick = onClick;
             press._onDone = onDone;
             press.Place(press._start, press._startTurn);
+            Active.Add(press);
             return press;
         }
 
@@ -152,13 +172,13 @@ namespace RavenfieldVR.Weapons
             Destroy(gameObject);
         }
 
+        private void OnDestroy() => Active.Remove(this);
+
         private void OnDisable()
         {
-            // (A scene change or the copy hidden under it: the round is counted already; the look's follow-up still runs.)
-            if (_onDone != null)
-            {
-                Finish();
-            }
+            // (A scene change: the round is counted already; nothing more to play or make, the magazine's new look least of all; review.)
+            _onClick = null;
+            _onDone = null;
         }
     }
 }

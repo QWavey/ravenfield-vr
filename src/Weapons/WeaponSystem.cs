@@ -426,7 +426,7 @@ namespace RavenfieldVR.Weapons
                     continue;
                 }
                 Vector3 palm = h.Palm.position;
-                if (HandLoading.RoundFromPouch(this, h) || HandLoading.MagazineFromPouch(this, h, _lastHeldWeapon))
+                if (HandLoading.RoundFromPouch(this, h) || HandLoading.MagazineFromPouch(this, h, _lastHeldWeapon) || HandLoading.TopRoundOff(this, h))
                 {
                     VRInput.Consume(DigitalAction.Grab, h.Side);
                     continue;
