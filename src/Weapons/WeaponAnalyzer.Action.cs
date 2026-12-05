@@ -183,7 +183,7 @@ namespace RavenfieldVR.Weapons
             // the slide went 6 cm forward of the rear serrations; gun pass, 2026-12-05. The near box when that leaves nothing.)
             Vector3 slideAt = sampler.Idle(slide).position;
             Bounds b = sampler.GunSpaceBoundsWhere(slide, gunIdle, t => (sampler.Idle(t).position - slideAt).sqrMagnitude > 0.25f
-                || t != slide && (PoseSampler.IsLaserModule(t, slide) || OpticName.IsMatch(t.name)));
+                || t != slide && (PoseSampler.IsLaserModule(t, slide) || OpticName.IsMatch(t.name) && !IronSightPart.IsMatch(t.name)));
             if (b.size.sqrMagnitude <= 1e-6f)
             {
                 b = sampler.GunSpaceBoundsNear(slide, gunIdle, 0.5f);
@@ -235,7 +235,8 @@ namespace RavenfieldVR.Weapons
                     // The handle without the bolt riding on it: the box of both put the grab point in the air above the handle, between it
                     // and the bolt (the PKM family; gun pass, 2026-12-05). The same 0.5 m reach as before; the old box when nothing is left.
                     Vector3 handleAt = sampler.Idle(handle).position;
-                    Bounds cb = sampler.GunSpaceBoundsWhere(handle, gunIdle, t => t.IsChildOf(slide) || (sampler.Idle(t).position - handleAt).sqrMagnitude > 0.25f);
+                    Bounds cb = sampler.GunSpaceBoundsWhere(handle, gunIdle, t => t.IsChildOf(slide) || (sampler.Idle(t).position - handleAt).sqrMagnitude > 0.25f
+                        || t != handle && PoseSampler.IsLaserModule(t, handle));
                     if (cb.size.sqrMagnitude <= 1e-6f)
                     {
                         cb = sampler.GunSpaceBoundsNear(handle, gunIdle, 0.5f);
@@ -821,14 +822,17 @@ namespace RavenfieldVR.Weapons
             return false;
         }
 
+        /// <summary>A machine gun by its name (for one with endless ammo, whose count says nothing): "Machine Gun", HMG, LMG, MG, a minigun.</summary>
+        private static readonly Regex MachineGunName = new Regex(@"machine ?gun|minigun|(^|[^a-z])(hmg|lmg|mg)($|[^a-z])", RegexOptions.IgnoreCase);
+
+        /// <summary>An iron sight on a slide (its rear or front sight): part of the slide's own shape, kept in its box.</summary>
+        private static readonly Regex IronSightPart = new Regex(@"iron|rear|front|notch|post", RegexOptions.IgnoreCase);
+
         /// <summary>
         /// Parts the reload swings open in place (the shooting hand stays on the frame): break-action barrels that
         /// carry the muzzle and tip on a cross axis, a revolver crane swinging on an axis along the bore, a feed cover
         /// lifting on a cross axis on top of the receiver. Revolvers and break-actions become BreakOpen weapons.
         /// </summary>
-        /// <summary>A machine gun by its name (for one with endless ammo, whose count says nothing): "Machine Gun", HMG, LMG, MG, a minigun.</summary>
-        private static readonly Regex MachineGunName = new Regex(@"machine ?gun|minigun|(^|[^a-z])(hmg|lmg|mg)($|[^a-z])", RegexOptions.IgnoreCase);
-
         private static void DetectHinge(WeaponRigData d, Transform[] all, Dictionary<Transform, int> index, Transform root, Transform gunBody,
             Transform muzzle, HashSet<Transform> armRelated, HashSet<Transform> gunBones, PoseSampler sampler, Weapon w, RigidPose gunIdle)
         {

@@ -197,7 +197,7 @@ namespace RavenfieldVR.Weapons
         private static readonly Regex StrongSlideName = new Regex(@"slide|bolt|carrier|schlitten|verschluss|culasse|corredera|cerrojo|затвор|枪机|套筒", RegexOptions.IgnoreCase);
 
         /// <summary>An AK-pattern rifle by its name (AK-74M, AK-105, AK-12, the RK-44, the AS Val): no bolt hold-open on empty. Not "akimbo".</summary>
-        private static readonly Regex AkPattern = new Regex(@"(^|[^a-z])ak(-?\d|m|s|$|[^a-z])|as ?val", RegexOptions.IgnoreCase);
+        private static readonly Regex AkPattern = new Regex(@"(^|[^a-z])ak(-?\d|m|s|$|[^a-z])|(^|[^a-z])as ?val", RegexOptions.IgnoreCase);
 
         /// <summary>
         /// The slide by its name when no motion found it: never a bolt catch, a bolt release, a magazine-release lever or a
