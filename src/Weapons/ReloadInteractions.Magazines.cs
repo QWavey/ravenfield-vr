@@ -642,22 +642,29 @@ namespace RavenfieldVR.Weapons
         /// </summary>
         internal bool TakeLooseShells(VRHand off, Casings.Case front, List<Casings.Case> palm)
         {
+            // (Not a round of another gun's reserve, a second gun of this model: it would come back to this one's; wave 47.)
             if (!Manual || front == null || !front.Live || front.Key != Data.Key || off == _sys.Rig.Dominant || !ReferenceEquals(off.Held, front)
+                || front.Owner != null && !ReferenceEquals(front.Owner, Ammo)
                 || !(Data.Action == ActionType.ShellFed || Breaks) || Ammo.TubeRoom <= 0 || Breaks && !Ammo.Open
                 || Rig.GunBody == null)
             {
                 return false;
             }
             Vector3 at = Casings.CentreOf(front);
-            Vector3 seat = ChamberSeat(Breaks ? NearestEmptyChamber(at) : 0).position;
+            // (The seated shell's middle, as the analysis measures the port: the seat's origin is its base; wave 47.)
+            RigidPose seatPose = ChamberSeat(Breaks ? NearestEmptyChamber(at) : 0);
+            Vector3 seat = seatPose.position + seatPose.rotation * Data.MagBounds.center;
             if ((at - seat).sqrMagnitude > LooseShellReach * LooseShellReach)
             {
                 return false;
             }
+            // (As many as the tube or the open chambers take, as the pouch's: the ones over the room were bundled and lost at the seat; they
+            // fall from the hand now. Wave 47.)
+            int room = Mathf.Min(4, Ammo.TubeRoom);
             int count = 1, noOnes = front.Owner == null ? 1 : 0;
-            for (int i = 0; i < palm.Count && count < 4; i++)
+            for (int i = 0; i < palm.Count && count < room; i++)
             {
-                if (palm[i] != null && palm[i].Live && palm[i].Key == Data.Key)
+                if (palm[i] != null && palm[i].Live && palm[i].Key == Data.Key && (palm[i].Owner == null || ReferenceEquals(palm[i].Owner, Ammo)))
                 {
                     count++;
                     noOnes += palm[i].Owner == null ? 1 : 0;
@@ -679,7 +686,7 @@ namespace RavenfieldVR.Weapons
                 {
                     continue;
                 }
-                if (taken < count && palm[i].Live && palm[i].Key == Data.Key)
+                if (taken < count && palm[i].Live && palm[i].Key == Data.Key && (palm[i].Owner == null || ReferenceEquals(palm[i].Owner, Ammo)))
                 {
                     Casings.LoadedAway(palm[i]);
                     taken++;

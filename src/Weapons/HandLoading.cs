@@ -88,6 +88,10 @@ namespace RavenfieldVR.Weapons
             }
             if (!ammo.ChamberOpenEmpty || !ammo.ChamberHasRoom)
             {
+                if (gun.ActiveRig.Data.Action == ActionType.ShellFed && ammo.TubeRoom > 0)
+                {
+                    return false; // (on its way past the port into the tube, TakeLooseShells: no refusal said for a load that then works; wave 47)
+                }
                 // At the port and it cannot go in: said why, now and then (a round held to a shut gun did nothing and said nothing).
                 if (Time.unscaledTime - _chamberSaidAt > 1.5f)
                 {
