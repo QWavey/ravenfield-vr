@@ -148,6 +148,7 @@ namespace RavenfieldVR.Tests
             AkimboSizeTests(mod);
             PalmRoomTests(mod);
             AkimboPouchTests(mod);
+            PistolPairNameTests(mod);
         }
 
         /// <summary>
@@ -155,6 +156,27 @@ namespace RavenfieldVR.Tests
         /// pistol carries a magazine piece the right has not (3.2 against 8.7 cm across) and the pair was refused; a rifle with an
         /// under-barrel launcher, or a pistol beside a rifle, still is not a pair.
         /// </summary>
+        /// <summary>
+        /// A pair of pistols by its name (AkimboPair.PistolPairName, wave 46): never taken as one second weapon in the free hand. "akimbo" and
+        /// "dual" at a word's start are pairs; "individual" and a double-barrelled gun are not.
+        /// </summary>
+        private static void PistolPairNameTests(System.Reflection.Assembly mod)
+        {
+            Type t = mod.GetType("RavenfieldVR.Weapons.AkimboPair");
+            var f = t != null ? t.GetField("PistolPairName", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static) : null;
+            Check(f != null, "Pistol pair name: AkimboPair.PistolPairName found");
+            if (f == null)
+            {
+                return;
+            }
+            var re = (System.Text.RegularExpressions.Regex)f.GetValue(null);
+            Check(re.IsMatch("Beretta Akimbo"), "Pistol pair name: 'Beretta Akimbo' is a pair");
+            Check(re.IsMatch("P220 G AKIMBO"), "Pistol pair name: 'P220 G AKIMBO' is a pair");
+            Check(re.IsMatch("Dual Berettas") && re.IsMatch("DualElites"), "Pistol pair name: 'Dual Berettas' and 'DualElites' are pairs");
+            Check(!re.IsMatch("Individual Carbine"), "Pistol pair name: 'Individual Carbine' is not a pair");
+            Check(!re.IsMatch("Double Barrel"), "Pistol pair name: a double barrel is not a pair of pistols");
+        }
+
         /// <summary>
         /// The akimbo second pistol's well counts its rounds of the endless pouch (AkimboAmmo.PouchLeft, wave 41): fed first, none left once
         /// as many were fed, and a refill is not a feed. Without it they went out of the well as reserve, without end.
