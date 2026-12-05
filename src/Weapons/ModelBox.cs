@@ -94,7 +94,8 @@ namespace RavenfieldVR.Weapons
                     Vector3 corner = new Vector3((c & 1) == 0 ? own.min.x : own.max.x, (c & 2) == 0 ? own.min.y : own.max.y, (c & 4) == 0 ? own.min.z : own.max.z);
                     local.Encapsulate(At(space, frame != null ? frame.TransformPoint(corner) : corner));
                 }
-                if (IsBeam(local.size))
+                // (Or by its own box, scaled: a beam canted against the frame measured 0.87 x 0.5 x 0.01 here and was kept; wave 40.)
+                if (IsBeam(local.size) || frame != null && IsBeam(Abs(Vector3.Scale(own.size, frame.lossyScale))))
                 {
                     if (hideStrays)
                     {
@@ -184,5 +185,7 @@ namespace RavenfieldVR.Weapons
             Scratch.Sort();
             return Scratch[Scratch.Count / 2];
         }
+
+        private static Vector3 Abs(Vector3 v) => new Vector3(Mathf.Abs(v.x), Mathf.Abs(v.y), Mathf.Abs(v.z));
     }
 }

@@ -299,7 +299,8 @@ namespace RavenfieldVR.UI
             };
             if (t.Size.x < 10f || t.Size.y < 10f)
             {
-                t.Size = new Vector2(Screen.width, Screen.height) / Mathf.Max(0.01f, c.scaleFactor);
+                // (A minimised window reports a zero screen: the size kept for the session was 0 x 0; wave 40.)
+                t.Size = (Screen.width < 10 || Screen.height < 10 ? new Vector2(1920f, 1080f) : new Vector2(Screen.width, Screen.height)) / Mathf.Max(0.01f, c.scaleFactor);
             }
             t.ScalerWasEnabled = t.Scaler != null && t.Scaler.enabled;
             t.Role = RoleOutsidePlay(c);
@@ -684,7 +685,7 @@ namespace RavenfieldVR.UI
             }
         }
 
-        public bool IsMenuCanvas(Canvas c) => _tracked.TryGetValue(c, out Tracked t) && t.Role == CanvasRole.Menu;
+        public bool IsMenuCanvas(Canvas c) => c != null && _tracked.TryGetValue(c, out Tracked t) && t.Role == CanvasRole.Menu; // (null threw: wave 40)
 
         public void OnSceneChanged()
         {

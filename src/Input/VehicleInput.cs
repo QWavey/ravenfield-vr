@@ -119,7 +119,7 @@ namespace RavenfieldVR.Input
         private static void Postfix(FpsActorController __instance, ref float __result)
         {
             Actor actor = __instance.actor;
-            if (!VehicleInput.ShouldDrive(__instance) || actor == null || !actor.IsSeated() || !(actor.seat.activeWeapon is Mortar mortar) || mortar.rangeChangeSpeed <= 0f)
+            if (!VehicleInput.ShouldDrive(__instance) || actor == null || !actor.IsSeated() || actor.seat == null || !(actor.seat.activeWeapon is Mortar mortar) /* (a seat torn down under him: it threw every frame; wave 40) */ || mortar.rangeChangeSpeed <= 0f)
             {
                 return;
             }

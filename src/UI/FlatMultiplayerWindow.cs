@@ -21,6 +21,7 @@ namespace RavenfieldVR.UI
         private int _kickArmed = -1;
         private float _kickArmedAt;
         private NetPlayer _kickArmedFor;
+        private NetSession _modsSaidFor;
 
         private void Awake()
         {
@@ -264,6 +265,11 @@ namespace RavenfieldVR.UI
         {
             GUILayout.Space(8f);
             GUILayout.Label(session.IsHost ? "Your game. In it:" : "In it:");
+            if (!ReferenceEquals(_modsSaidFor, session))
+            {
+                _modsSaidFor = session;
+                _modsSaid = null; // (a new game: the last game's word on its mods is not this one's; wave 40)
+            }
             NetPlayer kick = null;
             foreach (NetPlayer p in session.Players)
             {

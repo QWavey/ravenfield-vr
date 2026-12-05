@@ -205,7 +205,7 @@ namespace RavenfieldVR.UI
             }
             var sb = new StringBuilder(text.Length);
             bool point = false;
-            foreach (char ch in text.Trim())
+            foreach (char ch in integer || decimalNumber ? text.Trim() : text) // (a name's or message's own spaces kept: only numbers are trimmed; wave 40)
             {
                 if (ch >= '0' && ch <= '9') // not char.IsDigit: Arabic-Indic or fullwidth digits do not parse as numbers
                 {

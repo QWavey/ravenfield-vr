@@ -85,7 +85,7 @@ namespace RavenfieldVR.UI
             {
                 return true;
             }
-            bool over = MenuMouse.OnPanel((RectTransform)__instance.transform.parent, out Vector2 share) && share.x > 0f && share.x < 1f && share.y > 0f && share.y < 1f;
+            bool over = MenuMouse.OnPanel(__instance.transform.parent as RectTransform, out Vector2 share) && share.x > 0f && share.x < 1f && share.y > 0f && share.y < 1f;
             if (over && !__instance.lastMouseOver)
             {
                 __instance.ShowDescription();

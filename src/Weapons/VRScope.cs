@@ -189,7 +189,7 @@ namespace RavenfieldVR.Weapons
         /// </summary>
         internal static void WarmPicture(Weapon w, WeaponRigData data)
         {
-            if (w != null && data != null && w.configuration != null && w.configuration.scopeAimObject != null && w.GetAimFov() < 40f)
+            if (w != null && data != null && w.configuration != null && w.configuration.scopeAimObject != null && MagnifiedMode(w) >= 0) // (also one drawn in iron with a magnified mode: its lens is built all the same; wave 40)
             {
                 PictureFor(w, data.Key ?? w.name);
             }
