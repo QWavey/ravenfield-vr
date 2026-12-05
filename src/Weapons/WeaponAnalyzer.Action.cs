@@ -224,7 +224,14 @@ namespace RavenfieldVR.Weapons
                     d.SlidePath = WeaponRig.PathOf(root, handle);
                     d.SlideRestLocal = sampler.IdleLocalPosition(handle);
                     d.SlideTravel = -d.AimAxis * Mathf.Clamp(handleVec.magnitude, 0.03f, 0.15f);
-                    Bounds cb = sampler.GunSpaceBoundsNear(handle, gunIdle, 0.5f);
+                    // The handle without the bolt riding on it: the box of both put the grab point in the air above the handle, between it
+                    // and the bolt (the PKM family; gun pass, 2026-12-05). The same 0.5 m reach as before; the old box when nothing is left.
+                    Vector3 handleAt = sampler.Idle(handle).position;
+                    Bounds cb = sampler.GunSpaceBoundsWhere(handle, gunIdle, t => t.IsChildOf(slide) || (sampler.Idle(t).position - handleAt).sqrMagnitude > 0.25f);
+                    if (cb.size.sqrMagnitude <= 1e-6f)
+                    {
+                        cb = sampler.GunSpaceBoundsNear(handle, gunIdle, 0.5f);
+                    }
                     d.RackPoint = cb.size.sqrMagnitude > 1e-6f ? cb.center : gunIdle.InverseTransformPoint(sampler.Idle(handle).position);
                     if (cb.size.sqrMagnitude > 1e-6f)
                     {

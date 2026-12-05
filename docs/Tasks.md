@@ -4326,4 +4326,5 @@ Correction, same night: the bench's "old High" and "old Ultra" took the new pres
   - The akimbo free-hand pistol's slide locked back on its last round fired with its magazine out (no follower to hold the catch): only with a magazine in, as the gun hand's (AkimboAmmo.OnShot).
   - A break action opened dropped all its cases out of the chamber last loaded: each comes out of its own barrel (ChamberSeat per case; the DOUBLE-BARREL).
   - The HMG (endless ammo, -1) was never a machine gun (the rule needed 60 rounds): it recoiled, weighed and threw cases as a rifle. An automatic with endless ammo named as a machine gun (machine gun, minigun, HMG, LMG, MG) is one now.
+  - A charging handle carrying its bolt (the PKM family): its grab point came from the box of handle and bolt together, in the air above the handle; the bolt is left out of the box now (the old box when nothing is left).
   - Dropped: the free-hand akimbo pistol's silent slide lock (the gun hand's is silent too: the shot covers it); a dropped gun's landing clack (generic by design, LandingSound).
