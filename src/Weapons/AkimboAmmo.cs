@@ -30,7 +30,7 @@ namespace RavenfieldVR.Weapons
         }
 
         /// <summary>Rounds from outside (a refill): into its magazine, up to its room. Returns what it took.</summary>
-        public int Refill(int rounds)
+        public int Refill(int rounds, bool assisted = false)
         {
             if (!MagInserted || rounds <= 0)
             {
@@ -38,6 +38,10 @@ namespace RavenfieldVR.Weapons
             }
             int took = Mathf.Min(rounds, Mathf.Max(0, Capacity - MagRounds));
             MagRounds += took;
+            if (assisted && !Chambered && MagRounds > 0)
+            {
+                SlideLocked = false; // (assisted: the game's fire cycles the action, so a slide caught on an empty chamber goes home on a refill; akimbo scenario scout)
+            }
             if (!Chambered && !SlideLocked && MagRounds > 0)
             {
                 MagRounds--;

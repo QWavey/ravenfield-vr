@@ -294,7 +294,8 @@ namespace RavenfieldVR.Weapons
                 }
                 _posed = true; // (only the first frame takes it without a reach)
                 // Hanging beside the first, its magazine out: the free hand pushes one of this gun's magazines into its well by hand.
-                if (!Ammo.MagInserted && off.Held is MagazineProp fresh && fresh.Go != null && fresh.Kind == PropKind.Magazine
+                // (Not while the game is paused or a menu is open: no magazine taken from a hand in the menu; akimbo scenario scout.)
+                if (!blocked && !Ammo.MagInserted && off.Held is MagazineProp fresh && fresh.Go != null && fresh.Kind == PropKind.Magazine
                     && fresh.WeaponKey == Rig.Data.Key && Vector3.Distance(fresh.Go.transform.position, MagWellB) < 0.06f)
                 {
                     SeatBFrom(fresh);
@@ -365,13 +366,13 @@ namespace RavenfieldVR.Weapons
                     _wellLeftPouch = false;
                 }
                 bool atPouch = _sys.Zones.InPouch(MagWellB);
-                if (!Ammo.MagInserted && atPouch && _wellLeftPouch)
+                if (!blocked && !Ammo.MagInserted && atPouch && _wellLeftPouch) // (not while paused: no magazine from the reserve in a menu; akimbo scenario scout)
                 {
                     SeatB();
                 }
                 _wellLeftPouch = !atPouch || Ammo.MagInserted && _wellLeftPouch;
                 // The first pistol's well at the pouch too: the free hand cannot bring it a magazine.
-                if (_held.Reload != null)
+                if (!blocked && _held.Reload != null) // (the gun hand's pistol at the pouch: not while paused; akimbo scenario scout)
                 {
                     _held.Reload.AkimboSeatFromPouch(dom);
                 }
@@ -449,7 +450,8 @@ namespace RavenfieldVR.Weapons
             }
             if (_magB != null)
             {
-                _magB.localScale = _magBScale;
+                // (Its magazine out stays hidden at rest too: BeforeRender stops hiding it once the pair is released; akimbo scenario scout)
+                _magB.localScale = Ammo.MagInserted ? _magBScale : Vector3.one * 1e-4f;
             }
             if (_slideB != null && _slideBHeld)
             {

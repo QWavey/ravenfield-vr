@@ -470,8 +470,15 @@ namespace RavenfieldVR.Weapons
             if (Partner != null && Weapon.ammo > _expectedAmmo)
             {
                 // A refill of an akimbo weapon (a resupply, assisted reloading): the second pistol's magazine takes its share first.
-                int took = Partner.Refill((Weapon.ammo - _expectedAmmo + 1) / 2);
+                int took = Partner.Refill((Weapon.ammo - _expectedAmmo + 1) / 2, VRConfig.ReloadNow != ReloadMode.Manual);
                 _expectedAmmo += took;
+            }
+            if (Partner != null && VRConfig.ReloadNow != ReloadMode.Manual && SlideLocked && !Chambered && MagRounds > 0)
+            {
+                // Assisted: the first pistol's slide caught on an empty chamber goes home on the refilled magazine and chambers (its Loaded is unchanged; akimbo scenario scout).
+                SlideLocked = false;
+                MagRounds--;
+                Chambered = true;
             }
             // (This pistol's own count: an akimbo weapon's game count holds the second pistol's rounds too.)
             int weaponAmmo = Weapon.ammo - PartnerLoaded, expectedOwn = _expectedAmmo - PartnerLoaded;
