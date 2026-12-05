@@ -146,6 +146,7 @@ namespace RavenfieldVR.Tests
             VectorSettingTests(mod);
             GunFeelTests(mod);
             AkimboSizeTests(mod);
+            PalmRoomTests(mod);
         }
 
         /// <summary>
@@ -153,6 +154,27 @@ namespace RavenfieldVR.Tests
         /// pistol carries a magazine piece the right has not (3.2 against 8.7 cm across) and the pair was refused; a rifle with an
         /// under-barrel launcher, or a pistol beside a rifle, still is not a pair.
         /// </summary>
+        /// <summary>
+        /// A handful of rounds in one hand (HandLoading.PalmRoom, 2026-12-05): a pistol's or a rifle's 4 behind the one in the fingers, a
+        /// shotgun shell's 2, never none, never past 4.
+        /// </summary>
+        private static void PalmRoomTests(System.Reflection.Assembly mod)
+        {
+            Type loading = mod.GetType("RavenfieldVR.Weapons.HandLoading");
+            System.Reflection.MethodInfo room = loading?.GetMethod("PalmRoom", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            Check(room != null, "Palm: PalmRoom found");
+            if (room == null)
+            {
+                return;
+            }
+            int R(float radius) => (int)room.Invoke(null, new object[] { radius });
+            Check(R(0.0048f) == 4, "Palm: 9 mm rounds, 4 behind the one in the fingers");
+            Check(R(0.0056f) == 3, "Palm: 7.62x39 rounds, 3 (13 mm each across the 5 cm)");
+            Check(R(0.0105f) == 2, "Palm: 12 gauge shells, 2");
+            Check(R(0.05f) == 1, "Palm: something huge still palms one");
+            Check(R(0f) == 4, "Palm: a size of nothing is capped at 4");
+        }
+
         private static void AkimboSizeTests(System.Reflection.Assembly mod)
         {
             Type pair = mod.GetType("RavenfieldVR.Weapons.AkimboPair");

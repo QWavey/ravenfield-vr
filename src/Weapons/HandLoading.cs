@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using HarmonyLib;
 using RavenfieldVR.Core;
 using RavenfieldVR.Input;
@@ -70,7 +71,16 @@ namespace RavenfieldVR.Weapons
             }
             AmmoState ammo = gun.ActiveAmmo;
             Vector3 port = ChamberWorld(gun);
-            if (Vector3.Distance(Casings.CentreOf(c), port) > ChamberReach)
+            float fromPort = Vector3.Distance(Casings.CentreOf(c), port);
+            if (AwayFirst.Contains(c))
+            {
+                if (fromPort > ChamberReach * 1.4f)
+                {
+                    AwayFirst.Remove(c); // (come into the fingers from the palm at the port: it goes in once drawn back and brought again)
+                }
+                return false;
+            }
+            if (fromPort > ChamberReach)
             {
                 return false;
             }
@@ -125,7 +135,7 @@ namespace RavenfieldVR.Weapons
                 ? RoundPressIn.Start(c, rig.GunBody, chamber - aim * (length * 0.45f) + (port - bore) + up * (radius * 0.5f), chamber, aim, up, click, null)
                 : null;
             Casings.LoadedAway(c);
-            Free(h);
+            NextIntoFingers(h); // (a palmed one into the fingers, or the hand free)
             if (press == null)
             {
                 click();
@@ -160,6 +170,24 @@ namespace RavenfieldVR.Weapons
                 // Each hand's own trigger: the gun hand's is Fire, the other's Use (VRInput.Slot); read as Fire alone, the off
                 // hand's trigger never let a round out.
                 DigitalAction trigger = h.Side == VRInput.GunHand ? DigitalAction.Fire : DigitalAction.Use;
+                if (h.Held is Casings.Case inFingers && inFingers.Held && inFingers.Live && h.Tracked && !(sys.Held != null && h == sys.Rig.Dominant))
+                {
+                    // A round in the fingers: the hand's trigger palms one more (PalmMore), as H3VR's hand takes a handful.
+                    if (trigger == DigitalAction.Use)
+                    {
+                        VRGameInput.SupportTriggerOwned = true; // (the trigger is the round's: not the game's Use too)
+                        VRGameInput.SupportTriggerLightsOnly = false;
+                    }
+                    if (!VRGameInput.GunInputBlocked && VRInput.GetPressed(trigger, h.Side))
+                    {
+                        VRInput.Consume(trigger, h.Side);
+                        if (!PalmMore(sys, h, inFingers))
+                        {
+                            h.Haptic(0.04f, 50f, 0.3f); // (nothing to take there: a dull tap)
+                        }
+                    }
+                    continue;
+                }
                 if ((sys.Held != null && h == sys.Rig.Dominant) || !h.Tracked || !(h.Held is MagazineProp mag) || mag.Go == null
                     || mag.Kind != PropKind.Magazine
                     // (Not a belt box's or an en-bloc clip's rounds, which loading by hand leaves alone everywhere else: Applies; scout.)
@@ -271,7 +299,7 @@ namespace RavenfieldVR.Weapons
             WeaponRigData d = mag.Data ?? (mag.Owner != null ? mag.Owner.Rig : null);
             Casings.Case round = Casings.RoundInHand(d, mag.WeaponKey, fromPouch ? null : mag.Owner, hand);
             Hold(hand, round);
-            _offTop = round; // (it stays out until it has left the lips once: at the top still, it went straight back in)
+            AwayFirst.Add(round); // (it stays out until it has left the lips once: at the top still, it went straight back in)
             float fullness = mag.Owner != null && mag.Owner.Weapon != null && mag.Owner.Capacity > 0 ? (float)mag.Rounds / mag.Owner.Capacity : 0.5f;
             GameSounds.PlayPart(mag.Data, MechSound.MagOut, top, 0f, 0.25f, 0.25f, 1f + 0.3f * fullness);
             hand.Haptic(0.015f, 180f, 0.3f);
@@ -286,8 +314,161 @@ namespace RavenfieldVR.Weapons
         /// <summary>How near (m) the free hand's fingers must be to a held magazine's top to take its top round off.</summary>
         private const float TopReach = 0.05f;
 
-        /// <summary>The round last taken off a magazine's top: not loaded again until it has been away from the lips (<see cref="LoadReach"/> x 1.6).</summary>
-        private static Casings.Case _offTop;
+        /// <summary>
+        /// Rounds that go in only once they have been away from the lips or the port (<see cref="LoadReach"/> x 1.4, <see cref="ChamberReach"/>
+        /// x 1.4): one taken off a magazine's top (at the top still, it went straight back in), and one come into the fingers from the palm
+        /// (it would follow the last one in at once: one round a touch, as H3VR's palm gives them).
+        /// </summary>
+        private static readonly HashSet<Casings.Case> AwayFirst = new HashSet<Casings.Case>();
+
+        /// <summary>
+        /// Rounds held in the palm behind the one in the fingers, a handful as H3VR palms them (the user, 2026-12-05: "the real bullets going
+        /// in the mag with animation like in h3vr"): taken on that hand's trigger at the pouch or off the ground, and each one loaded brings
+        /// the next into the fingers. Per hand; the one in the fingers is the hand's Held.
+        /// </summary>
+        private static readonly Dictionary<VRHand, List<Casings.Case>> Palms = new Dictionary<VRHand, List<Casings.Case>>();
+
+        /// <summary>At most this many rounds behind the one in the fingers.</summary>
+        private const int MaxPalmed = 4;
+
+        /// <summary>How far (m) from the round in the fingers into the hand the palmed ones may lie, side by side.</summary>
+        private const float PalmSpan = 0.05f;
+
+        /// <summary>
+        /// How many rounds of this <paramref name="radius"/> (m) lie side by side behind the one in the fingers: as many as fit in
+        /// <see cref="PalmSpan"/> with 2 mm between them, 1 to <see cref="MaxPalmed"/> (a pistol's or a rifle's 4, a shotgun shell's 2). Pure:
+        /// the offline tests check it.
+        /// </summary>
+        internal static int PalmRoom(float radius) => Mathf.Clamp(Mathf.FloorToInt(PalmSpan / Mathf.Max(0.002f, 2f * radius + 0.002f)), 1, MaxPalmed);
+
+        /// <summary>The hand's palmed rounds, those no longer palmed there left out (let go by the clean-up, gone with their scene).</summary>
+        private static List<Casings.Case> PalmOf(VRHand h)
+        {
+            if (!Palms.TryGetValue(h, out List<Casings.Case> list))
+            {
+                list = new List<Casings.Case>();
+                Palms[h] = list;
+            }
+            list.RemoveAll(p => p == null || p.Go == null || !p.Go.activeSelf || !p.Held || !p.Palmed || !ReferenceEquals(p.Holder, h));
+            return list;
+        }
+
+        /// <summary>
+        /// The trigger of a hand holding a live round: one more of the same into its palm. At the pouch with a magazine of its weapon in
+        /// the other hand (as <see cref="RoundFromPouch"/> gives them, without end): as many as the magazine still takes; else a live round
+        /// of its weapon lying within the fingers' reach. True when the press was this.
+        /// </summary>
+        private static bool PalmMore(WeaponSystem sys, VRHand h, Casings.Case front)
+        {
+            List<Casings.Case> palm = PalmOf(h);
+            RoundPressIn.Size(front, out float radius, out float _);
+            int room = PalmRoom(radius);
+            VRHand other = sys.Rig.Hands[0] == h ? sys.Rig.Hands[1] : sys.Rig.Hands[0];
+            if (front.Key != null && sys.Zones.InPouch(h.Palm.position) && !sys.Zones.HolsterNearerThanPouch(h.Palm.position, -1)
+                && other.Held is MagazineProp mag && mag.Kind == PropKind.Magazine && mag.WeaponKey == front.Key && Applies(mag.Owner))
+            {
+                if (palm.Count >= room || mag.Rounds + 1 + palm.Count >= mag.Owner.Capacity)
+                {
+                    sys.FlashMessage(palm.Count >= room ? "HAND FULL" : "ENOUGH");
+                    h.Haptic(0.12f, 35f, 0.6f);
+                    return true;
+                }
+                Casings.Case more = Casings.RoundInHand(mag.Owner.Rig, mag.WeaponKey, null, h);
+                more.Palmed = true;
+                palm.Add(more);
+                FollowPalm(h, front);
+                sys.Sounds.Play(MechSound.Pouch, h.Palm.position, 0.35f);
+                h.Haptic(0.02f, 160f, 0.35f);
+                return true;
+            }
+            Casings.Case lying = front.Key != null && palm.Count < room ? Casings.Take(h, PinchPoint(h), TakeReach, front.Key) : null;
+            if (lying == null)
+            {
+                return false;
+            }
+            lying.Palmed = true;
+            palm.Add(lying);
+            FollowPalm(h, front);
+            sys.Sounds.Play(MechSound.ShellIn, h.Palm.position, 0.3f);
+            h.Haptic(0.015f, 170f, 0.3f);
+            return true;
+        }
+
+        /// <summary>
+        /// The palmed rounds behind the one in the fingers: each a round's width further into the hand (toward the palm's middle, across
+        /// the round), turned as it is, a little back along it, fanned as a handful lies in the fingers.
+        /// </summary>
+        private static void FollowPalm(VRHand h, Casings.Case front)
+        {
+            if (!Palms.TryGetValue(h, out List<Casings.Case> palm) || palm.Count == 0 || front.Go == null)
+            {
+                return;
+            }
+            Quaternion frontRot = front.Go.transform.rotation;
+            Quaternion made = frontRot * Quaternion.Inverse(front.Turn); // (+Z along the round, its bullet forward)
+            Vector3 axis = made * Vector3.forward;
+            Vector3 pinch = Casings.CentreOf(front);
+            Vector3 into = Vector3.ProjectOnPlane(h.PalmCentre - pinch, axis);
+            into = into.sqrMagnitude > 1e-6f ? into.normalized : -h.Palm.Up;
+            RoundPressIn.Size(front, out float radius, out float _);
+            float step = 2f * radius + 0.002f;
+            for (int i = 0; i < palm.Count; i++)
+            {
+                Casings.Case p = palm[i];
+                if (p == null || p.Go == null)
+                {
+                    continue;
+                }
+                Transform t = p.Go.transform;
+                Quaternion r = made * p.Turn;
+                Vector3 at = pinch + into * (step * (i + 1)) - axis * (0.004f * (i + 1));
+                t.SetPositionAndRotation(at - r * Vector3.Scale(p.Collider.center, t.localScale), r);
+            }
+        }
+
+        /// <summary>
+        /// The round in the fingers gone in: the next palmed one comes into the fingers, to go in once the hand has drawn back from the lips
+        /// or the port (<see cref="AwayFirst"/>). None left: the hand is free.
+        /// </summary>
+        private static void NextIntoFingers(VRHand h)
+        {
+            List<Casings.Case> palm = PalmOf(h);
+            if (palm.Count == 0)
+            {
+                Free(h);
+                return;
+            }
+            Casings.Case next = palm[0];
+            palm.RemoveAt(0);
+            next.Palmed = false;
+            h.Held = next;
+            AwayFirst.Add(next);
+            Casings.Follow(next, h);
+            FollowPalm(h, next);
+        }
+
+        /// <summary>A held or palmed round let go: back into the pouch there (true), else falling with the hand's throw.</summary>
+        private static bool LetGoOne(WeaponSystem sys, VRHand h, Casings.Case c, bool atPouch, Vector3 spread)
+        {
+            AwayFirst.Remove(c); // (let go: taken up again at the lips it goes in as any round; review 1.20.8)
+            if (c.Live && atPouch)
+            {
+                // A live round let go at the pouch goes back into it, as a magazine does (it fell to the ground): to its weapon's
+                // reserve if it came out of a magazine, to none if it came from the pouch (those are without end).
+                if (c.Owner != null && c.Owner.Weapon != null)
+                {
+                    c.Owner.ReturnSpareCapped(1);
+                }
+                else if (c.Owner != null)
+                {
+                    sys.Drops?.ReturnRoundsToOwnDrop(c.Key, 1); // (its rifle let fall since: to that drop, as a magazine's rounds go)
+                }
+                Casings.LoadedAway(c);
+                return true;
+            }
+            Casings.LetGo(c, h.ThrowVelocity() + spread, h.AngularVelocity);
+            return false;
+        }
 
         /// <summary>Where a free hand's fingers pinch (as a lying case or round is taken).</summary>
         private static Vector3 PinchPoint(VRHand hand) => hand.Palm.position + hand.Palm.rotation * new Vector3(0f, 0.012f, 0.05f);
@@ -392,6 +573,7 @@ namespace RavenfieldVR.Weapons
                     continue;
                 }
                 Casings.Follow(c, h);
+                FollowPalm(h, c);
                 if (_roundSeenCheckAt >= 0f && Time.unscaledTime >= _roundSeenCheckAt)
                 {
                     // Once a session: whether a camera really drew it (the user saw none; the line made at the take could not tell).
@@ -402,29 +584,19 @@ namespace RavenfieldVR.Weapons
                 }
                 if (!h.GrabHeld || !Enabled && !ChamberEnabled)
                 {
-                    if (c.Live && sys.Zones.InPouch(h.Palm.position) && !sys.Zones.HolsterNearerThanPouch(h.Palm.position, -1) && h.BodyGestureVelocity().magnitude < 1.2f) // (the holster's tie-break, as every pouch test; zones scout)
+                    bool atPouch = sys.Zones.InPouch(h.Palm.position) && !sys.Zones.HolsterNearerThanPouch(h.Palm.position, -1) && h.BodyGestureVelocity().magnitude < 1.2f; // (the holster's tie-break, as every pouch test; zones scout)
+                    bool back = LetGoOne(sys, h, c, atPouch, Vector3.zero);
+                    // The palmed ones with it: into the pouch all, or falling from the opened hand a little apart.
+                    List<Casings.Case> palm = PalmOf(h);
+                    for (int i = 0; i < palm.Count; i++)
                     {
-                        // A live round let go at the pouch goes back into it, as a magazine does (it fell to the ground): to its weapon's
-                        // reserve if it came out of a magazine, to none if it came from the pouch (those are without end).
-                        if (c.Owner != null && c.Owner.Weapon != null)
-                        {
-                            c.Owner.ReturnSpareCapped(1);
-                        }
-                        else if (c.Owner != null)
-                        {
-                            sys.Drops?.ReturnRoundsToOwnDrop(c.Key, 1); // (its rifle let fall since: to that drop, as a magazine's rounds go)
-                        }
-                        Casings.LoadedAway(c);
+                        back |= LetGoOne(sys, h, palm[i], atPouch, UnityEngine.Random.insideUnitSphere * 0.3f);
+                    }
+                    palm.Clear();
+                    if (back)
+                    {
                         sys.Sounds.Play(MechSound.Pouch, h.Palm.position, 0.3f);
                         h.Haptic(0.015f, 150f, 0.25f);
-                    }
-                    else
-                    {
-                        Casings.LetGo(c, h.ThrowVelocity(), h.AngularVelocity);
-                    }
-                    if (ReferenceEquals(c, _offTop))
-                    {
-                        _offTop = null; // (let go: taken up again at the lips it goes in as any round; review 1.20.8)
                     }
                     Free(h);
                     continue;
@@ -439,14 +611,14 @@ namespace RavenfieldVR.Weapons
                 {
                     Vector3 top = mag.Go.transform.TransformPoint(mag.TipLocal);
                     float fromTop = Vector3.Distance(Casings.CentreOf(c), top);
-                    if (ReferenceEquals(c, _offTop))
+                    if (AwayFirst.Contains(c))
                     {
-                        if (fromTop > LoadReach * 1.6f)
+                        if (fromTop > LoadReach * 1.4f)
                         {
-                            _offTop = null; // (away from the lips: it may go back in now)
+                            AwayFirst.Remove(c); // (away from the lips: it may go in now)
                         }
                     }
-                    else if (fromTop < LoadReach)
+                    else if (fromTop < LoadReach && !RoundPressIn.Busy(mag.Go.transform)) // (the one before still going under the lips: this one waits)
                     {
                         mag.Rounds++;
                         if (c.Owner == null)
@@ -483,7 +655,7 @@ namespace RavenfieldVR.Weapons
                         RoundPressIn press = RoundPressIn.Start(c, frame, top + up * (radius + 0.0015f), top - up * (radius * 1.8f) - front * (length * 0.12f),
                             front, up, click, done);
                         Casings.LoadedAway(c);
-                        Free(h);
+                        NextIntoFingers(h); // (a palmed one into the fingers, or the hand free)
                         if (press == null)
                         {
                             click();
@@ -550,8 +722,16 @@ namespace RavenfieldVR.Weapons
         /// <summary>A dead hand lets go of a round too: held through the death screen it stayed in the next life's fist, and that hand took nothing else.</summary>
         internal static void LetGoOfRound(VRHand h)
         {
+            List<Casings.Case> palm = PalmOf(h);
+            for (int i = 0; i < palm.Count; i++)
+            {
+                AwayFirst.Remove(palm[i]);
+                Casings.LetGo(palm[i], h.Velocity + UnityEngine.Random.insideUnitSphere * 0.2f, Vector3.zero); // (the palmed ones too)
+            }
+            palm.Clear();
             if (h.Held is Casings.Case c)
             {
+                AwayFirst.Remove(c);
                 Casings.LetGo(c, h.Velocity, Vector3.zero);
                 Free(h);
             }

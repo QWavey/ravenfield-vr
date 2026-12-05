@@ -47,6 +47,10 @@ namespace RavenfieldVR.Weapons
             public bool PouchOnly;
             /// <summary>The gun's own round or shell's turn onto the made pieces' frame (identity for a made one): held, it is kept.</summary>
             public Quaternion Turn = Quaternion.identity;
+            /// <summary>
+            /// In its hand's palm behind the round in the fingers (HandLoading's handful): held, though the hand's Held is that other one.
+            /// </summary>
+            public bool Palmed;
         }
 
         private static readonly List<Case> Alive = new List<Case>();
@@ -1071,14 +1075,17 @@ namespace RavenfieldVR.Weapons
         /// <summary>Whether a collider is one of the cases or rounds lying around (bullets push them).</summary>
         internal static bool IsCase(Collider c) => c != null && c.GetComponent<CaseSound>() != null;
 
-        /// <summary>The nearest case or round lying within <paramref name="radius"/> of <paramref name="point"/>, taken into <paramref name="hand"/>; null for none.</summary>
-        internal static Case Take(Rig.VRHand hand, Vector3 point, float radius)
+        /// <summary>
+        /// The nearest case or round lying within <paramref name="radius"/> of <paramref name="point"/>, taken into <paramref name="hand"/>; null
+        /// for none. With <paramref name="liveKey"/>: only a live round of that weapon (one more into a palm already holding its rounds).
+        /// </summary>
+        internal static Case Take(Rig.VRHand hand, Vector3 point, float radius, string liveKey = null)
         {
             Case best = null;
             float bestSq = radius * radius;
             foreach (Case c in Alive)
             {
-                if (c.Held || c.Go == null || !c.Go.activeSelf)
+                if (c.Held || c.Go == null || !c.Go.activeSelf || liveKey != null && (!c.Live || c.Key != liveKey))
                 {
                     continue;
                 }
@@ -1100,6 +1107,7 @@ namespace RavenfieldVR.Weapons
         {
             c.Held = true;
             c.Holder = hand;
+            c.Palmed = false;
             c.Body.isKinematic = true;
             c.Collider.enabled = false;
             c.Go.layer = MagazineProp.DisplayLayer; // drawn as what else is held: the first-person layer the view always has
@@ -1217,6 +1225,7 @@ namespace RavenfieldVR.Weapons
         {
             c.Held = false;
             c.Holder = null;
+            c.Palmed = false;
             int layer = PropPhysics.Layer;
             c.Go.layer = layer >= 0 ? layer : 0; // (bullets pass through it again)
             c.Collider.enabled = true;
@@ -1242,6 +1251,7 @@ namespace RavenfieldVR.Weapons
         {
             c.Held = false;
             c.Holder = null;
+            c.Palmed = false;
             c.Owner = null; c.PouchOnly = false;
             c.Body.isKinematic = false;
             c.Collider.enabled = true;
@@ -1297,7 +1307,8 @@ namespace RavenfieldVR.Weapons
                     Alive.RemoveAt(i); // gone with its scene
                     continue;
                 }
-                if (c.Held && (c.Holder == null || !ReferenceEquals(c.Holder.Held, c)))
+                // (A palmed one is its hand's while that hand holds a round in its fingers: HandLoading's handful.)
+                if (c.Held && (c.Holder == null || !ReferenceEquals(c.Holder.Held, c) && !(c.Palmed && c.Holder.Held is Case)))
                 {
                     // Its hand holds something else now (a gun drawn into it, its role reset by the reload): it falls from where it
                     // was, rather than hanging there for good, out of the pool.

@@ -40,6 +40,7 @@ NOT_BY_PATTERN = {
     'TAIL FIRST': "the cue to the player (FlashMessage) on a rocket held warhead first at the launcher's mouth, no check result",
     'WRONG MAG': "the cue to the player (FlashMessage) on another gun's magazine pushed at the well, no check result",
     'OPEN IT': "the cue to the player (FlashMessage) on a shell pushed at a shut break action, no check result",
+    'HAND FULL': "the cue to the player (FlashMessage) on a round more taken into a hand whose palm holds all it can, no check result",
     '(OVER THE FLASH LIMIT)': 'AutoTest raises the limiter with Problem(...) beside it',
     'LET GO': "AutoTest raises the support pull's failures with Problem(...)",
     'STILL HOLDS': "AutoTest raises the support pull's failures with Problem(...)",
