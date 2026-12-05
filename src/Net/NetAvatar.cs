@@ -68,6 +68,9 @@ namespace RavenfieldVR.Net
             public Quaternion SecondRot = Quaternion.identity;
             public byte SecondShots;
             public bool SecondShotsKnown;
+            /// <summary>His hands' mechanical sounds counted as told (<see cref="OnMechSound"/>): a new count plays the ones told with it.</summary>
+            public byte MechCount;
+            public bool MechCountKnown;
             public GameObject SecondCopy;
             public Weapon SecondCopyOf;
             public Vector3 SecondModelPos;
@@ -244,6 +247,69 @@ namespace RavenfieldVR.Net
         }
 
         private static byte _secondShots;
+
+        /// <summary>This player's hands' last three mechanical sounds, newest first (kind, hand, level: <see cref="OnMechSound"/>), and their count.</summary>
+        private static readonly byte[] MechRecent = new byte[3];
+        private static byte _mechCount;
+
+        /// <summary>A sound being played for another player's hands: not his own to tell.</summary>
+        private static bool _playingRemote;
+
+        private static readonly int MechSoundKinds = System.Enum.GetValues(typeof(Weapons.MechSound)).Length;
+
+        /// <summary>
+        /// A mechanical sound at this player's hands (WeaponSounds and SoundVoices, where the showcase hears them: a magazine out and in, a
+        /// rack, the pouch, a dry click): counted with the last three, so the other PCs play it at his hand. A hand reload sets no game
+        /// flag, so his soldier there played no reload and his reloads were silent (parked in Tasks 453, built 2026-12-05). Not one more
+        /// than a metre from his hands (another's, a soldier's), not one played for another player, not the cases (the game's own fall).
+        /// </summary>
+        internal static void OnMechSound(Weapons.MechSound kind, Vector3 at, float volume)
+        {
+            if (_playingRemote || kind == Weapons.MechSound.Casing || kind == Weapons.MechSound.CasingSoft || (int)kind >= 32)
+            {
+                return;
+            }
+            Weapons.WeaponSystem sys = Weapons.WeaponSystem.Instance;
+            if (sys == null || sys.Rig == null)
+            {
+                return;
+            }
+            VRHand left = sys.Rig.Hand(Input.Hand.Left), right = sys.Rig.Hand(Input.Hand.Right);
+            float toLeft = (at - left.Palm.position).sqrMagnitude, toRight = (at - right.Palm.position).sqrMagnitude;
+            if (Mathf.Min(toLeft, toRight) > 1f)
+            {
+                return;
+            }
+            int level = Mathf.Clamp(Mathf.RoundToInt(Mathf.Clamp01(volume) * 3f), 1, 3);
+            MechRecent[2] = MechRecent[1];
+            MechRecent[1] = MechRecent[0];
+            MechRecent[0] = (byte)((int)kind | (toLeft < toRight ? 0x20 : 0) | level << 6);
+            _mechCount++;
+        }
+
+        /// <summary>One of his hands' mechanical sounds as told: played at that hand with the game's sound for it, his gun's own where this PC knows it.</summary>
+        private static void MechSoundAt(NetGame.Remote remote, Pose p, byte told)
+        {
+            Actor a = remote.Actor;
+            Weapons.WeaponSystem sys = Weapons.WeaponSystem.Instance;
+            int kind = told & 0x1F;
+            if (a == null || a.dead || sys == null || sys.Sounds == null || kind >= MechSoundKinds)
+            {
+                return;
+            }
+            Vector3 at = a.Position() + Fit((told & 0x20) != 0 ? p.Left : p.Right, p.HeightScale);
+            float volume = (told >> 6 & 3) / 3f;
+            Weapons.WeaponRigData d = a.activeWeapon != null ? Weapons.WeaponAnalyzer.Known(a.activeWeapon) : null;
+            _playingRemote = true;
+            try
+            {
+                sys.Sounds.Play((Weapons.MechSound)kind, at, volume, 0f, d);
+            }
+            finally
+            {
+                _playingRemote = false;
+            }
+        }
 
         /// <summary>This player fired the gun in his free hand: counted, so the others hear it at his hand.</summary>
         internal static void OnSecondShot() => _secondShots++;
@@ -645,6 +711,11 @@ namespace RavenfieldVR.Net
             bool secondMagOut = secondSlot >= 0 && (akimboRoot.HasValue ? akimbo.Ammo != null && !akimbo.Ammo.MagInserted
                 : second != null && second.Ammo != null && second.Ammo.UsesDetachableMag && !second.Ammo.MagInserted);
             Out.Byte((byte)(secondMagOut ? 1 : 0));
+            // His hands' mechanical sounds (OnMechSound): the count and the last three, after the magazine bit (an older build stops before).
+            Out.Byte(_mechCount);
+            Out.Byte(MechRecent[0]);
+            Out.Byte(MechRecent[1]);
+            Out.Byte(MechRecent[2]);
             session.Send(NetGame.VrPose, Out, false);
         }
 
@@ -697,6 +768,31 @@ namespace RavenfieldVR.Net
             }
             p.HeadHeight = r.Remaining >= 2 ? r.UShort() / 100f : 0f;
             p.SecondMagOut = r.Remaining >= 1 && (r.Byte() & 1) != 0;
+            if (r.Remaining >= 4)
+            {
+                byte count = r.Byte();
+                byte e0 = r.Byte(), e1 = r.Byte(), e2 = r.Byte();
+                int delta = (byte)(count - p.MechCount);
+                if (p.MechCountKnown && delta >= 1 && delta <= 127)
+                {
+                    // Oldest first, at most the three told (more since the last packet: the rest are lost; only a count ahead plays, as his shots).
+                    int n = Mathf.Min(delta, 3);
+                    if (n >= 3)
+                    {
+                        MechSoundAt(remote, p, e2);
+                    }
+                    if (n >= 2)
+                    {
+                        MechSoundAt(remote, p, e1);
+                    }
+                    MechSoundAt(remote, p, e0);
+                }
+                if (!p.MechCountKnown || delta >= 1 && delta <= 127)
+                {
+                    p.MechCount = count;
+                }
+                p.MechCountKnown = true;
+            }
             // (Held to what an arm can do: a broken or made-up message does not throw a hand a kilometre off.)
             p.Left = Vector3.ClampMagnitude(p.Left, 3f);
             p.Right = Vector3.ClampMagnitude(p.Right, 3f);

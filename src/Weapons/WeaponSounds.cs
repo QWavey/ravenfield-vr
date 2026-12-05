@@ -432,6 +432,7 @@ namespace RavenfieldVR.Weapons
             {
                 SoundVoices.Showcased(kind);
             }
+            Net.NetAvatar.OnMechSound(kind, position, volume); // (told to the other PCs when it is at this player's hands)
             SoundVoices.InGunPlay++;
             try
             {

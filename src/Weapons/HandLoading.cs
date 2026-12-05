@@ -172,19 +172,22 @@ namespace RavenfieldVR.Weapons
                 DigitalAction trigger = h.Side == VRInput.GunHand ? DigitalAction.Fire : DigitalAction.Use;
                 if (h.Held is Casings.Case inFingers && inFingers.Held && inFingers.Live && h.Tracked && !(sys.Held != null && h == sys.Rig.Dominant))
                 {
-                    // A round in the fingers: the hand's trigger palms one more (PalmMore), as H3VR's hand takes a handful.
+                    // A round in the fingers: the hand's trigger palms one more (PalmMore), as H3VR's hand takes a handful. Only where one
+                    // can be taken (the pouch with its magazine in the other hand, a round lying in reach): elsewhere the trigger stays the
+                    // game's (its Use, leaving a seat), not eaten for a dull tap (palm review).
+                    if (!CanPalmMore(sys, h, inFingers))
+                    {
+                        continue;
+                    }
                     if (trigger == DigitalAction.Use)
                     {
-                        VRGameInput.SupportTriggerOwned = true; // (the trigger is the round's: not the game's Use too)
+                        VRGameInput.SupportTriggerOwned = true; // (the trigger is the round's here: not the game's Use too)
                         VRGameInput.SupportTriggerLightsOnly = false;
                     }
                     if (!VRGameInput.GunInputBlocked && VRInput.GetPressed(trigger, h.Side))
                     {
                         VRInput.Consume(trigger, h.Side);
-                        if (!PalmMore(sys, h, inFingers))
-                        {
-                            h.Haptic(0.04f, 50f, 0.3f); // (nothing to take there: a dull tap)
-                        }
+                        PalmMore(sys, h, inFingers);
                     }
                     continue;
                 }
@@ -358,14 +361,36 @@ namespace RavenfieldVR.Weapons
         /// the other hand (as <see cref="RoundFromPouch"/> gives them, without end): as many as the magazine still takes; else a live round
         /// of its weapon lying within the fingers' reach. True when the press was this.
         /// </summary>
+        /// <summary>The pouch with a magazine of the round's weapon in the other hand, where <see cref="PalmMore"/> takes from it: that magazine, else null.</summary>
+        private static MagazineProp PouchFor(WeaponSystem sys, VRHand h, Casings.Case front)
+        {
+            VRHand other = sys.Rig.Hands[0] == h ? sys.Rig.Hands[1] : sys.Rig.Hands[0];
+            return front.Key != null && other.Held is MagazineProp mag && mag.Kind == PropKind.Magazine && mag.WeaponKey == front.Key && Applies(mag.Owner)
+                   && sys.Zones.InPouch(h.Palm.position) && !sys.Zones.HolsterNearerThanPouch(h.Palm.position, -1) ? mag : null;
+        }
+
+        /// <summary>Whether the trigger of a hand holding <paramref name="front"/> would palm one more now (<see cref="PalmMore"/>'s places, nothing taken).</summary>
+        private static bool CanPalmMore(WeaponSystem sys, VRHand h, Casings.Case front)
+        {
+            if (front.Key == null)
+            {
+                return false;
+            }
+            if (PouchFor(sys, h, front) != null)
+            {
+                return true; // (also when it is full there: the trigger says so)
+            }
+            RoundPressIn.Size(front, out float radius, out float _);
+            return PalmOf(h).Count < PalmRoom(radius) && Casings.HasLying(PinchPoint(h), TakeReach, front.Key);
+        }
+
         private static bool PalmMore(WeaponSystem sys, VRHand h, Casings.Case front)
         {
             List<Casings.Case> palm = PalmOf(h);
             RoundPressIn.Size(front, out float radius, out float _);
             int room = PalmRoom(radius);
-            VRHand other = sys.Rig.Hands[0] == h ? sys.Rig.Hands[1] : sys.Rig.Hands[0];
-            if (front.Key != null && sys.Zones.InPouch(h.Palm.position) && !sys.Zones.HolsterNearerThanPouch(h.Palm.position, -1)
-                && other.Held is MagazineProp mag && mag.Kind == PropKind.Magazine && mag.WeaponKey == front.Key && Applies(mag.Owner))
+            MagazineProp mag = PouchFor(sys, h, front);
+            if (mag != null)
             {
                 if (palm.Count >= room || mag.Rounds + 1 + palm.Count >= mag.Owner.Capacity)
                 {
@@ -547,6 +572,7 @@ namespace RavenfieldVR.Weapons
 
         private static void Hold(VRHand hand, Casings.Case c)
         {
+            AwayFirst.Remove(c); // (an entry kept from before: a pooled case the clean-up let go held this one back; palm review)
             hand.Held = c;
             hand.Role = HandRole.Magazine; // (a small thing in the fingers: no weapon drawn into this hand meanwhile)
         }
@@ -569,7 +595,9 @@ namespace RavenfieldVR.Weapons
                 }
                 if (c.Go == null || !c.Go.activeSelf || !c.Held)
                 {
-                    Free(h); // gone with its scene, or put away
+                    // Gone with its scene, or put away: the palmed ones behind it fall from the hand (palm review).
+                    LetGoOfPalm(h, h.Velocity);
+                    Free(h);
                     continue;
                 }
                 Casings.Follow(c, h);
@@ -722,19 +750,25 @@ namespace RavenfieldVR.Weapons
         /// <summary>A dead hand lets go of a round too: held through the death screen it stayed in the next life's fist, and that hand took nothing else.</summary>
         internal static void LetGoOfRound(VRHand h)
         {
-            List<Casings.Case> palm = PalmOf(h);
-            for (int i = 0; i < palm.Count; i++)
-            {
-                AwayFirst.Remove(palm[i]);
-                Casings.LetGo(palm[i], h.Velocity + UnityEngine.Random.insideUnitSphere * 0.2f, Vector3.zero); // (the palmed ones too)
-            }
-            palm.Clear();
+            LetGoOfPalm(h, h.Velocity); // (the palmed ones too)
             if (h.Held is Casings.Case c)
             {
                 AwayFirst.Remove(c);
                 Casings.LetGo(c, h.Velocity, Vector3.zero);
                 Free(h);
             }
+        }
+
+        /// <summary>The hand's palmed rounds let go, a little apart, at <paramref name="velocity"/>.</summary>
+        private static void LetGoOfPalm(VRHand h, Vector3 velocity)
+        {
+            List<Casings.Case> palm = PalmOf(h);
+            for (int i = 0; i < palm.Count; i++)
+            {
+                AwayFirst.Remove(palm[i]);
+                Casings.LetGo(palm[i], velocity + UnityEngine.Random.insideUnitSphere * 0.2f, Vector3.zero);
+            }
+            palm.Clear();
         }
 
         private static void Free(VRHand h)

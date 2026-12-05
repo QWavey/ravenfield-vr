@@ -121,6 +121,10 @@ namespace RavenfieldVR.Weapons
             {
                 Showcased(sound); // (the showcase lines its sound pass up with its picture by these: a reload has no shot to go by)
             }
+            if (InGunPlay == 0)
+            {
+                Net.NetAvatar.OnMechSound(sound, position, volume); // (told to the other PCs when it is at this player's hands)
+            }
             if ((sound == MechSound.Casing || sound == MechSound.CasingSoft) && BusyVoices() >= _pool.Length - 2)
             {
                 return; // (a burst's cases do not take the last voices from a magazine or a bolt, cutting them with a click)

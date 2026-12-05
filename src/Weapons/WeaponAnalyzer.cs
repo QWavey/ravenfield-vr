@@ -167,6 +167,9 @@ namespace RavenfieldVR.Weapons
 
         public static bool IsCached(Weapon w, WeaponManager.WeaponEntry entry) => Cache.ContainsKey(KeyOf(w, entry));
 
+        /// <summary>The weapon's analysis if it was made already (null: not, and none made now; another player's gun's sounds use it).</summary>
+        internal static WeaponRigData Known(Weapon w) => w != null && Cache.TryGetValue(KeyOf(w), out WeaponRigData d) ? d : null;
+
         /// <param name="w">Live weapon or weapon prefab.</param>
         /// <param name="entry">Pass when analysing a prefab (prefabs have no weaponEntry yet).</param>
         public static WeaponRigData Get(Weapon w, WeaponManager.WeaponEntry entry)

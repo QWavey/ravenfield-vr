@@ -1075,6 +1075,20 @@ namespace RavenfieldVR.Weapons
         /// <summary>Whether a collider is one of the cases or rounds lying around (bullets push them).</summary>
         internal static bool IsCase(Collider c) => c != null && c.GetComponent<CaseSound>() != null;
 
+        /// <summary>Whether a live round of the weapon <paramref name="liveKey"/> lies within <paramref name="radius"/> of <paramref name="point"/> (nothing taken).</summary>
+        internal static bool HasLying(Vector3 point, float radius, string liveKey)
+        {
+            float sq = radius * radius;
+            foreach (Case c in Alive)
+            {
+                if (!c.Held && c.Live && c.Key == liveKey && c.Go != null && c.Go.activeSelf && (CentreOf(c) - point).sqrMagnitude < sq)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         /// <summary>
         /// The nearest case or round lying within <paramref name="radius"/> of <paramref name="point"/>, taken into <paramref name="hand"/>; null
         /// for none. With <paramref name="liveKey"/>: only a live round of that weapon (one more into a palm already holding its rounds).
