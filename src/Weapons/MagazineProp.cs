@@ -1039,6 +1039,10 @@ namespace RavenfieldVR.Weapons
             }
             OnRail = false;
             RailOutOnly = false;
+            // (A reach's anchor lives one frame: a handful let go in it started a reach again when taken up from the floor, and the
+            // shell would not go in until drawn back 8 mm and off the mouth; load pass.)
+            AnchorOnRail = false;
+            NextOfReach = false;
             int layer = PropPhysics.Layer;
             SetLayer(Go, layer >= 0 ? layer : WorldLayer);
             // The pose written this frame (a knocked-out magazine at the well's mouth, the hand's last move) reaches PhysX first:

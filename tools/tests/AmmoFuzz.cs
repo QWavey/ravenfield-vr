@@ -178,6 +178,12 @@ namespace RavenfieldVR.Tests
                 faults++;
                 Console.WriteLine("FAIL belt under the cover: " + belt2);
             }
+            string pouch = PouchRoundsThroughGun();
+            if (pouch != null)
+            {
+                faults++;
+                Console.WriteLine("FAIL pouch rounds through the gun: " + pouch);
+            }
             string stroke = PumpMidStroke();
             if (stroke != null)
             {
@@ -418,6 +424,64 @@ namespace RavenfieldVR.Tests
             if (autoGun.ammo != auto.Loaded)
             {
                 return $"switched back, the gun holds {auto.Loaded} and the game was told {autoGun.ammo} (it refuses the trigger at 0)";
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Rounds pressed into a magazine from the pouch (no one's) stay no one's through the gun: seated, fed from the top (the last
+        /// in, the first out) and ejected again, the magazine made of it still marks the ones left (load pass, Tasks 452: lost at the
+        /// seat, put away at the pouch they went to the reserve, a reserve out of nothing each time).
+        /// </summary>
+        private static string PouchRoundsThroughGun()
+        {
+            VRConfig.ReloadNow = ReloadMode.Manual;
+            VRConfig.ChamberPlusOne.Value = true;
+            var weapon = new Weapon { ammo = 30, spareAmmo = 0 };
+            weapon.configuration.ammo = 30;
+            weapon.configuration.spareAmmo = 100000;
+            var a = new AmmoState(weapon, new WeaponRigData { Action = ActionType.SelfLoading, LockOnEmpty = true, MagazinePath = new[] { 0 } });
+            a.EjectMagazine(out int none);
+            if (none != 0)
+            {
+                return $"the game's own magazine counted {none} pouch rounds";
+            }
+            a.InsertMagazine(10, 4);
+            if (a.PouchRoundsIn != 4)
+            {
+                return $"seated with 4 pouch rounds, the gun counts {a.PouchRoundsIn}";
+            }
+            int before = a.MagRounds;
+            a.OnShot();
+            a.Reconcile();
+            int fed = before - a.MagRounds;
+            if (a.PouchRoundsIn != Math.Max(0, 4 - fed))
+            {
+                return $"{fed} fed from the top, the gun counts {a.PouchRoundsIn} pouch rounds left (4 seated)";
+            }
+            int left = a.PouchRoundsIn;
+            int rounds = a.EjectMagazine(out int pouch);
+            if (pouch != left || pouch > rounds)
+            {
+                return $"ejected with {rounds} rounds, {pouch} marked from the pouch ({left} were in the gun)";
+            }
+            if (a.PouchRoundsIn != 0)
+            {
+                return "out of the gun, it still counts pouch rounds in it";
+            }
+            // A fresh magazine from the reserve after it: none of its rounds are the pouch's.
+            a.InsertMagazine(5);
+            if (a.PouchRoundsIn != 0)
+            {
+                return $"a reserve magazine after a hand-loaded one counts {a.PouchRoundsIn} pouch rounds";
+            }
+            // More than it holds: the pouch's (on top) are the ones that do not fit, none of them to the reserve.
+            a.EjectMagazine();
+            int spare = a.SpareAmmo;
+            a.InsertMagazine(a.Capacity + 3, 2);
+            if (a.SpareAmmo - spare != 1 || a.PouchRoundsIn != 0)
+            {
+                return $"{a.Capacity + 3} rounds (2 from the pouch) into {a.Capacity}: {a.SpareAmmo - spare} to the reserve (1 wanted), {a.PouchRoundsIn} pouch rounds kept";
             }
             return null;
         }

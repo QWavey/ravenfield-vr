@@ -537,7 +537,12 @@ namespace RavenfieldVR.Weapons
                     }
                     if (Breaks)
                     {
-                        SetBreakOpen(!Ammo.Open);
+                        // (Not shut on a shell on its way in, as the flick is not: it snapped shut on it and the shell jumped back
+                        // to the hand. Opening is always free; load pass.)
+                        if (!Ammo.Open || !(off.Held is MagazineProp inWay && inWay.OnRail))
+                        {
+                            SetBreakOpen(!Ammo.Open);
+                        }
                     }
                     else if (Ammo.BoxLocked)
                     {

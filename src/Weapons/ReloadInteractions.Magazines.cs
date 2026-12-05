@@ -24,8 +24,9 @@ namespace RavenfieldVR.Weapons
             }
             // The rounds stay in the dropped magazine: pick it up again to use them (they return to the reserve if it
             // despawns first).
-            int rounds = Ammo.EjectMagazine();
+            int rounds = Ammo.EjectMagazine(out int pouch);
             _ejecting = MagazineProp.Create(Rig, PropKind.Magazine, rounds);
+            _ejecting.PouchRounds = pouch; // (its rounds pressed in from the pouch stay no one's; load pass)
             _ejecting.NotFresh();
             Log.InfoOnce("eject:" + Data.Key, $"Magazine ejected from {Data.Key}: {rounds} rounds, {Rig.MagazineParts.Length} part(s) hidden on the gun, pull axis {Data.MagEjectAxis:F2}, rail {_ejecting.RailLength * 100f:0.0} cm.");
             _ejecting.Owner = Ammo;
@@ -59,8 +60,9 @@ namespace RavenfieldVR.Weapons
         /// <summary>Tactical reload: the released magazine goes into the off hand, beside the fresh one.</summary>
         private void TacticalEject(VRHand off)
         {
-            int rounds = Ammo.EjectMagazine();
+            int rounds = Ammo.EjectMagazine(out int pouch);
             MagazineProp prop = MagazineProp.Create(Rig, PropKind.Magazine, rounds);
+            prop.PouchRounds = pouch;
             prop.Owner = Ammo;
             prop.AttachPalmed(off);
             _palmed = prop;
@@ -93,7 +95,7 @@ namespace RavenfieldVR.Weapons
 
         /// <summary>
         /// How far in (m) the next shell of a reach is, the hand <paramref name="along"/> on the way in, the last one gone in at
-        /// <paramref name="anchor"/>, the hand drawn back <paramref name="back"/> from it since: nothing until it has come back 1.5 cm, then
+        /// <paramref name="anchor"/>, the hand drawn back <paramref name="back"/> from it since: nothing until it has come back 8 mm (NextShellBack), then
         /// its whole way over the push back to the anchor.
         /// </summary>
         internal static float NextShellDepth(float along, float anchor, float back, float railLength)
@@ -419,8 +421,9 @@ namespace RavenfieldVR.Weapons
         private void PullSeatedMagazine(VRHand off)
         {
             Ammo.BeltState(out _beltWasLaid, out _beltWasLifted);
-            int rounds = Ammo.EjectMagazine();
+            int rounds = Ammo.EjectMagazine(out int pouch);
             MagazineProp prop = MagazineProp.Create(Rig, PropKind.Magazine, rounds);
+            prop.PouchRounds = pouch;
             prop.Owner = Ammo;
             prop.Attach(off);
             if (WellInGrip)
@@ -464,7 +467,9 @@ namespace RavenfieldVR.Weapons
             // (Only when it can go in now: the chamber open and empty, and the magazine not out. A finger resting on the trigger while
             // reaching for a magazine took a round instead, "randomly" (the user, 2026-11-14: "the player grabs a ... bullet from the
             // left side randomly ... while loading mags").)
-            bool chamberWaits = (Ammo.SlideLocked || Ammo.BoltOpen) && !Ammo.Chambered && !Ammo.SpentInChamber
+            // (As HandLoading.TryChamber takes it: a full gun with no chamber plus one, or a shut cover, drew a reserve round into
+            // the hand that the chamber then refused with NO ROOM, and it lay on the ground out of the count; load pass.)
+            bool chamberWaits = Ammo.ChamberOpenEmpty && Ammo.ChamberHasRoom
                                 && (!Ammo.UsesDetachableMag || Ammo.MagInserted && Ammo.MagRounds > 0);
             if (HandLoading.ChamberEnabled && Ammo.Participates && Ammo.UsesChamber && Data.Action != ActionType.SingleShot && !Breaks
                 && chamberWaits && VRInput.GetHeld(DigitalAction.Use, off.Side))
@@ -685,6 +690,10 @@ namespace RavenfieldVR.Weapons
                     else if (prop.Kind == PropKind.Shell && Breaks && !Ammo.Open)
                     {
                         _sys.FlashMessage("OPEN IT"); // (a shell at a shut break action or cylinder: B opens it)
+                    }
+                    else if (prop.Kind == PropKind.Shell && !Breaks && Ammo.TubeRoom <= 0)
+                    {
+                        _sys.FlashMessage("FULL"); // (a shell at a full tube: only the buzz, where the pouch says FULL; load pass)
                     }
                     else if (prop.Kind == PropKind.Rocket)
                     {
@@ -1040,6 +1049,7 @@ namespace RavenfieldVR.Weapons
             // (98.5%, not 96: the prop gave way 3.6-5 mm short of the seat and the gun's magazine popped up there; review, 2026-10-20.)
             if (prop.RailDepth >= prop.RailLength * 0.985f)
             {
+                _atDetent = false; // (the latch of this seat is over: the next magazine's starts fresh; load pass)
                 SeatProp(off, prop);
                 BeginSeatedHold(off, prop);
             }
@@ -1372,8 +1382,9 @@ namespace RavenfieldVR.Weapons
             {
                 FinishEject();
             }
-            int rounds = Ammo.EjectMagazine();
+            int rounds = Ammo.EjectMagazine(out int pouch);
             MagazineProp old = MagazineProp.Create(Rig, PropKind.Magazine, rounds);
+            old.PouchRounds = pouch;
             old.Owner = Ammo;
             RigidPose seat = SeatPose;
             Vector3 insert = seat.TransformDirection(old.InsertDirLocal);
@@ -1432,7 +1443,7 @@ namespace RavenfieldVR.Weapons
                     {
                         FinishEject(); // (the old one still sliding out was drawn in the well with the new one for 90 ms; pistol scout, 2026-12-04)
                     }
-                    Ammo.InsertMagazine(prop.Rounds);
+                    Ammo.InsertMagazine(prop.Rounds, prop.PouchRounds);
                     if (Data.IsMachineGun && prop.Go != null && Rig.GunBody != null)
                     {
                         if (ShellSlideIn.Glide(prop.Go, Rig.GunBody, SeatPose)) // (a box's short hook-on slide: it popped onto its seat)
@@ -1445,7 +1456,9 @@ namespace RavenfieldVR.Weapons
                         _held.Sounds.Play(MechSound.MagIn, at);
                         _held.Nudge(SeatPose.TransformDirection(prop.InsertDirLocal) * 0.14f); // seated with a push into the gun
                     }
-                    if (Data.EnBloc && prop.Rounds > 0 && (Ammo.SlideLocked || !Ammo.Chambered))
+                    // (Not on a quiet seat: a clip taken at the well and let go before it left its seat was pressed home by nothing, and
+                    // the bolt went forward on a round with no push; load pass.)
+                    if (Data.EnBloc && prop.Rounds > 0 && (Ammo.SlideLocked || !Ammo.Chambered) && !_quietSeat)
                     {
                         // The clip pressed home releases the bolt: it slams forward on its own and chambers the first round.
                         ReleaseSlide();

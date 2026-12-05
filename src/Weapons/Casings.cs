@@ -1530,13 +1530,17 @@ namespace RavenfieldVR.Weapons
         }
 
         /// <summary>
-        /// A round to hold (from the pouch, loaded by hand) along +Z with its base at 0: a 12 gauge shell (red hull, brass
-        /// head) or a live rifle round (brass case, copper bullet). Shared mesh and materials; the caller owns the object.
+        /// A round to hold (from the pouch, loaded by hand) along +Z with its base at 0, of the kind the gun's spent cases are:
+        /// a 12 gauge shell (red hull, brass head) or a live pistol, rifle or heavy round (brass case, copper bullet). A
+        /// revolver's was a 12 gauge shell, any other a 5.56 round (load pass). Shared mesh and materials; the caller owns it.
         /// </summary>
-        internal static GameObject MakeRound(bool shotgunShell, Transform parent, out float length, out float radius)
+        internal static GameObject MakeRound(WeaponRig rig, Transform parent, out float length, out float radius)
         {
             EnsureAssets();
-            Mesh mesh = _liveMeshes[shotgunShell ? 3 : 1];
+            Kind kind = rig == null ? Kind.Shell
+                : rig.Weapon != null && rig.Weapon.configuration != null ? KindOf(rig, rig.Weapon) : KindOf(rig.Data);
+            bool shotgunShell = kind == Kind.Shell;
+            Mesh mesh = _liveMeshes[(int)kind];
             var go = new GameObject(shotgunShell ? "shell" : "round");
             go.transform.SetParent(parent, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;

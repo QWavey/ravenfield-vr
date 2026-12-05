@@ -141,7 +141,7 @@ namespace RavenfieldVR.Weapons
             if (go == null)
             {
                 go = new GameObject("RavenfieldVR " + kind);
-                bounds = BuildProcedural(go, kind, insertLocal, frontLocal, d.MagBounds, ShotgunShells(rig));
+                bounds = BuildProcedural(go, kind, insertLocal, frontLocal, d.MagBounds, rig);
             }
             // What the hand holds, once per weapon and kind: the gun's own part copied or a made stand-in, and which part
             // (a machine gun's box was invisible in the hand, or only its belt came out; Tasks 252 n). The message only the first
@@ -227,7 +227,7 @@ namespace RavenfieldVR.Weapons
             if (go == null)
             {
                 go = new GameObject("RavenfieldVR Pouch " + kind);
-                bounds = BuildProcedural(go, kind, insertLocal, frontLocal, d.MagBounds, ShotgunShells(rig));
+                bounds = BuildProcedural(go, kind, insertLocal, frontLocal, d.MagBounds, rig);
             }
             go.name = "RavenfieldVR Pouch " + kind;
             SetLayer(go, HeldLayer);
@@ -1368,18 +1368,14 @@ namespace RavenfieldVR.Weapons
             return true;
         }
 
-        /// <summary>A shotgun's rounds are shells; any other gun loaded round by round takes rifle rounds.</summary>
-        private static bool ShotgunShells(WeaponRig rig) =>
-            rig.Weapon == null || rig.Weapon.configuration == null || rig.Weapon.configuration.projectilesPerShot > 1 || rig.Data.Action == ActionType.BreakOpen;
-
-        private static Bounds BuildProcedural(GameObject go, PropKind kind, Vector3 insertLocal, Vector3 frontLocal, Bounds magBounds, bool shotgunShell)
+        private static Bounds BuildProcedural(GameObject go, PropKind kind, Vector3 insertLocal, Vector3 frontLocal, Bounds magBounds, WeaponRig rig)
         {
             EnsureMaterials();
             if (kind == PropKind.Shell)
             {
                 // The round itself (a shell with its brass head, or a live rifle round), tip first into the gun. It was a
                 // brass capsule: "a yellow thing" instead of a shell.
-                GameObject round = Casings.MakeRound(shotgunShell, go.transform, out float length, out float radius);
+                GameObject round = Casings.MakeRound(rig, go.transform, out float length, out float radius);
                 Vector3 up = Mathf.Abs(Vector3.Dot(insertLocal.normalized, frontLocal.normalized)) > 0.95f ? Vector3.up : frontLocal;
                 Quaternion along = Quaternion.LookRotation(insertLocal, up);
                 round.transform.localRotation = along;

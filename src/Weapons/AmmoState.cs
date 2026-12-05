@@ -442,6 +442,7 @@ namespace RavenfieldVR.Weapons
                 MagRounds = Mathf.Max(0, ammo - 1);
             }
             MagInserted = true;
+            MagOwner._pouchAtSeat = 0; // (the game's own count: none of it pressed in from the pouch)
             SlideLocked = false;
             SpentInChamber = false;
             SpentCases = 0;
@@ -617,13 +618,22 @@ namespace RavenfieldVR.Weapons
         }
 
         /// <returns>Rounds that were in the magazine.</returns>
-        public int EjectMagazine()
+        public int EjectMagazine() => EjectMagazine(out _);
+
+        /// <summary>
+        /// The magazine out of the gun with its rounds, and how many of them were pressed in from the pouch (no one's): the
+        /// magazine made of it keeps that mark, or put away at the pouch they went to the reserve as if they had come out of it.
+        /// </summary>
+        public int EjectMagazine(out int pouch)
         {
+            pouch = 0;
             if (!MagInserted || !UsesDetachableMag)
             {
                 return 0;
             }
             int rounds = MagRounds;
+            pouch = PouchRoundsIn;
+            MagOwner._pouchAtSeat = 0;
             MagInserted = false;
             MagRounds = 0;
             BeltLaid = !HasCover;
@@ -632,19 +642,39 @@ namespace RavenfieldVR.Weapons
             return rounds;
         }
 
-        public void InsertMagazine(int rounds)
+        /// <summary>
+        /// Of the seated magazine's rounds, those pressed in from the pouch (no one's). They went in last, so they are fed first:
+        /// counted down by the rounds fed since the seat (load pass: lost at the seat, they went to the reserve with the magazine
+        /// pulled out and put away, a reserve out of nothing each time).
+        /// </summary>
+        public int PouchRoundsIn => MagInserted ? Mathf.Clamp(MagOwner._pouchAtSeat - Mathf.Max(0, MagOwner._roundsAtSeat - MagRounds), 0, MagRounds) : 0;
+        private int _pouchAtSeat, _roundsAtSeat;
+        /// <summary>Whose magazine this is: a fire-mode variant's is its parent's (<see cref="MagazineOf"/>).</summary>
+        private AmmoState MagOwner => Shared ? MagazineOf : this;
+
+        public void InsertMagazine(int rounds) => InsertMagazine(rounds, 0);
+
+        /// <param name="rounds">The magazine's rounds.</param>
+        /// <param name="pouch">Of <paramref name="rounds"/>, those pressed in from the pouch (MagazineProp.PouchRounds).</param>
+        public void InsertMagazine(int rounds, int pouch)
         {
             if (MagInserted && MagRounds > 0)
             {
                 // A magazine in while one is still in (two seat paths in one frame): the one it replaces keeps its rounds,
                 // back to the reserve, or they were gone from the count (252 ae, RECON LRR's 29 -> 15).
                 Log.Info($"A magazine went in over one still in ({MagRounds} rounds): those back to the reserve.");
-                ReturnSpare(MagRounds);
+                ReturnSpare(MagRounds - PouchRoundsIn);
                 MagRounds = 0;
             }
             MagInserted = true;
             MagRounds = Mathf.Clamp(rounds, 0, Mathf.Max(0, Capacity - (!VRConfig.ChamberPlusOne.Value && Chambered ? 1 : 0)));
-            ReturnSpare(rounds - MagRounds); // more than this weapon's magazine holds: the rest goes to the reserve
+            // More than this weapon's magazine holds: the rest goes to the reserve, the pouch's rounds first (on top, the last in)
+            // to none.
+            pouch = Mathf.Clamp(pouch, 0, Mathf.Max(0, rounds));
+            int over = Mathf.Max(0, rounds - MagRounds);
+            ReturnSpare(Mathf.Max(0, over - pouch));
+            MagOwner._pouchAtSeat = Mathf.Clamp(pouch - over, 0, MagRounds);
+            MagOwner._roundsAtSeat = MagRounds;
             // A new box's belt still has to be laid on the feed tray under the cover. Without belt laying by hand, a box
             // seated under a cover already shut counts as laid, as shutting the cover over it would (nothing else would
             // ever lay it: the gun stayed dead, the counter asking to close a closed cover).
