@@ -143,6 +143,11 @@ namespace RavenfieldVR.Net
                     return;
                 }
                 _disposed = true;
+                // (An id joined again while this endpoint lived belongs to the newer one now: nothing to announce or unregister; round 11 scout.)
+                if (!_net._ends.TryGetValue(LocalId, out Endpoint current) || !ReferenceEquals(current, this))
+                {
+                    return;
+                }
                 // The others learn it at their next poll, as a dropped connection is learned.
                 foreach (Endpoint other in _net._ends.Values)
                 {

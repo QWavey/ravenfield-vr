@@ -128,7 +128,17 @@ namespace RavenfieldVR.Local
         {
             while (Players.Count > count)
             {
-                Remove(Players[Players.Count - 1]);
+                // (The highest number goes, not the list's last: a player made again after his soldier was gone sits at the end with the lowest
+                // free number, and going from 4 to 2 players kept player 2 alone, drawn at 2 of 2, half out of the window; round 11 scout.)
+                SplitPlayer highest = Players[0];
+                foreach (SplitPlayer other in Players)
+                {
+                    if (other.Index > highest.Index)
+                    {
+                        highest = other;
+                    }
+                }
+                Remove(highest);
             }
             Actor me = LocalPlayer.actor;
             while (Players.Count < count)

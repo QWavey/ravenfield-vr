@@ -319,6 +319,9 @@ namespace RavenfieldVR.Net
         {
             StopMic();
             Clear();
+            // (The side kept from the last session was that session's: the next one hears everyone until a soldier of its own is there, not
+            // only the old side's team; round 11 scout.)
+            _ownSide = -1;
         }
 
         internal static void Clear()

@@ -1549,7 +1549,8 @@ namespace RavenfieldVR.Net
             p.configuration.SetDropdown("gameLength", length);
             p.nightMode = night;
             // (The joined player's own choice of side: the host's, or against him; Multiplayer.OtherSide, from his panel.)
-            p.playerTeam = Multiplayer.OtherSide ? 1 - Mathf.Clamp(team, 0, 1) : team;
+            // (The team off the wire, 0 or 1 from a host of this build: clamped on both branches, not only the other side's; round 11 scout.)
+            p.playerTeam = Multiplayer.OtherSide ? 1 - Mathf.Clamp(team, 0, 1) : Mathf.Clamp(team, 0, 1);
             Clear(false);
             _loadingSince = -1f; // (a new start during a load: the 90 s guard counted from the first and let go mid-load; match scout)
             _loading = true;

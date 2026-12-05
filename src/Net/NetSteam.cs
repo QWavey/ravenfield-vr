@@ -592,8 +592,9 @@ namespace RavenfieldVR.Net
                 case 3: return "not allowed in";
                 case 4: return "that game is full";
                 case 6: return "banned from that game";
-                case 10: return "you blocked someone in that game";
-                case 11: return "someone in that game blocked you";
+                // (By Steam's own names: 10 is a member who blocked you, 11 one you blocked; the two texts were the wrong way round; round 11 scout.)
+                case (uint)EChatRoomEnterResponse.k_EChatRoomEnterResponseMemberBlockedYou: return "someone in that game blocked you";
+                case (uint)EChatRoomEnterResponse.k_EChatRoomEnterResponseYouBlockedMember: return "you blocked someone in that game";
                 default: return "Steam refused (" + response + ")";
             }
         }
