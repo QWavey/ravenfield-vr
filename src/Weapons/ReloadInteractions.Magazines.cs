@@ -1500,8 +1500,12 @@ namespace RavenfieldVR.Weapons
                     break;
             }
             prop.Destroy();
-            off.Haptic(0.05f, 110f, 0.8f);
-            _sys.Rig.Dominant.Haptic(0.05f, 110f, 0.6f);
+            if (!_quietSeat)
+            {
+                // (Not a quiet seat: one that never left its seat, or one in without its click, felt as fully seated; review 2026-12-05.)
+                off.Haptic(0.05f, 110f, 0.8f);
+                _sys.Rig.Dominant.Haptic(0.05f, 110f, 0.6f);
+            }
             if (_palmed != null)
             {
                 PromotePalmed(off); // the old magazine stays in the hand
@@ -1662,8 +1666,14 @@ namespace RavenfieldVR.Weapons
                     // missing click is how it is noticed before the shot that shakes it out (feature-gap scout, 2026-12-05: it clicked as a
                     // seated one does, and fell out with no warning).
                     _quietSeat = true;
-                    SeatProp(off, prop);
-                    _quietSeat = false;
+                    try
+                    {
+                        SeatProp(off, prop);
+                    }
+                    finally
+                    {
+                        _quietSeat = false;
+                    }
                     off.Haptic(0.015f, 90f, 0.2f);
                     Ammo.MagLoose = true;
                 }
