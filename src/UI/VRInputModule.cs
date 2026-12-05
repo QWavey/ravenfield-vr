@@ -112,6 +112,10 @@ namespace RavenfieldVR.UI
                     Release(null, cancel: true); // the pointer went away (tracking, menu closed): no click
                 }
                 HandlePointerExitAndEnter(_data, null);
+                if (_data != null)
+                {
+                    _data.pointerCurrentRaycast = default(RaycastResult); // (its hover ends with it: HoveredObject kept the button after the menu closed; wave 37)
+                }
                 return;
             }
 

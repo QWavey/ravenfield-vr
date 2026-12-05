@@ -399,7 +399,7 @@ namespace RavenfieldVR.Weapons
                 Vector3 mouth = BeltStartWorld;
                 Bounds b = BoxBounds;
                 // Across the gun, toward the side of the box the mouth is on (the left where it is in the middle: most feed trays).
-                Vector3 across = Rig.DirToWorld(Vector3.Cross(Data.AimAxis, Data.Up));
+                Vector3 across = Rig.DirToWorld(Vector3.Cross(Data.AimAxis, Data.Up).normalized); // (a unit across: Up need not be square to the bore; wave 37)
                 Vector3 local = SeatPose.InverseTransformPoint(mouth) - b.center;
                 Vector3 acrossLocal = SeatPose.InverseTransformDirection(across);
                 if (Vector3.Dot(local, acrossLocal) < -0.005f)
@@ -543,6 +543,7 @@ namespace RavenfieldVR.Weapons
             _beltTakenAt = Time.unscaledTime;
             _beltHanging = false;
             _beltTautTicked = false; // a new pull starts slack (Tasks 431)
+            _beltNearTicked = false; // (and unfelt at the tray yet: the last lay's tick kept the next approach silent; wave 37)
             off.Role = HandRole.Belt;
             if (_belt == null)
             {

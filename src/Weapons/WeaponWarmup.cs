@@ -367,6 +367,7 @@ namespace RavenfieldVR.Weapons
                 float passStarted = Time.realtimeSinceStartup;
                 int analysed = 0, failed = 0;
                 int fittedAtStart = _fitted;
+                int passGeneration = _generation;
                 entries.Clear();
                 if (WeaponManager.instance != null && WeaponManager.instance.allWeapons != null)
                 {
@@ -426,6 +427,10 @@ namespace RavenfieldVR.Weapons
                     {
                         yield return new WaitForSecondsRealtime(1f); // a match that started during the wait above: not now
                     }
+                    if (passGeneration != _generation)
+                    {
+                        break; // (a content reload came while this pass ran: its list is the old one; the pass goes round again with the new; wave 37)
+                    }
                     var result = new StepResult();
                     yield return PrepareInSteps(weapon, entry, result);
                     if (result.Stale)
@@ -443,7 +448,12 @@ namespace RavenfieldVR.Weapons
                         analysed++;
                         Warmed.Add(entry);
                     }
-                    // (Stopped part way because a match started: not marked, its first draw does the rest.)
+                    else
+                    {
+                        // Stopped part way because a match started: not marked, and the pass goes round again once it is over, so it is
+                        // prepared after the match (left, it waited for its first draw in a match, the hitch the warm-up is for; wave 37).
+                        _rescan = true;
+                    }
                 }
                 // (The failures said apart: counted with the ready ones, every weapon failing read "Pre-analysed 0 ... the rest were
                 // ready" in the user's play of the broken overrides build, 2026-10-28.)
