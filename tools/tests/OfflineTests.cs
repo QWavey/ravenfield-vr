@@ -145,6 +145,29 @@ namespace RavenfieldVR.Tests
             CockpitTests(mod);
             VectorSettingTests(mod);
             GunFeelTests(mod);
+            AkimboSizeTests(mod);
+        }
+
+        /// <summary>
+        /// Akimbo pairs (Tasks 455): two copies of one pistol are told by their overall size, not axis by axis. The P220 akimbos' left
+        /// pistol carries a magazine piece the right has not (3.2 against 8.7 cm across) and the pair was refused; a rifle with an
+        /// under-barrel launcher, or a pistol beside a rifle, still is not a pair.
+        /// </summary>
+        private static void AkimboSizeTests(System.Reflection.Assembly mod)
+        {
+            Type pair = mod.GetType("RavenfieldVR.Weapons.AkimboPair");
+            System.Reflection.MethodInfo two = pair?.GetMethod("TwoCopies", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            Check(two != null, "Akimbo: TwoCopies found");
+            if (two == null)
+            {
+                return;
+            }
+            bool T(float ax, float ay, float az, float bx, float by, float bz) =>
+                (bool)two.Invoke(null, new object[] { new UnityEngine.Vector3(ax, ay, az), new UnityEngine.Vector3(bx, by, bz) });
+            Check(T(0.032f, 0.224f, 0.144f, 0.087f, 0.224f, 0.16f), "Akimbo: the P220 akimbos' two pistols are a pair (the left one's extra magazine piece)");
+            Check(T(0.041f, 0.275f, 0.2f, 0.058f, 0.275f, 0.168f), "Akimbo: the Berettas' two pistols are a pair");
+            Check(!T(0.06f, 0.85f, 0.2f, 0.06f, 0.3f, 0.08f), "Akimbo: a rifle and its under-barrel launcher are not");
+            Check(!T(0.04f, 0.22f, 0.14f, 0.07f, 0.9f, 0.25f), "Akimbo: a pistol and a rifle are not");
         }
 
         /// <summary>

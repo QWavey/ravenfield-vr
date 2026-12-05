@@ -179,6 +179,7 @@ namespace RavenfieldVR.Weapons
             // (A scene change: the round is counted already; nothing more to play or make, the magazine's new look least of all; review.)
             _onClick = null;
             _onDone = null;
+            Active.Remove(this); // (a disabled press never finishes: not kept as busy, the open chamber's round would never show; review 1.20.8)
         }
     }
 }

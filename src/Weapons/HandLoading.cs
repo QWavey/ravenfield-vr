@@ -422,6 +422,10 @@ namespace RavenfieldVR.Weapons
                     {
                         Casings.LetGo(c, h.ThrowVelocity(), h.AngularVelocity);
                     }
+                    if (ReferenceEquals(c, _offTop))
+                    {
+                        _offTop = null; // (let go: taken up again at the lips it goes in as any round; review 1.20.8)
+                    }
                     Free(h);
                     continue;
                 }

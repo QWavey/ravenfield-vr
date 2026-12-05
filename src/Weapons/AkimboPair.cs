@@ -241,28 +241,40 @@ namespace RavenfieldVR.Weapons
             Transform m0 = w.configuration.muzzles[0], m1 = w.configuration.muzzles[1];
             if (m0 == null || m1 == null || m0 == m1)
             {
-                Refused(key, "the two muzzles are one, or missing");
+                if (looksPaired)
+                {
+                    Refused(key, "the two muzzles are one, or missing");
+                }
                 return null;
             }
             Transform r0 = TopOf(m0, m1), r1 = TopOf(m1, m0);
             if (r0 == null || r1 == null || r0 == r1)
             {
-                Refused(key, $"no pistol of its own above each muzzle ('{m0.name}', '{m1.name}')");
+                if (looksPaired)
+                {
+                    Refused(key, $"no pistol of its own above each muzzle ('{m0.name}', '{m1.name}')");
+                }
                 return null;
             }
             Bounds b0 = BoundsOf(r0), b1 = BoundsOf(r1);
             if (b0.size.sqrMagnitude < 1e-6f || b1.size.sqrMagnitude < 1e-6f || Vector3.Distance(b0.center, b1.center) < 0.1f)
             {
-                Refused(key, $"'{r0.name}' and '{r1.name}': {(b0.size.sqrMagnitude < 1e-6f || b1.size.sqrMagnitude < 1e-6f ? "one draws nothing" : $"{Vector3.Distance(b0.center, b1.center) * 100f:0} cm apart (10 wanted)")}");
+                if (looksPaired)
+                {
+                    Refused(key, $"'{r0.name}' and '{r1.name}': {(b0.size.sqrMagnitude < 1e-6f || b1.size.sqrMagnitude < 1e-6f ? "one draws nothing" : $"{Vector3.Distance(b0.center, b1.center) * 100f:0} cm apart (10 wanted)")}");
+                }
                 return null;
             }
             // Two copies of one pistol: the same size overall within a third (a rifle with an under-barrel launcher is not, nor a double
             // barrel, 10 cm apart at most). Not axis by axis: the P220 akimbos' left pistol carries a magazine piece the right one has not,
             // 5.5 cm across, and the pair was refused (and the boxes are the world's, turned with the gun as it is drawn; 2026-12-05).
             float size0 = b0.size.magnitude, size1 = b1.size.magnitude;
-            if (Mathf.Abs(size0 - size1) > Mathf.Max(size0, size1) * 0.35f + 0.01f)
+            if (!TwoCopies(b0.size, b1.size))
             {
-                Refused(key, $"'{r0.name}' {size0 * 100f:0} cm and '{r1.name}' {size1 * 100f:0} cm across: not two copies of one pistol");
+                if (looksPaired)
+                {
+                    Refused(key, $"'{r0.name}' {size0 * 100f:0} cm and '{r1.name}' {size1 * 100f:0} cm across: not two copies of one pistol");
+                }
                 return null;
             }
             Vector3 grip = rig.ToWorld(rig.Data.GripPoint);
@@ -271,7 +283,10 @@ namespace RavenfieldVR.Weapons
             Transform rootB = firstHasGrip ? r1 : r0;
             if (rootB == rig.GunBody || rig.GunBody.IsChildOf(rootB))
             {
-                Refused(key, $"the gun body '{rig.GunBody.name}' is in the free hand's pistol '{rootB.name}'");
+                if (looksPaired)
+                {
+                    Refused(key, $"the gun body '{rig.GunBody.name}' is in the free hand's pistol '{rootB.name}'");
+                }
                 return null; // (the gun body inside the free hand's pistol: moving it would take the other along)
             }
             RigidPose gunInv = RigidPose.Of(rig.GunBody).Inverse();
@@ -279,7 +294,10 @@ namespace RavenfieldVR.Weapons
             Vector3 across = Vector3.Cross(rig.Data.Up, rig.Data.AimAxis);
             if (across.sqrMagnitude < 1e-6f || Mathf.Abs(Vector3.Dot(shift.normalized, across.normalized)) < 0.7f)
             {
-                Refused(key, $"the two are not side by side across the gun (shift {shift * 100f} cm)");
+                if (looksPaired)
+                {
+                    Refused(key, $"the two are not side by side across the gun (shift {shift * 100f} cm)");
+                }
                 return null; // (the two side by side across the gun, as a pair is held: not two parts one behind or over the other; review)
             }
             try
@@ -295,6 +313,13 @@ namespace RavenfieldVR.Weapons
 
         /// <summary>A weapon named as a pair of pistols.</summary>
         private static readonly System.Text.RegularExpressions.Regex PairName = new System.Text.RegularExpressions.Regex(@"akimbo|dual|double|双持", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+        /// <summary>Two boxes of the same pistol: their overall sizes within a third (pure: the offline tests check it).</summary>
+        internal static bool TwoCopies(Vector3 size0, Vector3 size1)
+        {
+            float a = size0.magnitude, b = size1.magnitude;
+            return Mathf.Abs(a - b) <= Mathf.Max(a, b) * 0.35f + 0.01f;
+        }
 
         private static void Refused(string key, string why) => Log.InfoOnce("akimbo-no:" + key, $"{key}: not split into two pistols ({why}).");
 
