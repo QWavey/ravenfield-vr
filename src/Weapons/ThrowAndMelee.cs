@@ -22,6 +22,9 @@ namespace RavenfieldVR.Weapons
     {
         private const float PinGrabRadius = 0.07f;
         private const float PinPullDistance = 0.055f;
+        /// <summary>The pulled ring brought this near the pin's hole goes back in (metres), once it was <see cref="PinBackAway"/> away.</summary>
+        private const float PinBackRadius = 0.03f;
+        private const float PinBackAway = 0.08f;
 
         private readonly WeaponSystem _sys;
         private bool _armed;
@@ -41,6 +44,8 @@ namespace RavenfieldVR.Weapons
         private Vector3 _pinAxisLocal;
         private GameObject _ring;
         private VRHand _ringHand;
+        /// <summary>The pulled ring was taken well away from the pin since the pull: only then does bringing it back put it in.</summary>
+        private bool _ringWentAway;
         /// <summary>Grenades put away with their pin pulled: drawn again, the pin is still out (it does not grow back).</summary>
         private readonly HashSet<ThrowableWeapon> _pulledPutAway = new HashSet<ThrowableWeapon>();
 
@@ -608,10 +613,59 @@ namespace RavenfieldVR.Weapons
                     PullPin(_holdingPin ? off : null);
                 }
             }
+            else if (_ringHand != null && _ringHand.Tracked && _ringHand.GrabHeld && _pinRig != null && _pinRig.GunBody != null)
+            {
+                // The ring in the other hand pushed back into its hole: the pin is in again and the grenade safe (H3VR, Boneworks: a pulled
+                // grenade not thrown is made safe so; feature-gap scout, 2026-12-05). Before, only a fresh grenade had its pin back.
+                RigidPose palm = _ringHand.Palm;
+                float d = Vector3.Distance(palm.position + palm.Forward * 0.035f, _pinRig.ToWorld(_pinLocal));
+                if (d > PinBackAway)
+                {
+                    _ringWentAway = true;
+                }
+                else if (_ringWentAway && d < PinBackRadius && !GameContextBlocksThrow())
+                {
+                    PinBackIn();
+                }
+            }
             if (_ringHand != null && (!_ringHand.GrabHeld || !_ringHand.Tracked))
             {
                 DropRing(_ringHand.ThrowVelocity());
             }
+        }
+
+        /// <summary>The pulled pin pushed back in by the hand holding its ring: the grenade is as before the pull.</summary>
+        private void PinBackIn()
+        {
+            VRHand hand = _ringHand;
+            Vector3 at = _pinRig.ToWorld(_pinLocal);
+            _ringHand = null;
+            if (hand.Role == HandRole.Pin)
+            {
+                hand.Role = HandRole.Free;
+            }
+            _pinPulled = false;
+            _holdingPin = false;
+            _ringWentAway = false;
+            if (_modPin != null)
+            {
+                // The grenade's own pin shows on it again; the piece that came away with the hand goes.
+                if (_ring != null)
+                {
+                    Object.Destroy(_ring);
+                    _ring = null;
+                }
+                _modPin.localScale = _modPinScale;
+            }
+            // (A made ring sits in the fuse again: BeforeRender places it there while the pin is in.)
+            if (_pinFor != null)
+            {
+                _pulledPutAway.Remove(_pinFor);
+            }
+            _sys.Sounds.Play(MechSound.PinPull, at, 0.35f);
+            hand.Haptic(0.03f, 160f, 0.45f);
+            _sys.Rig.Dominant.Haptic(0.02f, 140f, 0.3f);
+            Log.InfoOnce("pinback:" + (_pinRig.Data != null ? _pinRig.Data.Key : "?"), "A grenade's pin was pushed back in by hand: the grenade is safe again.");
         }
 
         /// <summary>Pin out: the grenade is ready, the fuse waits for the throw.</summary>
@@ -624,6 +678,7 @@ namespace RavenfieldVR.Weapons
             Vector3 at = PinWorld;
             _pinPulled = true;
             _holdingPin = false;
+            _ringWentAway = false;
             if (_modPin != null)
             {
                 // The piece that comes away is the grenade's own pin; the one on the grenade disappears with it.
