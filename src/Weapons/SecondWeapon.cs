@@ -245,9 +245,15 @@ namespace RavenfieldVR.Weapons
             CycleForTheHand();
             // In either reload mode: the game reloads only its active weapon, so with Assisted reloading an empty second weapon
             // stayed empty for as long as it was held (second-weapon hunt, 2026-10-20 night). This reload is the hand's own.
-            if (held && !_firing && Ammo != null && Ammo.Participates
+            if (held && Ammo != null && Ammo.Participates
                 && !Ammo.Chambered && Ammo.MagRounds == 0 && (Ammo.InfiniteSpare || Ammo.SpareAmmo > 0))
             {
+                // (Held through its last shot: the fire was still on from it, and the reload waited for a fresh pull; it starts now; reload 30.)
+                if (_firing)
+                {
+                    Weapon.StopFire();
+                    _firing = false;
+                }
                 StartReload();
                 return;
             }

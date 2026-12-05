@@ -408,7 +408,9 @@ namespace RavenfieldVR.Net
             Actor a = remote.Actor;
             Vector3 left = a.Position() + Fit(p.Left, p.HeightScale), right = a.Position() + Fit(p.Right, p.HeightScale);
             Vector3 gunAt = a.Position() + Fit(p.Muzzle, p.HeightScale); // (the told muzzle: the model is still where the game drew it on its first frame; review)
-            bool gunLeft = (left - gunAt).sqrMagnitude < (right - gunAt).sqrMagnitude;
+            // (His gun hand as told, when his hands are: the told muzzle is the weapon's first, which is the free hand's pistol when the grip
+            // pistol is the second, and the two pistols were swapped on the other PCs; reload 30.)
+            bool gunLeft = p.Is(LeftHand) || p.Is(RightHand) ? p.Is(GunInLeft) : (left - gunAt).sqrMagnitude < (right - gunAt).sqrMagnitude;
             Vector3 gunHand = gunLeft ? left : right, freeHand = gunLeft ? right : left;
             if (!ReferenceEquals(p.AkimboCopyOf, p.SecondCopy))
             {

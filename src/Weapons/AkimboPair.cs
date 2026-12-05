@@ -195,34 +195,50 @@ namespace RavenfieldVR.Weapons
         {
             Weapon w = held != null ? held.Weapon : null;
             WeaponRig rig = held != null ? held.Rig : null;
-            if (w == null || rig == null || rig.GunBody == null || held.Ammo == null || !held.Ammo.Participates || w.configuration == null
-                || w.configuration.fireFromAllMuzzles || w.configuration.muzzles == null || w.configuration.muzzles.Length != 2
-                || w is ThrowableWeapon || w is MeleeWeapon || held.Ammo.Shared || rig.Data.Action != ActionType.SelfLoading)
+            if (w == null || rig == null || rig.GunBody == null || held.Ammo == null || w.configuration == null || w is ThrowableWeapon || w is MeleeWeapon)
             {
+                return null;
+            }
+            // (Each refusal of a weapon that looks like a pair is said once: the user's akimbo Berettas and P220s were never split, and
+            // nothing said why; 2026-12-05.)
+            bool looksPaired = w.configuration.muzzles != null && w.configuration.muzzles.Length >= 2 || PairName.IsMatch(w.name ?? "") || PairName.IsMatch(rig.Data.Key ?? "");
+            string key = rig.Data.Key;
+            if (!held.Ammo.Participates || w.configuration.fireFromAllMuzzles || w.configuration.muzzles == null || w.configuration.muzzles.Length != 2
+                || held.Ammo.Shared || rig.Data.Action != ActionType.SelfLoading)
+            {
+                if (looksPaired)
+                {
+                    Refused(key, $"muzzles {(w.configuration.muzzles != null ? w.configuration.muzzles.Length : 0)}, fires from all {w.configuration.fireFromAllMuzzles}, "
+                                 + $"counted {held.Ammo.Participates}, a fire mode's shared magazine {held.Ammo.Shared}, action {rig.Data.Action}");
+                }
                 return null;
             }
             Transform m0 = w.configuration.muzzles[0], m1 = w.configuration.muzzles[1];
             if (m0 == null || m1 == null || m0 == m1)
             {
+                Refused(key, "the two muzzles are one, or missing");
                 return null;
             }
             Transform r0 = TopOf(m0, m1), r1 = TopOf(m1, m0);
             if (r0 == null || r1 == null || r0 == r1)
             {
+                Refused(key, $"no pistol of its own above each muzzle ('{m0.name}', '{m1.name}')");
                 return null;
             }
             Bounds b0 = BoundsOf(r0), b1 = BoundsOf(r1);
             if (b0.size.sqrMagnitude < 1e-6f || b1.size.sqrMagnitude < 1e-6f || Vector3.Distance(b0.center, b1.center) < 0.1f)
             {
+                Refused(key, $"'{r0.name}' and '{r1.name}': {(b0.size.sqrMagnitude < 1e-6f || b1.size.sqrMagnitude < 1e-6f ? "one draws nothing" : $"{Vector3.Distance(b0.center, b1.center) * 100f:0} cm apart (10 wanted)")}");
                 return null;
             }
-            for (int k = 0; k < 3; k++)
+            // Two copies of one pistol: the same size overall within a third (a rifle with an under-barrel launcher is not, nor a double
+            // barrel, 10 cm apart at most). Not axis by axis: the P220 akimbos' left pistol carries a magazine piece the right one has not,
+            // 5.5 cm across, and the pair was refused (and the boxes are the world's, turned with the gun as it is drawn; 2026-12-05).
+            float size0 = b0.size.magnitude, size1 = b1.size.magnitude;
+            if (Mathf.Abs(size0 - size1) > Mathf.Max(size0, size1) * 0.35f + 0.01f)
             {
-                float s0 = b0.size[k], s1 = b1.size[k];
-                if (Mathf.Abs(s0 - s1) > Mathf.Max(s0, s1) * 0.35f + 0.01f)
-                {
-                    return null; // (not two copies of one pistol: a rifle with an under-barrel launcher, a double barrel)
-                }
+                Refused(key, $"'{r0.name}' {size0 * 100f:0} cm and '{r1.name}' {size1 * 100f:0} cm across: not two copies of one pistol");
+                return null;
             }
             Vector3 grip = rig.ToWorld(rig.Data.GripPoint);
             bool firstHasGrip = b0.SqrDistance(grip) <= b1.SqrDistance(grip);
@@ -230,6 +246,7 @@ namespace RavenfieldVR.Weapons
             Transform rootB = firstHasGrip ? r1 : r0;
             if (rootB == rig.GunBody || rig.GunBody.IsChildOf(rootB))
             {
+                Refused(key, $"the gun body '{rig.GunBody.name}' is in the free hand's pistol '{rootB.name}'");
                 return null; // (the gun body inside the free hand's pistol: moving it would take the other along)
             }
             RigidPose gunInv = RigidPose.Of(rig.GunBody).Inverse();
@@ -237,6 +254,7 @@ namespace RavenfieldVR.Weapons
             Vector3 across = Vector3.Cross(rig.Data.Up, rig.Data.AimAxis);
             if (across.sqrMagnitude < 1e-6f || Mathf.Abs(Vector3.Dot(shift.normalized, across.normalized)) < 0.7f)
             {
+                Refused(key, $"the two are not side by side across the gun (shift {shift * 100f} cm)");
                 return null; // (the two side by side across the gun, as a pair is held: not two parts one behind or over the other; review)
             }
             try
@@ -249,6 +267,11 @@ namespace RavenfieldVR.Weapons
                 return null;
             }
         }
+
+        /// <summary>A weapon named as a pair of pistols.</summary>
+        private static readonly System.Text.RegularExpressions.Regex PairName = new System.Text.RegularExpressions.Regex(@"akimbo|dual|double|双持", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+        private static void Refused(string key, string why) => Log.InfoOnce("akimbo-no:" + key, $"{key}: not split into two pistols ({why}).");
 
         /// <summary>The highest part above <paramref name="muzzle"/> that does not hold <paramref name="other"/> (its pistol).</summary>
         private static Transform TopOf(Transform muzzle, Transform other)
@@ -296,7 +319,7 @@ namespace RavenfieldVR.Weapons
                 // Hanging beside the first, its magazine out: the free hand pushes one of this gun's magazines into its well by hand.
                 // (Not while the game is paused or a menu is open: no magazine taken from a hand in the menu; akimbo scenario scout.)
                 if (!blocked && !Ammo.MagInserted && off.Held is MagazineProp fresh && fresh.Go != null && fresh.Kind == PropKind.Magazine
-                    && fresh.WeaponKey == Rig.Data.Key && Vector3.Distance(fresh.Go.transform.position, MagWellB) < 0.06f)
+                    && fresh.WeaponKey == Rig.Data.Key && fresh.DistanceTo(MagWellB) < 0.06f) // (measured on the magazine's shape, not its pivot, which some models keep far off it: the push never seated; reload 30)
                 {
                     SeatBFrom(fresh);
                 }
@@ -624,7 +647,9 @@ namespace RavenfieldVR.Weapons
         private void SeatBFrom(MagazineProp prop)
         {
             AmmoState a = _held.Ammo;
-            int rounds = Mathf.Min(prop.Rounds, Ammo.Capacity);
+            // (The chambered round counts in the room without chamber plus one, as AmmoState.InsertMagazine has it; reload 30.)
+            int room = Mathf.Max(0, Ammo.Capacity - (!VRConfig.ChamberPlusOne.Value && Ammo.Chambered ? 1 : 0));
+            int rounds = Mathf.Min(prop.Rounds, room);
             a.ReturnSpare(prop.Rounds - rounds); // (more than one pistol's magazine holds: the rest to the reserve)
             prop.Rounds = 0;
             Ammo.MagInserted = true;
@@ -652,7 +677,9 @@ namespace RavenfieldVR.Weapons
         private void SeatB()
         {
             AmmoState a = _held.Ammo;
-            int rounds = a.InfiniteSpare ? Ammo.Capacity : Mathf.Min(Ammo.Capacity, a.SpareAmmo);
+            // (The chambered round counts in the room without chamber plus one, as AmmoState.InsertMagazine has it; reload 30.)
+            int room = Mathf.Max(0, Ammo.Capacity - (!VRConfig.ChamberPlusOne.Value && Ammo.Chambered ? 1 : 0));
+            int rounds = a.InfiniteSpare ? room : Mathf.Min(room, a.SpareAmmo);
             if (rounds <= 0)
             {
                 // (No reserve to seat: a dull tick and a short buzz so the push at the pouch is felt, not silent. Edge-triggered: once per entry into the pouch. (Tasks 431))

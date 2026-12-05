@@ -67,7 +67,7 @@ namespace RavenfieldVR.Weapons
             prop.AttachPalmed(off);
             _palmed = prop;
             // From the well into the hand over a moment (it was beside the fresh one the next frame).
-            // (Against the rig: kept in the world, it trailed behind the walking player for its 0.18 s; MagazineProp.ToRigSpace.)
+            // (Against the rig: kept in the world, it trailed behind the walking player for its 0.12 s (ReloadInteractions.cs); MagazineProp.ToRigSpace.)
             _palmedFrom = prop.Go != null ? MagazineProp.ToRigSpace(RigidPose.Of(prop.Go.transform)) : default;
             _palmedAt = prop.Go != null ? Time.unscaledTime : -1f;
             _held.Sounds.Play(MechSound.MagOut, SeatPose.position);
@@ -146,8 +146,20 @@ namespace RavenfieldVR.Weapons
         }
         private float _palmedAt = -1f;
 
+        /// <summary>
+        /// The old magazine taken into an open hand as the fresh one seated (let go as it was drawn in, tapped home with the palm, let go
+        /// into a loose seat): kept in the hand a moment (<see cref="PalmGrace"/>) for the grip to close on it, put away at the pouch, else
+        /// dropped. It fell from the hand the moment the fresh one went in, a hand opened to let that one go (the user, 2026-12-05: the
+        /// double magazine reload "sometimes still glitches around").
+        /// </summary>
+        private MagazineProp _graceHeld;
+        private float _graceUntil;
+        private const float PalmGrace = 0.8f;
+
         /// <summary>The fresh magazine is gone from the hand (seated or dropped): the palmed one becomes the one it holds.</summary>
-        private void PromotePalmed(VRHand off)
+        /// <param name="off">The hand that held the fresh one.</param>
+        /// <param name="seated">The fresh one went into the gun: an open hand keeps the old one a moment (<see cref="_graceHeld"/>).</param>
+        private void PromotePalmed(VRHand off, bool seated = false)
         {
             MagazineProp palmed = _palmed;
             _palmed = null;
@@ -160,10 +172,15 @@ namespace RavenfieldVR.Weapons
                 palmed.Despawn(); // (gone with its scene: its rounds back to the reserve, as DropPalmed does; magazine scout, 2026-12-01)
                 return;
             }
-            if (off.Held == null && off.GrabHeld)
+            if (off.Held == null && (off.GrabHeld || seated))
             {
                 palmed.Attach(off);
                 palmed.FollowHand();
+                if (!off.GrabHeld)
+                {
+                    _graceHeld = palmed;
+                    _graceUntil = Time.unscaledTime + PalmGrace;
+                }
             }
             else
             {
@@ -605,7 +622,9 @@ namespace RavenfieldVR.Weapons
             if (prop == null)
             {
                 off.Role = HandRole.Free;
-                if (_palmed != null)
+                // (Not while the fresh one waits at its latch to be tapped home: the old one stays palmed through the tap, which seats the
+                // fresh one and takes the old one into the hand; it fell as the hand opened at the latch.)
+                if (_palmed != null && _almostSeated == null)
                 {
                     PromotePalmed(off);
                 }
@@ -618,8 +637,17 @@ namespace RavenfieldVR.Weapons
             }
             if (!off.GrabHeld)
             {
+                if (ReferenceEquals(prop, _graceHeld) && Time.unscaledTime < _graceUntil && !Stows(off))
+                {
+                    return; // (the old one in the open hand a moment longer: see _graceHeld)
+                }
+                _graceHeld = null;
                 ReleaseProp(off, prop);
                 return;
+            }
+            if (ReferenceEquals(prop, _graceHeld))
+            {
+                _graceHeld = null; // (the hand closed on it: held as any other)
             }
             if (prop.LostByHand)
             {
@@ -1321,6 +1349,7 @@ namespace RavenfieldVR.Weapons
             if (lateral > strikeReach || angle > MaxKickAngle)
             {
                 _kickPushSince = -1f;
+                _kickTicked = false; // (off the line: the next time it is lined up on the old one is felt again; reload 30)
                 return false;
             }
             if (Time.unscaledTime - _seatedAt < 0.4f)
@@ -1542,7 +1571,7 @@ namespace RavenfieldVR.Weapons
             }
             if (_palmed != null)
             {
-                PromotePalmed(off); // the old magazine stays in the hand
+                PromotePalmed(off, seated: true); // the old magazine stays in the hand
             }
         }
 
@@ -1639,7 +1668,11 @@ namespace RavenfieldVR.Weapons
                     return;
                 }
             }
-            if (_palmed != null)
+            // (Let go at its latch to wait for the tap home, a reload half done: the old one stays palmed, see UpdateHeldProp; with
+            // UnderSeatedMagazineFalls the fresh one seats loosely at once and the old one comes into the hand with it.)
+            bool toLatch = prop.OnRail && DetentApplies(prop) && prop.RailDepth >= prop.RailLength - DetentDepth(prop) - 0.002f && AcceptsNow(prop)
+                           && !VRConfig.UnderSeatedMagazineFalls.Value && !(prop.FromSeat && prop.RailDepth >= prop.RailLength - 0.008f);
+            if (_palmed != null && !toLatch)
             {
                 // Letting go drops (or stows) everything the hand holds.
                 MagazineProp palmed = _palmed;

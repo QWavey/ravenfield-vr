@@ -688,7 +688,7 @@ namespace RavenfieldVR.Weapons
             }
             // (Through the mod's own source: on the gun's own it came only sometimes, see WeaponSounds.PlayOwn.)
             PingClips.TryGetValue(Data.Key, out AudioClip ping);
-            if (ping == null || !_held.Sounds.PlayOwnClip(ping, _pingSource))
+            if (ping == null || !VRConfig.ModWeaponSounds.Value || !_held.Sounds.PlayOwnClip(ping, _pingSource)) // (its own ping only with the mod's own sounds on; reload 30)
             {
                 _held.Sounds.Play(MechSound.MagOut, SeatPose.position);
             }
