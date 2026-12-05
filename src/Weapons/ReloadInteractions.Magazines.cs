@@ -326,7 +326,8 @@ namespace RavenfieldVR.Weapons
                     prop.RailPose(SeatPose).ApplyTo(prop.Go.transform);
                 }
                 prop.OnRail = false;
-                prop.Drop(Vector3.zero, Vector3.zero);
+                // (With the gun's speed, the gun hand's: from a moving car it was left behind in the air where the car had been; wave 46 parked.)
+                prop.Drop(_sys.Rig != null && _sys.Rig.Dominant != null ? Vector3.ClampMagnitude(_sys.Rig.Dominant.Velocity, 30f) : Vector3.zero, Vector3.zero);
             }
             else if (prop != null && prop.Go == null && prop.HeldBy == null)
             {

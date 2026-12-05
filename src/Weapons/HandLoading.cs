@@ -86,6 +86,13 @@ namespace RavenfieldVR.Weapons
             {
                 return false;
             }
+            float open = gun.Reload != null ? gun.Reload.OpenFraction : 1f;
+            if (open > 0.05f && open < 0.8f)
+            {
+                // (An action drawn only part of the way: the round went in where the chamber is not drawn open, and looked lost; it waits
+                // for the action to be open all the way. A gun with no moving part of its own reads 0 and loads as before. Wave 46 parked.)
+                return false;
+            }
             if (!ammo.ChamberOpenEmpty || !ammo.ChamberHasRoom)
             {
                 if (gun.ActiveRig.Data.Action == ActionType.ShellFed && ammo.TubeRoom > 0)

@@ -27,6 +27,9 @@ namespace RavenfieldVR.Weapons
         /// <summary>How far the action is open, 0 closed .. 1 fully back.</summary>
         private float Fraction => Mathf.Clamp01(_held.SlideOffset / Travel);
 
+        /// <summary>How far the slide or bolt is drawn back, 0 to 1 (0 for a gun with no moving part of its own).</summary>
+        internal float OpenFraction => Fraction;
+
         /// <summary>Where the hand takes the slide, handle or bolt, moving with it.</summary>
         private Vector3 RackPointWorld => Rig.ToWorld(TurnedWithBolt(RackGun + StrokeDir * (StrokeLength * ((_held.BoltLockedAlone || _held.KnobLockedAlone || _held.HandleLockedAlone) && !_racking ? 0f : Fraction))));
 

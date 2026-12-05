@@ -72,6 +72,9 @@ namespace RavenfieldVR.Weapons
         /// Picked up again it came back shut and ready to fire, without the bolt ever pushed home, the case gone (reload scout, 2026-11-12).
         /// </summary>
         public bool BoltOpen, SpentInChamber;
+
+        /// <summary>A round put into the open chamber by hand, the bolt still open: drawn there again when taken up (wave 46 parked).</summary>
+        public bool ChamberedOpen;
         public float BoltLeftAt;
         /// <summary>Radius from the root that holds every collider (rotation-invariant), so a far drop is skipped whole.</summary>
         public float Reach;

@@ -298,6 +298,8 @@ namespace RavenfieldVR.Weapons
                 }
                 state.BoltOpen = d.BoltOpen;
                 state.BoltLeftAt = d.BoltLeftAt;
+                // (Its round put in by hand drawn in the open chamber again: it was hidden until the bolt was worked; wave 46 parked.)
+                state.ChamberedOpen = d.ChamberedOpen && state.Chambered;
                 state.Sync();
             }
             if (state != null && d.SlideHome && !d.SlideBack && state.SlideLocked)
@@ -329,6 +331,7 @@ namespace RavenfieldVR.Weapons
             d.BoltOpen = st != null && st.Participates && st.BoltOpen;
             d.BoltLeftAt = st != null ? st.BoltLeftAt : 0f;
             d.SpentInChamber = st != null && st.Participates && st.SpentInChamber;
+            d.ChamberedOpen = d.BoltOpen && st.Chambered && st.ChamberedOpen;
         }
 
         /// <summary>
