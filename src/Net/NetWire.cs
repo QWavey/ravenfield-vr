@@ -131,7 +131,7 @@ namespace RavenfieldVR.Net
         {
             float x = q.x, y = q.y, z = q.z, w = q.w;
             float n = (float)Math.Sqrt(x * x + y * y + z * z + w * w);
-            if (n < 1e-6f)
+            if (!(n >= 1e-6f) || float.IsInfinity(n)) // (a NaN or infinite one packed into wrong bits: identity for it too; wave 39)
             {
                 x = y = z = 0f;
                 w = 1f;

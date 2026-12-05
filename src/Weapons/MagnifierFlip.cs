@@ -282,7 +282,7 @@ namespace RavenfieldVR.Weapons
         private static Transform Find(Weapon weapon, WeaponRig rig)
         {
             Transform root = weapon.transform;
-            Transform scope = weapon.configuration.scopeAimObject != null ? weapon.configuration.scopeAimObject.transform : null;
+            Transform scope = weapon.configuration != null && weapon.configuration.scopeAimObject != null ? weapon.configuration.scopeAimObject.transform : null; // (none on a modded gun: it threw every frame; wave 39)
             Transform best = null;
             int bestDepth = int.MaxValue;
             foreach (Transform t in root.GetComponentsInChildren<Transform>(true))

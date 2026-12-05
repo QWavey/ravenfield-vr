@@ -352,7 +352,15 @@ namespace RavenfieldVR.Weapons
                 list = new List<Casings.Case>();
                 Palms[h] = list;
             }
-            list.RemoveAll(p => p == null || p.Go == null || !p.Go.activeSelf || !p.Held || !p.Palmed || !ReferenceEquals(p.Holder, h));
+            for (int i = list.Count - 1; i >= 0; i--)
+            {
+                // (A loop, not RemoveAll with a lambda holding the hand: that made a closure each frame a round was held; review 1.20.10.)
+                Casings.Case p = list[i];
+                if (p == null || p.Go == null || !p.Go.activeSelf || !p.Held || !p.Palmed || !ReferenceEquals(p.Holder, h))
+                {
+                    list.RemoveAt(i);
+                }
+            }
             return list;
         }
 
@@ -662,7 +670,10 @@ namespace RavenfieldVR.Weapons
                 }
                 if (!h.GrabHeld || !Enabled && !ChamberEnabled)
                 {
-                    bool atPouch = sys.Zones.InPouch(h.Palm.position) && !sys.Zones.HolsterNearerThanPouch(h.Palm.position, -1) && h.BodyGestureVelocity().magnitude < 1.2f; // (the holster's tie-break, as every pouch test; zones scout)
+                    // (The drawn gun's own holster, empty with the gun in the other hand, left out of the tie-break as the magazine's stow does:
+                    // a round let go between the two fell to the ground; review 1.20.10.)
+                    int drawnSlot = sys.Held != null && sys.Held.Weapon != null && sys.Held.Weapon.user != null ? sys.Held.Weapon.user.activeWeaponSlot : -1;
+                    bool atPouch = sys.Zones.InPouch(h.Palm.position) && !sys.Zones.HolsterNearerThanPouch(h.Palm.position, drawnSlot) && h.BodyGestureVelocity().magnitude < 1.2f; // (the holster's tie-break, as every pouch test; zones scout)
                     bool back = LetGoOne(sys, h, c, atPouch, Vector3.zero);
                     // The palmed ones with it: into the pouch all, or falling from the opened hand a little apart.
                     List<Casings.Case> palm = PalmOf(h);

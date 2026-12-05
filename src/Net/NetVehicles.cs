@@ -482,8 +482,8 @@ namespace RavenfieldVR.Net
                 bool moving = given != null && !given.isKinematic;
                 s.Pos = s.V.transform.position;
                 s.Rot = s.V.transform.rotation;
-                s.Vel = moving ? given.velocity : Vector3.zero;
-                s.AngVel = moving ? given.angularVelocity : Vector3.zero;
+                s.Vel = moving && Finite(given.velocity) ? given.velocity : Vector3.zero; // (a NaN carried on put it at NaN; review 1.20.10)
+                s.AngVel = moving && Finite(given.angularVelocity) ? given.angularVelocity : Vector3.zero;
                 s.Heard = Time.unscaledTime;
                 s.Offset = Vector3.zero;
                 s.TurnOffset = Quaternion.identity;
@@ -499,7 +499,7 @@ namespace RavenfieldVR.Net
                 Rigidbody rb = s.V != null ? s.V.rigidbody : null;
                 Out.Vector(s.V != null ? s.V.transform.position : s.Pos);
                 Out.Rotation(s.V != null ? s.V.transform.rotation : s.Rot);
-                Out.SmallVector(rb != null && !rb.isKinematic ? rb.velocity : s.Vel);
+                Out.SmallVector(rb != null && !rb.isKinematic && Finite(rb.velocity) ? rb.velocity : s.Vel); // (a NaN made the receiver drop the whole word: the vehicle had no owner; review 1.20.10)
                 session.Send(NetGame.VehicleOwner, Out, true);
             }
         }

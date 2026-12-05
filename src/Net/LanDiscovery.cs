@@ -170,7 +170,7 @@ namespace RavenfieldVR.Net
                 }
                 _listener = listener;
             }
-            for (int i = 0; i < 32 && _listener.Available > 0; i++)
+            for (int i = 0; i < 32 && _listener.Client.Poll(0, SelectMode.SelectRead); i++) // (Poll, not Available: an empty beacon stalled the list; wave 39)
             {
                 var from = new IPEndPoint(IPAddress.Any, 0);
                 byte[] data = _listener.Receive(ref from);

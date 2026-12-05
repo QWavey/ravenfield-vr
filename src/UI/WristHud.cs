@@ -127,6 +127,14 @@ namespace RavenfieldVR.UI
             {
                 _go.SetActive(visible);
             }
+            if (alive && actor != null)
+            {
+                // Once as HP first falls to 30 or below the off wrist ticks, looked at or not; re-armed above 30 (healed or respawned) (Tasks 431).
+                // (Below the hidden wrist's return it ticked only while the wrist was looked at, when the number is there to read; wave 39.)
+                float hpNow = Mathf.Max(0f, actor.health);
+                if (hpNow > 30f) { _lowHpTicked = false; }
+                else if (!_lowHpTicked) { _lowHpTicked = true; off.Haptic(0.05f, 60f, 0.4f); }
+            }
             if (!visible || actor == null)
             {
                 _wasVisible = false; // so it is refit once when it next shows
@@ -153,9 +161,6 @@ namespace RavenfieldVR.UI
             string counter = a != null ? a.CounterText() : null;
             int spare = a == null ? -2 : a.ShownSpare;
             int hpWhole = Mathf.RoundToInt(hp);
-            // Once as HP first falls to 30 or below the off wrist ticks; re-armed above 30 (healed or respawned) (Tasks 431).
-            if (hp > 30f) { _lowHpTicked = false; }
-            else if (!_lowHpTicked) { _lowHpTicked = true; off.Haptic(0.05f, 60f, 0.4f); }
             bool becameVisible = !_wasVisible;
             _wasVisible = true;
             // The frame rate's share on time (task 336): changes every few seconds at most.

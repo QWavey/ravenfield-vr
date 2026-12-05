@@ -156,7 +156,9 @@ namespace RavenfieldVR.Net
                 int length;
                 try
                 {
-                    if (_socket.Available <= 0)
+                    // (Asked by Poll, not Available: an empty datagram at the queue's head reads 0 there, the loop stopped before it, and
+                    // nothing after it was read again; one empty packet stalled the line; wave 39.)
+                    if (!_socket.Poll(0, SelectMode.SelectRead))
                     {
                         break;
                     }
