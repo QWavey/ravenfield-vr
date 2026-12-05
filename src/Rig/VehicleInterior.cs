@@ -897,14 +897,17 @@ namespace RavenfieldVR.Rig
                 GraphicsPresets.InCabin(false); // (switched off in the cabin: at once; on again: the next cabin)
             }
             Actor actor = GameContext.PlayerActor;
-            Seat raw = actor != null && !actor.dead && actor.IsSeated() ? actor.seat : null;
+            // Killed in the seat: its cabin stays for the view's hold there (VRRig.DeathHoldSeat), drawn only. Torn down at once, the eyes held
+            // at the seat saw out through the hull for its 1.4 s (wave 31).
+            Seat held = actor != null && actor.dead && _rig != null ? _rig.DeathHoldSeat : null;
+            Seat raw = actor != null && !actor.dead && actor.IsSeated() ? actor.seat : held;
             // (Once a seat has its inside it keeps it until the seat changes: looked at again, the eyes crossing a part's box edge as the
             // turret turned tore it down and built it again, twice a second.)
             if (!ReferenceEquals(raw, _lastSeat))
             {
                 // (Judged 0.3 s after the seat is taken: in its first frame the eyes are still where they were, and the APC driver's view,
                 // 2 m over his seat, was judged from inside the hull and kept so.)
-                if (_lastSeat != null && raw == null && _hatchFrames <= 0 && _rig != null)
+                if (_lastSeat != null && raw == null && _hatchFrames <= 0 && _rig != null && actor != null && !actor.dead) // (not the end of a death in it: wave 31)
                 {
                     // A seat left by the game's Use button (the hatch buzzed already): one dull tick in each tracked hand (Tasks 431).
                     foreach (VRHand exitHand in _rig.Hands)
@@ -968,6 +971,11 @@ namespace RavenfieldVR.Rig
                 {
                     Build();
                 }
+            }
+            if ((object)held != null)
+            {
+                ReleaseHands(); // (a dead player's cabin works nothing: drawn for the hold only)
+                return;
             }
             if (GameContext.GameMenuOpen || GameManager.IsPaused())
             {

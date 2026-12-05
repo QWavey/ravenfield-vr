@@ -330,7 +330,9 @@ namespace RavenfieldVR.Weapons
                     EyeDirection = d.EyeDirection,
                     Name = modes[i].name ?? "",
                     Fov = modes[i].overrideFov ? modes[i].fov : w.configuration.aimFov,
-                    Magnified = (modes[i].overrideFov ? modes[i].fov : w.configuration.aimFov) > 0.5f && (modes[i].overrideFov ? modes[i].fov : w.configuration.aimFov) < 32f
+                    // (Under 40 degrees, as the lens counts a mode magnified (VRScope.MagnifiedMode): at 32 a 1.5-1.9x magnifier had a lens and
+                    // no line of its own, and the lens sat on the red dot's line; wave 31.)
+                    Magnified = (modes[i].overrideFov ? modes[i].fov : w.configuration.aimFov) > 0.5f && (modes[i].overrideFov ? modes[i].fov : w.configuration.aimFov) < 40f
                 };
                 RigidPose? pose = sampler.AimModes != null && i < sampler.AimModes.Length ? sampler.AimModes[i] : null;
                 if (i > 0 && haveEye && pose.HasValue)

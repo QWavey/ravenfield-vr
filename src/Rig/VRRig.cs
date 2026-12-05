@@ -82,6 +82,12 @@ namespace RavenfieldVR.Rig
         private object _anchorKey;
         private RigidPose _neutralHead = RigidPose.Identity;
         private Seat _aliveSeat;
+
+        /// <summary>
+        /// The seat the view is held at for a moment after a death in it (DeathHold), while it stands: its cabin and inside walls stay drawn
+        /// meanwhile (VehicleInterior, HullInside); null otherwise.
+        /// </summary>
+        internal Seat DeathHoldSeat => ReferenceEquals(_anchorKey, DeathHold) && _aliveSeat != null ? _aliveSeat : null;
         /// <summary>The view's anchor in the seat as it last was (held when killed there).</summary>
         private RigidPose _lastSeatAnchor = RigidPose.Identity;
         private bool _hasSeatAnchor => _lastSeatAnchor.position != Vector3.zero;

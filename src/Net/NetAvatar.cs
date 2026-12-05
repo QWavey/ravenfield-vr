@@ -275,6 +275,10 @@ namespace RavenfieldVR.Net
                 return;
             }
             VRHand left = sys.Rig.Hand(Input.Hand.Left), right = sys.Rig.Hand(Input.Hand.Right);
+            if (left == null || right == null)
+            {
+                return; // (a rig still being made: net review)
+            }
             float toLeft = (at - left.Palm.position).sqrMagnitude, toRight = (at - right.Palm.position).sqrMagnitude;
             if (Mathf.Min(toLeft, toRight) > 1f)
             {
@@ -293,7 +297,7 @@ namespace RavenfieldVR.Net
             Actor a = remote.Actor;
             Weapons.WeaponSystem sys = Weapons.WeaponSystem.Instance;
             int kind = told & 0x1F;
-            if (a == null || a.dead || sys == null || sys.Sounds == null || kind >= MechSoundKinds)
+            if (a == null || a.dead || a.fallenOver || sys == null || sys.Sounds == null || kind >= MechSoundKinds) // (fallen: his hands are not where told; net review)
             {
                 return;
             }
@@ -768,35 +772,43 @@ namespace RavenfieldVR.Net
             }
             p.HeadHeight = r.Remaining >= 2 ? r.UShort() / 100f : 0f;
             p.SecondMagOut = r.Remaining >= 1 && (r.Byte() & 1) != 0;
-            if (r.Remaining >= 4)
+            byte mechCount = 0, mech0 = 0, mech1 = 0, mech2 = 0;
+            bool mechTold = r.Remaining >= 4;
+            if (mechTold)
             {
-                byte count = r.Byte();
-                byte e0 = r.Byte(), e1 = r.Byte(), e2 = r.Byte();
-                int delta = (byte)(count - p.MechCount);
+                mechCount = r.Byte();
+                mech0 = r.Byte();
+                mech1 = r.Byte();
+                mech2 = r.Byte();
+            }
+            // (Held to what an arm can do: a broken or made-up message does not throw a hand a kilometre off.)
+            p.Left = Vector3.ClampMagnitude(p.Left, 3f);
+            p.Right = Vector3.ClampMagnitude(p.Right, 3f);
+            p.Muzzle = Vector3.ClampMagnitude(p.Muzzle, 4f);
+            if (mechTold)
+            {
+                // His hands' mechanical sounds (OnMechSound), at the hands held to an arm's reach above (net review).
+                int delta = (byte)(mechCount - p.MechCount);
                 if (p.MechCountKnown && delta >= 1 && delta <= 127)
                 {
                     // Oldest first, at most the three told (more since the last packet: the rest are lost; only a count ahead plays, as his shots).
                     int n = Mathf.Min(delta, 3);
                     if (n >= 3)
                     {
-                        MechSoundAt(remote, p, e2);
+                        MechSoundAt(remote, p, mech2);
                     }
                     if (n >= 2)
                     {
-                        MechSoundAt(remote, p, e1);
+                        MechSoundAt(remote, p, mech1);
                     }
-                    MechSoundAt(remote, p, e0);
+                    MechSoundAt(remote, p, mech0);
                 }
                 if (!p.MechCountKnown || delta >= 1 && delta <= 127)
                 {
-                    p.MechCount = count;
+                    p.MechCount = mechCount;
                 }
                 p.MechCountKnown = true;
             }
-            // (Held to what an arm can do: a broken or made-up message does not throw a hand a kilometre off.)
-            p.Left = Vector3.ClampMagnitude(p.Left, 3f);
-            p.Right = Vector3.ClampMagnitude(p.Right, 3f);
-            p.Muzzle = Vector3.ClampMagnitude(p.Muzzle, 4f);
             if (p.SecondSlot != slotBefore)
             {
                 // (The hip copies follow the free hand's gun at once: on the 0.5 s upkeep alone the gun showed twice, at the hip and in

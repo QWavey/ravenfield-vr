@@ -32,7 +32,8 @@ namespace RavenfieldVR.Rig
         public void Update()
         {
             Actor actor = GameContext.PlayerActor;
-            Seat seat = actor != null && !actor.dead && actor.IsSeated() ? actor.seat : null;
+            Seat seat = actor != null && !actor.dead && actor.IsSeated() ? actor.seat
+                : actor != null && actor.dead && VRRig.Instance != null ? VRRig.Instance.DeathHoldSeat : null; // (the hull's inside kept for the death hold at the seat, as the cabin; wave 31)
             // (Looked at on a seat change and twice a second after: the eyes settle into the seat a moment after it is taken.)
             if (!ReferenceEquals(seat, _lastSeat))
             {

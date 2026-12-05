@@ -356,11 +356,6 @@ namespace RavenfieldVR.Weapons
             return list;
         }
 
-        /// <summary>
-        /// The trigger of a hand holding a live round: one more of the same into its palm. At the pouch with a magazine of its weapon in
-        /// the other hand (as <see cref="RoundFromPouch"/> gives them, without end): as many as the magazine still takes; else a live round
-        /// of its weapon lying within the fingers' reach. True when the press was this.
-        /// </summary>
         /// <summary>The pouch with a magazine of the round's weapon in the other hand, where <see cref="PalmMore"/> takes from it: that magazine, else null.</summary>
         private static MagazineProp PouchFor(WeaponSystem sys, VRHand h, Casings.Case front)
         {
@@ -384,6 +379,11 @@ namespace RavenfieldVR.Weapons
             return PalmOf(h).Count < PalmRoom(radius) && Casings.HasLying(PinchPoint(h), TakeReach, front.Key);
         }
 
+        /// <summary>
+        /// The trigger of a hand holding a live round: one more of the same into its palm. At the pouch with a magazine of its weapon in
+        /// the other hand (as <see cref="RoundFromPouch"/> gives them, without end): as many as the magazine still takes; else a live round
+        /// of its weapon lying within the fingers' reach. True when the press was this.
+        /// </summary>
         private static bool PalmMore(WeaponSystem sys, VRHand h, Casings.Case front)
         {
             List<Casings.Case> palm = PalmOf(h);
