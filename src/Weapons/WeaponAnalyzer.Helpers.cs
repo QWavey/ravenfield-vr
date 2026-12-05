@@ -53,6 +53,22 @@ namespace RavenfieldVR.Weapons
                 }
             }
             d.LockOnEmpty = d.Action == ActionType.SelfLoading && (d.SlidePath != null || d.Handgun);
+            if (d.Action == ActionType.SelfLoading && !d.Handgun)
+            {
+                if (AkPattern.IsMatch(d.Key ?? ""))
+                {
+                    // An AK-pattern rifle has no bolt hold-open: the last round fired, the bolt goes home on the empty chamber and is racked
+                    // after the new magazine (the AK-105 locked open; gun pass, 2026-12-05).
+                    d.LockOnEmpty = false;
+                    d.Notes += "AK pattern: no bolt hold-open on empty ";
+                }
+                else if (d.SlidePath == null && ArPattern.IsMatch(d.Key ?? ""))
+                {
+                    // An AR's bolt catch holds its bolt open on empty even when no part of it was found to move (the MWII M4s' virtual handle
+                    // never locked: the release button had nothing to do; gun pass, 2026-12-05).
+                    d.LockOnEmpty = true;
+                }
+            }
             // (A Garand classed Manual too: every Manual gun cycles by hand in the analysis, so "Manual && !CyclesByHand" never
             // held; 255.B4-3.)
             if (d.MagazinePath != null && !d.Handgun && EnBlocName.IsMatch(d.Key ?? "") && (d.Action == ActionType.SelfLoading || d.Action == ActionType.Manual))
@@ -179,6 +195,9 @@ namespace RavenfieldVR.Weapons
         /// <summary>Named like a slide but not one: a catch, release, stop, button, selector, safety, carry handle, sling.</summary>
         private static readonly Regex NotSlideName = new Regex(@"release|catch|stop|button|latch|selector|safety|switch|carry ?handle|sling|scope|sight|optic|reticle|保险", RegexOptions.IgnoreCase); // (a "Bolt action scope" was taken for the bolt by name; analyzer scout)
         private static readonly Regex StrongSlideName = new Regex(@"slide|bolt|carrier|schlitten|verschluss|culasse|corredera|cerrojo|затвор|枪机|套筒", RegexOptions.IgnoreCase);
+
+        /// <summary>An AK-pattern rifle by its name (AK-74M, AK-105, AK-12, the RK-44, the AS Val): no bolt hold-open on empty. Not "akimbo".</summary>
+        private static readonly Regex AkPattern = new Regex(@"(^|[^a-z])ak(-?\d|m|s|$|[^a-z])|as ?val", RegexOptions.IgnoreCase);
 
         /// <summary>
         /// The slide by its name when no motion found it: never a bolt catch, a bolt release, a magazine-release lever or a
