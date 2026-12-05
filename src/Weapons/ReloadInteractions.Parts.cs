@@ -37,13 +37,18 @@ namespace RavenfieldVR.Weapons
                 // (Each out of its own barrel: both came out of the chamber last loaded, one shell's place; the DOUBLE-BARREL in the gun
                 // pass, 2026-12-05.)
                 int chambers = Mathf.Max(1, Data.ChamberShellRest.Count);
+                // (Out of the chambers that are drawn emptied: the drawn chambers empty from the last full one down (HeldWeapon.ApplyChamberShells),
+                // and a revolver's cases fell from its first chambers while its last ones were drawn empty, a case out of a chamber still
+                // showing a round; gun pass 2. With no chambers drawn, by turns as before.)
+                int[] leaving = LeavingChambers(spent + live);
                 for (int i = 0; i < spent; i++)
                 {
-                    Casings.Drop(_held, 1, ChamberSeat(i % chambers).position);
+                    Casings.Drop(_held, 1, ChamberSeat(i < leaving.Length ? leaving[i] : i % chambers).position);
                 }
                 for (int i = 0; i < live; i++)
                 {
-                    Casings.Drop(_held, 1, ChamberSeat((spent + i) % chambers).position, live: true);
+                    int k = spent + i;
+                    Casings.Drop(_held, 1, ChamberSeat(k < leaving.Length ? leaving[k] : k % chambers).position, live: true);
                 }
                 // (A revolver's crane swung out: a firmer, longer buzz than a break action's latch; Tasks 430.)
                 dom.Haptic(Data.Hinge == HingeKind.Cylinder ? 0.07f : 0.04f, 90f, Data.Hinge == HingeKind.Cylinder ? 0.8f : 0.6f);

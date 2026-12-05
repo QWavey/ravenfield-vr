@@ -400,6 +400,30 @@ namespace RavenfieldVR.Weapons
         /// <summary>Which chamber the shell in the hand goes into (0 but on a break action of two or more).</summary>
         private int _seatChamber;
 
+        /// <summary>
+        /// The drawn chambers <paramref name="count"/> rounds leave on opening: the full ones from the last down, as the drawn chambers are
+        /// emptied (HeldWeapon.ApplyChamberShells). Fewer (none) when the gun draws fewer full chambers.
+        /// </summary>
+        private int[] LeavingChambers(int count)
+        {
+            bool[] full = _held.ChamberFull;
+            int n = 0;
+            for (int i = full.Length - 1; i >= 0 && n < count; i--)
+            {
+                n += full[i] ? 1 : 0;
+            }
+            var leaving = new int[n];
+            int k = 0;
+            for (int i = full.Length - 1; i >= 0 && k < n; i--)
+            {
+                if (full[i])
+                {
+                    leaving[k++] = i;
+                }
+            }
+            return leaving;
+        }
+
         /// <summary>The empty chamber nearest <paramref name="at"/> (world), or 0 when none is empty or the gun has one.</summary>
         private int NearestEmptyChamber(Vector3 at)
         {
