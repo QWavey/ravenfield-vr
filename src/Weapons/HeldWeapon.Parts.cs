@@ -551,7 +551,7 @@ namespace RavenfieldVR.Weapons
 
         /// <summary>A single round's name (a chamber round modelled on the bolt), as the analyzer's RoundName.</summary>
         private static readonly System.Text.RegularExpressions.Regex BoltRoundName = new System.Text.RegularExpressions.Regex(
-            @"\b(bullets?|rounds?|cartridges?|shells?|ammo)\b|子弹|弹头", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            @"\b(bullets?|rounds?|cartridges?|casings?|shells?|ammo)\b|子弹|弹头|弹壳", System.Text.RegularExpressions.RegexOptions.IgnoreCase); // (弹壳 and casing as the analyzer's: the BRN180s' case on the bolt rode back drawn with nothing chambered; gun pass 2)
 
         private List<Renderer> _boltRounds;
         private bool _boltRoundsHidden;

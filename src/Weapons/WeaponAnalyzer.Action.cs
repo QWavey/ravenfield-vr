@@ -982,7 +982,9 @@ namespace RavenfieldVR.Weapons
             }
             int hi = index[hinge];
             d.HingePath = WeaponRig.PathOf(root, hinge);
-            d.SeatOnHinge = mag != null && mag.IsChildOf(hinge);
+            // (A revolver's seat swings out with its cylinder: its rounds go into the open cylinder, not the empty frame where it was; the
+            // .357 CONDOR's speedloader part is not in the crane; gun pass 2.)
+            d.SeatOnHinge = mag != null && mag.IsChildOf(hinge) || d.Hinge == HingeKind.Cylinder;
             d.HingeAxis = sampler.ReloadRotAxis[hi].normalized;
             d.HingePivot = sampler.RelIdle[hi].position;
             if (CranePin(sampler, hi, d.HingeAxis, out Vector3 pin))
