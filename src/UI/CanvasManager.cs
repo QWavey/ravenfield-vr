@@ -571,7 +571,8 @@ namespace RavenfieldVR.UI
                     float width = 2f * d * Mathf.Tan(hfov * 0.5f * Mathf.Deg2Rad);
                     // (At least 1 wide: a canvas measured from a minimised window's zero screen size scaled to infinity, NaN below it.)
                     float scale = width / Mathf.Max(1f, t.Size.x);
-                    float depth = d - 0.001f * d / distance * Mathf.Clamp(t.Order, -100, 100);
+                    // (A HUD distance of 0 written in the config file divided by zero here: the HUD went to a non-finite place; round 10 scout.)
+                    float depth = d - 0.001f * d / Mathf.Max(0.01f, distance) * Mathf.Clamp(t.Order, -100, 100);
                     t.Rect.SetPositionAndRotation(hud.position + hud.Forward * depth, hud.rotation);
                     SetScale(t.Rect, Vector3.one * scale);
                 }
