@@ -173,7 +173,7 @@ namespace RavenfieldVR.Weapons
                 {
                     if (AkimboPair.Current != null)
                     {
-                        Log.Guard("Akimbo.Update", AkimboPair.Current.Update); // (before the gun's: its free hand is taken first)
+                        Log.Guard("Akimbo.Update", () => AkimboPair.Current.Update()); // (a lambda reading nothing local is made once; the method group made a delegate each frame: wave 34) // (before the gun's: its free hand is taken first)
                     }
                     Held.Update();
                     if (Held != null && Held.Rig.Data.Action == ActionType.Throwable)
@@ -589,7 +589,7 @@ namespace RavenfieldVR.Weapons
                 Held.BeforeRender();
                 if (AkimboPair.Current != null)
                 {
-                    Log.Guard("Akimbo.BeforeRender", AkimboPair.Current.BeforeRender); // (after the gun is drawn: its second pistol in the free hand)
+                    Log.Guard("Akimbo.BeforeRender", () => AkimboPair.Current.BeforeRender()); // (made once, as above: wave 34) // (after the gun is drawn: its second pistol in the free hand)
                 }
                 if (part)
                 {

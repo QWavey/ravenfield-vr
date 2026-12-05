@@ -409,7 +409,7 @@ namespace RavenfieldVR.Weapons
         /// <summary>Configured muzzle, else a muzzle-like name, else null (caller picks a geometric muzzle).</summary>
         private static Transform FindMuzzle(Weapon w, HashSet<Transform> armRelated, out string method)
         {
-            Transform[] muzzles = w.configuration.muzzles;
+            Transform[] muzzles = w.configuration != null ? w.configuration.muzzles : null; // (none: by name or the root; the fallback called this too, unguarded: wave 34)
             if (muzzles != null)
             {
                 foreach (Transform m in muzzles)
@@ -695,7 +695,7 @@ namespace RavenfieldVR.Weapons
                 {
                     d.AimAxis = gunIdle.InverseTransformDirection(muzzleIdle.Forward).normalized;
                 }
-                if (d.AimAxis.sqrMagnitude < 0.5f)
+                if (!(d.AimAxis.sqrMagnitude >= 0.5f)) // (a NaN axis from a degenerate transform passed "< 0.5" and was kept: wave 34)
                 {
                     d.AimAxis = Vector3.forward;
                 }

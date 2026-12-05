@@ -293,6 +293,12 @@ namespace RavenfieldVR.Input
             {
                 _useHeldThroughSwap = true;
             }
+            if ((onPanel || SupportTriggerOwned) && VRInput.GetHeld(DigitalAction.Use, off))
+            {
+                // A trigger held on a panel, or while a gun part or a handful of rounds owns it, is no Use once that ends: let go first, as
+                // the fire trigger is. It went on as a fresh press: a pickup or a vehicle entered nobody asked for (wave 34).
+                _useHeldThroughSwap = true;
+            }
             Set(KeyBinds.Use, !onPanel && (actor.IsSeated() ? hatch || HeldToLeaveSeat(actor) : VRInput.GetHeld(DigitalAction.Use, off) && !SupportTriggerOwned && !_useHeldThroughSwap));
             // (Next weapon, squad and countermeasures with the laser on a panel: its stick or trackpad click switched the weapon behind
             // it, started an order or fired the countermeasures; round-7 scout.)

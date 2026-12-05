@@ -511,11 +511,7 @@ namespace RavenfieldVR.Core
                 "The wrist display also shows how many frames of the last few seconds kept the headset's rate: under about 90%, " +
                 "SteamVR fills in frames and moving things ghost; pick a lower graphics preset.");
             LaserColor = cfg.Bind("UI", "LaserColor", DefaultLaserColor, "Menu laser colour (hex).");
-            // The amber default a config file kept from before the UI turned blue (user, 2026-11-04); a colour picked by hand stays.
-            if (string.Equals(LaserColor.Value, "#E8B44A", StringComparison.OrdinalIgnoreCase))
-            {
-                LaserColor.Value = DefaultLaserColor;
-            }
+            // (The amber default a file kept from before the UI turned blue is moved once, by settings revision 8 in Migrate.)
             ShowAdvanced = cfg.Bind("UI", "ShowAdvanced", false,
                 "Show the settings panel's advanced tabs (controls, gear, view, speed) when the game starts. Off: only the settings that matter most, the rest stay here in this file.");
             WorldCollision = cfg.Bind("Weapons", "WeaponWorldCollision", true,
@@ -636,6 +632,16 @@ namespace RavenfieldVR.Core
                 }
                 MagSlapReleasesSlide.Value = false;
                 revision.Value = 7;
+            }
+            if (revision.Value < 8)
+            {
+                // The amber laser default a file kept from before the UI turned blue (user, 2026-11-04), moved once: on every start, the same
+                // amber typed back in by hand was blue again after each restart (wave 34).
+                if (string.Equals(LaserColor.Value, "#E8B44A", StringComparison.OrdinalIgnoreCase))
+                {
+                    LaserColor.Value = DefaultLaserColor;
+                }
+                revision.Value = 8;
             }
         }
 

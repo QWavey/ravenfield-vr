@@ -1716,7 +1716,11 @@ namespace RavenfieldVR.Weapons
         /// <summary>Let go at the pouch, gently: stowed. Flicked away from the hip it flies.</summary>
         // Gentle against the body: running, the hand's world speed is the running speed, and a magazine put back while
         // moving was thrown off the hip instead of stowed.
-        private bool Stows(VRHand off) => _sys.Zones.InPouch(off.Palm.position) && !_sys.Zones.HolsterNearerThanPouch(off.Palm.position, -1) && off.BodyGestureVelocity().magnitude < 1.2f;
+        // (The drawn gun's own holster, empty with the gun in the hand, not counted, as the reload's pouch test leaves it out: a magazine let go
+        // between it and the pouch fell to the ground with its rounds; wave 34.)
+        private bool Stows(VRHand off) => _sys.Zones.InPouch(off.Palm.position)
+                                          && !_sys.Zones.HolsterNearerThanPouch(off.Palm.position, _held.Weapon.user != null ? _held.Weapon.user.activeWeaponSlot : -1)
+                                          && off.BodyGestureVelocity().magnitude < 1.2f;
 
         private void ReleaseProp(VRHand off, MagazineProp prop)
         {
