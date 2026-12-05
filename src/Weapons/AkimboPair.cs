@@ -352,7 +352,7 @@ namespace RavenfieldVR.Weapons
             w != null && w.configuration != null && !w.configuration.fireFromAllMuzzles && w.configuration.muzzles != null && w.configuration.muzzles.Length == 2
             && PistolPairName.IsMatch(w.name ?? ""); // (not "double": a double-barrelled gun has two muzzles too)
 
-        private static readonly System.Text.RegularExpressions.Regex PistolPairName = new System.Text.RegularExpressions.Regex(@"akimbo|dual|双持", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        private static readonly System.Text.RegularExpressions.Regex PistolPairName = new System.Text.RegularExpressions.Regex(@"akimbo|\bdual|双持", System.Text.RegularExpressions.RegexOptions.IgnoreCase); // (a word's start: not "individual"; wave 46)
 
         /// <summary>A weapon named as a pair of pistols.</summary>
         private static readonly System.Text.RegularExpressions.Regex PairName = new System.Text.RegularExpressions.Regex(@"akimbo|dual|double|双持", System.Text.RegularExpressions.RegexOptions.IgnoreCase);

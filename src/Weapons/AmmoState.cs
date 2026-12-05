@@ -472,9 +472,11 @@ namespace RavenfieldVR.Weapons
         }
 
         /// <summary>Takes over whatever the game currently thinks is loaded (spawn, resupply, scripts).</summary>
-        public void AdoptWeaponAmmo()
+        public void AdoptWeaponAmmo() => AdoptCount(Mathf.Max(0, Weapon.ammo));
+
+        /// <summary>Takes over <paramref name="ammo"/> rounds as loaded, as <see cref="AdoptWeaponAmmo"/> takes the game's count.</summary>
+        internal void AdoptCount(int ammo)
         {
-            int ammo = Mathf.Max(0, Weapon.ammo);
             if (Partner != null)
             {
                 // Two pistols: half each (the second's at most its own magazine and chamber).

@@ -64,8 +64,10 @@ namespace RavenfieldVR.Weapons
         private static bool TryChamber(WeaponSystem sys, VRHand h, Casings.Case c)
         {
             HeldWeapon gun = sys.Held;
+            // (Not a break action or a revolver: their rounds go into the barrels or the cylinder from the pouch, and ACTION NOT OPEN was
+            // said over an open gun; wave 46.)
             if (!ChamberEnabled || gun == null || !c.Live || c.Key == null || h == sys.Rig.Dominant || gun.ActiveAmmo == null || gun.ActiveRig == null
-                || gun.ActiveWeapon == null || gun.ActiveRig.Data.Key != c.Key)
+                || gun.ActiveWeapon == null || gun.ActiveRig.Data.Key != c.Key || gun.ActiveRig.Data.Action == ActionType.BreakOpen)
             {
                 return false;
             }
@@ -168,7 +170,9 @@ namespace RavenfieldVR.Weapons
             // (Knocked over: no round squeezed out of a magazine in the hand lying on the ground; wave 44.)
             // (With only ChamberByHand on, the default, a round in the fingers still palms more lying ones: the magazine part below stays
             // LoadMagazinesByHand's; wave 45.)
-            if (!Enabled && !ChamberEnabled || sys.Rig == null || GameContext.GameMenuOpen || GameManager.IsPaused() || GameContext.PlayerActor != null && GameContext.PlayerActor.fallenOver)
+            // (Nor dead: the death frame's trigger palmed or loaded a round let go the same frame; wave 46.)
+            if (!Enabled && !ChamberEnabled || sys.Rig == null || GameContext.GameMenuOpen || GameManager.IsPaused()
+                || GameContext.PlayerActor != null && (GameContext.PlayerActor.dead || GameContext.PlayerActor.fallenOver))
             {
                 return;
             }
@@ -381,7 +385,9 @@ namespace RavenfieldVR.Weapons
         {
             VRHand other = sys.Rig.Hands[0] == h ? sys.Rig.Hands[1] : sys.Rig.Hands[0];
             return front.Key != null && other.Held is MagazineProp mag && mag.Kind == PropKind.Magazine && mag.WeaponKey == front.Key && Applies(mag.Owner)
-                   && sys.Zones.InPouch(h.Palm.position) && !sys.Zones.HolsterNearerThanPouch(h.Palm.position, -1) ? mag : null;
+                   && sys.Zones.InPouch(h.Palm.position)
+                   // (The drawn gun's own empty holster is no nearer place, as the stow has it: the palm at the pouch was refused; wave 46.)
+                   && !sys.Zones.HolsterNearerThanPouch(h.Palm.position, sys.Held != null && sys.Held.Weapon != null && sys.Held.Weapon.user != null ? sys.Held.Weapon.user.activeWeaponSlot : -1) ? mag : null;
         }
 
         /// <summary>Whether the trigger of a hand holding <paramref name="front"/> would palm one more now (<see cref="PalmMore"/>'s places, nothing taken).</summary>
@@ -396,6 +402,11 @@ namespace RavenfieldVR.Weapons
                 return true; // (also when it is full there: the trigger says so)
             }
             RoundPressIn.Size(front, out float radius, out float _);
+            // (Not for a break action or a revolver: no loose round goes into those by hand, the handful went nowhere; wave 46.)
+            if (sys.Held != null && sys.Held.ActiveRig != null && sys.Held.ActiveRig.Data.Action == ActionType.BreakOpen)
+            {
+                return false;
+            }
             return PalmOf(h).Count < PalmRoom(radius) && Casings.HasLying(PinchPoint(h), TakeReach, front.Key);
         }
 

@@ -690,7 +690,10 @@ namespace RavenfieldVR.Net
             // at all, and his head stayed still while he drove and looked about; joined-player scout, 2026-11-14).
             bool handsOwn = HandsFree(player);
             int flags = handsOwn ? (left.Tracked ? LeftHand : 0) | (right.Tracked ? RightHand : 0) | (Input.VRInput.GunHand == Input.Hand.Left ? GunInLeft : 0)
-                        | (rig.Off.Role == HandRole.Magazine ? Magazine | (GunLoaded(player.activeWeapon) ? WellFull : 0) : 0)
+                        // (A magazine, or the hand on a seated one: a loose round or shell in the hand has the role too, and the others saw a
+                        // magazine in it and the gun's own hidden; wave 46.)
+                        | (rig.Off.Role == HandRole.Magazine && (rig.Off.Held is Weapons.MagazineProp || ReferenceEquals(rig.Off.Held, Weapons.ReloadInteractions.SeatedHold))
+                            ? Magazine | (GunLoaded(player.activeWeapon) ? WellFull : 0) : 0)
                         | (Weapons.WeaponSystem.Instance != null && Weapons.WeaponSystem.Instance.Held != null && Weapons.WeaponSystem.Instance.Held.Reload != null
                            && Weapons.WeaponSystem.Instance.Held.Reload.HasPalmed ? Palmed : 0) : 0;
             Vector3 muzzle = Vector3.zero;
@@ -1514,6 +1517,7 @@ namespace RavenfieldVR.Net
             {
                 Object.Destroy(p.PalmedBox); // (another gun in his hands since)
                 p.PalmedBox = null;
+                p.PalmedOf = null; // (made again when he holds that gun once more: it was never shown again for it; wave 46)
             }
             if (show && p.PalmedBox == null && !ReferenceEquals(p.PalmedOf, held))
             {
