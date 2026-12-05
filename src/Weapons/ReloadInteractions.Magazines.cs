@@ -153,8 +153,14 @@ namespace RavenfieldVR.Weapons
         /// double magazine reload "sometimes still glitches around").
         /// </summary>
         private MagazineProp _graceHeld;
-        private float _graceUntil;
+        private float _graceUntil, _graceOpenBy;
         private const float PalmGrace = 0.8f;
+
+        /// <summary>
+        /// A seat made with the grip still held: the hand opening within this (s) to let the seated one go keeps the old one the same
+        /// moment (it fell from the hand at that opening, the next thing a player does after a seat; wave 29).
+        /// </summary>
+        private const float GraceOpenWindow = 0.5f;
 
         /// <summary>The fresh magazine is gone from the hand (seated or dropped): the palmed one becomes the one it holds.</summary>
         /// <param name="off">The hand that held the fresh one.</param>
@@ -176,10 +182,12 @@ namespace RavenfieldVR.Weapons
             {
                 palmed.Attach(off);
                 palmed.FollowHand();
-                if (!off.GrabHeld)
+                if (seated)
                 {
+                    // Open now: its moment runs from now. Still closed: from the hand's first opening soon after (GraceOpenWindow).
                     _graceHeld = palmed;
-                    _graceUntil = Time.unscaledTime + PalmGrace;
+                    _graceUntil = off.GrabHeld ? -1f : Time.unscaledTime + PalmGrace;
+                    _graceOpenBy = Time.unscaledTime + GraceOpenWindow;
                 }
             }
             else
@@ -252,6 +260,7 @@ namespace RavenfieldVR.Weapons
             if (VRInput.GetPressed(DigitalAction.MagRelease, dom.Side) && !VRGameInput.GunInputBlocked)
             {
                 VRInput.Consume(DigitalAction.MagRelease, dom.Side);
+                _held.Sounds.Play(MechSound.MagOut, SeatPose.position); // (let out of its latch with the gun's release click: silent before; wave 29)
                 _almostSeated = null;
                 _atDetent = false; // (as ReleaseProp: the next magazine's first push had the latch's threshold; reload scout)
                 if (Rig.GunBody != null)
@@ -262,6 +271,10 @@ namespace RavenfieldVR.Weapons
                 }
                 prop.OnRail = false;
                 prop.Drop(Vector3.ClampMagnitude(dom.ThrowVelocity(), 4f) - insert * 0.6f, Vector3.zero); // (smoothed, as FinishEject's: a tracking spike threw it; scout)
+                if (_palmed != null && _sys.Rig.Off != null && _sys.Rig.Off.Held == null)
+                {
+                    PromotePalmed(_sys.Rig.Off); // (the old one palmed beside it: into the hand, or falling from an open one; wave 29)
+                }
                 return;
             }
             if (!off.Tracked || off.Role != HandRole.Free || off.Held != null)
@@ -317,6 +330,13 @@ namespace RavenfieldVR.Weapons
             else if (prop != null && prop.Go == null && prop.HeldBy == null)
             {
                 prop.Despawn(); // (wells scout)
+            }
+            VRHand hand = _sys.Rig != null ? _sys.Rig.Off : null;
+            if (prop != null && _palmed != null && hand != null && hand.Held == null)
+            {
+                // (The one at its latch gone without a tap: the old one palmed in the empty hand comes into it, or falls from an open
+                // hand, as a let-go does; it stayed palmed there with nothing to take it up; wave 29.)
+                PromotePalmed(hand);
             }
         }
 
@@ -661,17 +681,24 @@ namespace RavenfieldVR.Weapons
             }
             if (!off.GrabHeld)
             {
-                if (ReferenceEquals(prop, _graceHeld) && Time.unscaledTime < _graceUntil && !Stows(off))
+                if (ReferenceEquals(prop, _graceHeld))
                 {
-                    return; // (the old one in the open hand a moment longer: see _graceHeld)
+                    if (_graceUntil < 0f && Time.unscaledTime < _graceOpenBy)
+                    {
+                        _graceUntil = Time.unscaledTime + PalmGrace; // (the first opening right after a seat made with the grip held)
+                    }
+                    if (Time.unscaledTime < _graceUntil && !Stows(off))
+                    {
+                        return; // (the old one in the open hand a moment longer: see _graceHeld)
+                    }
                 }
                 _graceHeld = null;
                 ReleaseProp(off, prop);
                 return;
             }
-            if (ReferenceEquals(prop, _graceHeld))
+            if (ReferenceEquals(prop, _graceHeld) && (_graceUntil >= 0f || Time.unscaledTime >= _graceOpenBy))
             {
-                _graceHeld = null; // (the hand closed on it: held as any other)
+                _graceHeld = null; // (the hand closed on it in its moment, or never opened soon after the seat: held as any other)
             }
             if (prop.LostByHand)
             {
@@ -1701,7 +1728,7 @@ namespace RavenfieldVR.Weapons
             // (Let go at its latch to wait for the tap home, a reload half done: the old one stays palmed, see UpdateHeldProp; with
             // UnderSeatedMagazineFalls the fresh one seats loosely at once and the old one comes into the hand with it.)
             bool toLatch = prop.OnRail && DetentApplies(prop) && prop.RailDepth >= prop.RailLength - DetentDepth(prop) - 0.002f && AcceptsNow(prop)
-                           && !VRConfig.UnderSeatedMagazineFalls.Value && !(prop.FromSeat && prop.RailDepth >= prop.RailLength - 0.008f);
+                           && !(prop.FromSeat && prop.RailDepth >= prop.RailLength - 0.008f); // (a loose seat too: it dropped the old one first; wave 29)
             if (_palmed != null && !toLatch)
             {
                 // Letting go drops (or stows) everything the hand holds.
@@ -1714,6 +1741,7 @@ namespace RavenfieldVR.Weapons
                 else if (Stows(off))
                 {
                     _sys.ReturnRounds(palmed, palmed.Rounds, Ours(palmed) ? Ammo : null);
+                    _sys.Sounds.Play(MechSound.Pouch, off.Palm.position, 0.5f); // (its own pouch click: stowed silently, the pair gave one; wave 29)
                     palmed.Rounds = 0;
                     palmed.Destroy();
                 }

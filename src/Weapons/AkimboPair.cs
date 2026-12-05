@@ -412,7 +412,7 @@ namespace RavenfieldVR.Weapons
             {
                 // Taken: by the grip near where it hangs beside the first pistol, or already closed (grip to hold) as it is drawn.
                 if (off.Tracked && off.Role == HandRole.Free && off.Held == null && !blocked
-                    && ((off.GrabPressed || off.GrabReaching) && Vector3.Distance(off.PalmCentre, GripWorldParked) < 0.15f
+                    && ((off.GrabPressed || off.GrabReaching || VRConfig.GripToHoldWeapon.Value && off.GrabHeld) && Vector3.Distance(off.PalmCentre, GripWorldParked) < 0.15f
                         || !_posed && (off.GrabHeld || !VRConfig.GripToHoldWeapon.Value)))
                 {
                     // (A squeeze just before the hand arrived counts too, as every other pickup takes it: only the press frame did; gun pass 2.)
@@ -432,7 +432,7 @@ namespace RavenfieldVR.Weapons
                 }
             }
             else if (_hand != off || off.Role != HandRole.Weapon || !off.Tracked && !off.HasPose
-                     || !GameManager.IsPaused() && !GameContext.GameMenuOpen && (VRConfig.GripToHoldWeapon.Value ? !off.GrabHeld : off.GrabPressed))
+                     || !GameManager.IsPaused() && !GameContext.GameMenuOpen && (VRConfig.GripToHoldWeapon.Value ? GripOpenFor(off) >= 0.12f : off.GrabPressed))
             {
                 if (!VRConfig.GripToHoldWeapon.Value && off.GrabPressed)
                 {
@@ -510,6 +510,26 @@ namespace RavenfieldVR.Weapons
                 }
             }
         }
+
+        /// <summary>
+        /// How long (s) the free hand's grip has been open: the second pistol is let go after 0.12 s of it, as the gun hand's gun is
+        /// (WeaponSystem's grip-to-hold grace): a grip loosened for a frame dropped it (wave 29).
+        /// </summary>
+        private float GripOpenFor(VRHand off)
+        {
+            if (off.GrabHeld)
+            {
+                _gripOpenAt = -1f;
+                return 0f;
+            }
+            if (_gripOpenAt < 0f)
+            {
+                _gripOpenAt = Time.unscaledTime;
+            }
+            return Time.unscaledTime - _gripOpenAt;
+        }
+
+        private float _gripOpenAt = -1f;
 
         /// <summary>The second pistol's well was away from the pouch since its magazine came out (dropped there, it seated at once; review).</summary>
         private bool _wellLeftPouch;
