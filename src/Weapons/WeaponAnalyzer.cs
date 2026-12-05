@@ -997,6 +997,36 @@ namespace RavenfieldVR.Weapons
             d.HandlePath = WeaponRig.PathOf(root, best);
             d.HandleRestLocal = sampler.IdleLocalPosition(best);
             d.HandleTravel = -d.AimAxis * 0.075f;
+            // Its knob beside it, a sibling named as it is (the HK416-E's '拉机柄部件' next to its '拉机柄' bar): moved with it, or the hand
+            // pulled the bar back past a knob left standing (gun sweep, 2026-12-05). Small and close to the bar, not the bolt's.
+            d.HandleCompanionPaths.Clear();
+            d.HandleCompanionRest.Clear();
+            d.HandleCompanionsOf = d.HandlePath;
+            if (best.parent != null)
+            {
+                foreach (Transform sib in best.parent)
+                {
+                    if (sib == best || !ChargingName.IsMatch(sib.name) || MagName.IsMatch(sib.name)
+                        || slide != null && (sib == slide || sib.IsChildOf(slide) || slide.IsChildOf(sib))
+                        || !IsPartCandidate(sib, root, gunBody, muzzle, armRelated, gunBones))
+                    {
+                        continue;
+                    }
+                    Bounds sb = sampler.GunSpaceBoundsNear(sib, gunIdle, 0.5f);
+                    float size = Mathf.Max(sb.size.x, Mathf.Max(sb.size.y, sb.size.z));
+                    if (size < 0.005f || size > 0.1f || Vector3.Distance(sb.center, bestBounds.center) > 0.06f + bestBounds.extents.magnitude)
+                    {
+                        continue;
+                    }
+                    d.HandleCompanionPaths.Add(WeaponRig.PathOf(root, sib));
+                    d.HandleCompanionRest.Add(sampler.IdleLocalPosition(sib));
+                    d.SlideMethod += $" + its knob '{sib.name}'";
+                    if (d.HandleCompanionPaths.Count >= 2)
+                    {
+                        break;
+                    }
+                }
+            }
             // The grip of the handle is its back end (an AR's T sits at the rear of the upper receiver).
             float half = Mathf.Abs(Vector3.Dot(bestBounds.extents, new Vector3(Mathf.Abs(d.AimAxis.x), Mathf.Abs(d.AimAxis.y), Mathf.Abs(d.AimAxis.z))));
             d.RackPoint = bestBounds.center - d.AimAxis * half * 0.8f;

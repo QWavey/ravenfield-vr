@@ -465,7 +465,7 @@ namespace RavenfieldVR.Weapons
                 .Vec("rackPoint", d.RackPoint).Vec("slideTravel", d.SlideTravel).Vec("handleTravel", d.HandleTravel)
                 .Str("slideMethod", d.SlideMethod).Bool("addedHandle", d.AddedHandle).Bool("carveHandle", d.CarveHandle)
                 .Path("slide", d.SlidePath).Path("handle", d.HandlePath).Path("bolt", d.BoltPath).Path("hinge", d.HingePath)
-                .Path("magazine", d.MagazinePath).Paths("magazineParts", d.MagazinePartPaths).Paths("slideCompanions", d.SlideCompanionPaths)
+                .Path("magazine", d.MagazinePath).Paths("magazineParts", d.MagazinePartPaths).Paths("slideCompanions", d.SlideCompanionPaths).Paths("handleCompanions", d.HandleCompanionPaths)
                 .Vec("magSeatPos", d.MagSeat.position).Vec("magRestPos", d.MagRestPos).Quat("magSeatRot", d.MagSeat.rotation).Vec("magEject", d.MagEjectAxis)
                 .Vec("magBoundsCenter", d.MagBounds.center).Size("magBoundsSize", Abs(d.MagBounds.size)).Str("magMethod", d.MagMethod)
                 .Str("hingeKind", d.Hinge.ToString()).Vec("hingePivot", d.HingePivot).Vec("hingeAxis", d.HingeAxis)

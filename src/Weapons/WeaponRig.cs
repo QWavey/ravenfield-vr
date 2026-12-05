@@ -205,6 +205,14 @@ namespace RavenfieldVR.Weapons
         /// <summary>A separate charging handle (AR style) that the hand works and the bolt follows; null if none.</summary>
         public int[] HandlePath;
         public Vector3 HandleRestLocal;
+        /// <summary>
+        /// Parts that move with the handle without being its children: a knob beside the handle's bar in the model, named as it is (the
+        /// HK416-E's '拉机柄部件' next to its '拉机柄' bar stayed put while the bar racked back; gun sweep, 2026-12-05). Their paths and rest
+        /// places, for the handle at <see cref="HandleCompanionsOf"/> only (a later step may give the gun another handle).
+        /// </summary>
+        public readonly List<int[]> HandleCompanionPaths = new List<int[]>();
+        public readonly List<Vector3> HandleCompanionRest = new List<Vector3>();
+        public int[] HandleCompanionsOf;
         /// <summary>Handle travel vector at full rack (gun-body space).</summary>
         public Vector3 HandleTravel;
         /// <summary>
@@ -462,6 +470,8 @@ namespace RavenfieldVR.Weapons
         public readonly Transform Magazine;
         /// <summary>The slide's companions (<see cref="WeaponRigData.SlideCompanionPaths"/>), same order.</summary>
         public readonly Transform[] SlideCompanions;
+        /// <summary>The handle's companions (<see cref="WeaponRigData.HandleCompanionPaths"/>), same order; none when the handle changed since.</summary>
+        public readonly Transform[] HandleCompanions;
         public readonly Renderer[] ArmRenderers;
         public readonly Renderer[] MagazineRenderers;
         /// <summary>Magazine plus any co-moving pieces; all of them are hidden while the magazine is out.</summary>
@@ -506,6 +516,12 @@ namespace RavenfieldVR.Weapons
                 SlideCompanions[i] = Resolve(root, data.SlideCompanionPaths[i]);
             }
             Handle = Resolve(root, data.HandlePath);
+            bool sameHandle = data.HandlePath != null && data.HandleCompanionsOf != null && System.Linq.Enumerable.SequenceEqual(data.HandlePath, data.HandleCompanionsOf);
+            HandleCompanions = new Transform[sameHandle ? data.HandleCompanionPaths.Count : 0];
+            for (int i = 0; i < HandleCompanions.Length; i++)
+            {
+                HandleCompanions[i] = Resolve(root, data.HandleCompanionPaths[i]);
+            }
             Bolt = Resolve(root, data.BoltPath);
             Hinge = Resolve(root, data.HingePath);
             HingeCatch = Resolve(root, data.HingeCatchPath);

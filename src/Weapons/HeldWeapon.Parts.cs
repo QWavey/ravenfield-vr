@@ -57,6 +57,7 @@ namespace RavenfieldVR.Weapons
                     MoveCompanions(d.SlideTravel * slideShare);
                 }
                 MovePart(Rig.Handle, d.HandleRestLocal, d.HandleTravel * Mathf.Clamp01(handle));
+                MoveHandleCompanions(d.HandleTravel * Mathf.Clamp01(handle));
                 _slideMoved = true;
             }
             else
@@ -83,6 +84,7 @@ namespace RavenfieldVR.Weapons
                 if (Rig.Handle != null)
                 {
                     MovePart(Rig.Handle, d.HandleRestLocal, Vector3.zero);
+                    MoveHandleCompanions(Vector3.zero);
                 }
             }
             // (Its own statement: hung as an "else if" between the two above, the slide was sent home every frame it was
@@ -740,6 +742,16 @@ namespace RavenfieldVR.Weapons
             for (int i = 0; i < parts.Length && i < Rig.Data.SlideCompanionRest.Count; i++)
             {
                 MovePart(parts[i], Rig.Data.SlideCompanionRest[i], travelGun);
+            }
+        }
+
+        /// <summary>The handle's companions (its knob beside it in the model) moved by the handle's travel, each from its own rest.</summary>
+        private void MoveHandleCompanions(Vector3 travelGun)
+        {
+            Transform[] parts = Rig.HandleCompanions;
+            for (int i = 0; i < parts.Length && i < Rig.Data.HandleCompanionRest.Count; i++)
+            {
+                MovePart(parts[i], Rig.Data.HandleCompanionRest[i], travelGun);
             }
         }
 

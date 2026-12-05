@@ -3290,6 +3290,7 @@ namespace RavenfieldVR.Weapons
             {
                 Rig.Handle.localPosition = Rig.Data.HandleRestLocal;
             }
+            MoveHandleCompanions(Vector3.zero);
             Log.Guard("Release: bolt turn", UnturnBolt);
             if (Rig.Bolt != null)
             {

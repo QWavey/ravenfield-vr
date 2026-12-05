@@ -92,6 +92,14 @@ namespace RavenfieldVR.Weapons
                 a -= Rig.AimWorld * 0.025f;
                 along += 0.025f;
             }
+            // A pistol's slide is taken at its rear serrations: the rack point sits 60% of the half length behind the slide's middle (4 cm
+            // from the back of a 1911's), and the zone ran forward from there only, so a palm on the serrations scored behind it (gun sweep,
+            // 2026-12-05: M1911, M1911A1, D1911). It starts 3 cm further back, at the serrations.
+            if (Data.IsPistol && !HandleStroke)
+            {
+                a -= Rig.AimWorld * 0.03f;
+                along += 0.03f;
+            }
             Vector3 b = a + Rig.AimWorld * (tBehind ? -0.025f : along);
             Vector3 ab = b - a;
             float t = Mathf.Clamp01(Vector3.Dot(palm - a, ab) / Mathf.Max(ab.sqrMagnitude, 1e-6f));
