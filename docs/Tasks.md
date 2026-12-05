@@ -4332,3 +4332,9 @@ Correction, same night: the bench's "old High" and "old Ultra" took the new pres
   - Pass complete: 268/268 guns (40M Haiku tokens, 84 min). Most other findings rest on the 2026-10-19 rig.json and wait for a fresh export (-rfvr-export, started by the user).
   - Dropped: the free-hand akimbo pistol's silent slide lock (the gun hand's is silent too: the shot covers it); a dropped gun's landing clack (generic by design, LandingSound).
 - [ ] 449 Review of the morning's diff since 1.20.2 (5 Haiku reviewers): sound but for three follow-ups, done: the bolt-carrying handle's box skips laser modules again (the near box did); a slide's iron sights (rear, front, notch, post) stay in its box, only optics leave it; 'as val' needs a word start. Doc comment order fixed.
+- [ ] 450 Sound pass, one Haiku per action type (9: pistol, AR, AK, bolt, pump, lever, break action, revolver, belt MG + en-bloc; 2026-12-05). Fixed:
+  - A slide or handle let go at the back onto its empty catch clicked twice (EndRack's quiet click and StepParts' lock click, the second louder; found by two agents): StepParts' alone now, EndRack keeps its pulse.
+  - A turning bolt pushed home clicked every frame while its handle was held up there (BoltOpen stays true until it is turned down): once.
+  - A round put into the open chamber by hand played the system's generic shell sound: the gun's own.
+  - The next shell of a reach on a break action went into the first shell's barrel again (drawn twice, the other barrel empty): the next empty barrel.
+  - Dropped: the dry fire repeating (GetPressed is an edge); the slide release sound a few cm from the lever (low value); a trigger-released slam with a dry click on the same pull (to check in the headset).

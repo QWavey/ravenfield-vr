@@ -439,7 +439,9 @@ namespace RavenfieldVR.Weapons
                 off.Haptic(0.03f, 120f, 0.25f + 0.3f * hard);
                 _sys.Rig.Dominant.Haptic(0.03f, 120f, 0.35f * hard);
             }
-            else if (HandDriven && !_rackedBack && (_strokeOut || Ammo.BoltOpen) && fraction <= 0.1f) // (or left open by a short pull: it stayed open and the trigger clicked; shell scout)
+            // (Not again while a turning bolt waits at home to be turned down: BoltOpen stays true until then, and the click played every
+            // frame the handle was held up there; sound pass, 2026-12-05.)
+            else if (HandDriven && !_rackedBack && !_turningDown && (_strokeOut || Ammo.BoltOpen) && fraction <= 0.1f) // (or left open by a short pull: it stayed open and the trigger clicked; shell scout)
             {
                 // Pushed home short of the line, its case or round still in: it shuts with a click, not in silence. Nothing is fed.
                 _strokeOut = false;
@@ -547,8 +549,8 @@ namespace RavenfieldVR.Weapons
                 }
                 else
                 {
-                    // Let go onto its catch (an empty magazine): it settled there in silence. A quiet click and a light pulse (idea scout).
-                    _held.Sounds.Play(MechSound.SlideBack, RackPointWorld, 0.3f);
+                    // Let go onto its catch (an empty magazine): a light pulse here; the catch's click is StepParts' as the slide locks (both
+                    // played it: two clicks for one catch, the second louder; sound pass, 2026-12-05).
                     off.Haptic(0.02f, 120f, 0.25f);
                 }
             }

@@ -92,7 +92,15 @@ namespace RavenfieldVR.Weapons
             // one out of the reserve was taken from it when it came into the hand.)
             Casings.LoadedAway(c);
             Free(h);
-            sys.Sounds.Play(MechSound.ShellIn, port, 0.6f);
+            // (The gun's own shell sound, as its seats play it: the system's generic one was heard here; sound pass, 2026-12-05.)
+            if (gun.Sounds != null)
+            {
+                gun.Sounds.Play(MechSound.ShellIn, port, 0.6f);
+            }
+            else
+            {
+                sys.Sounds.Play(MechSound.ShellIn, port, 0.6f);
+            }
             gun.Nudge(-gun.ActiveRig.UpWorld * 0.03f);
             h.Haptic(0.03f, 150f, 0.55f);
             sys.Rig.Dominant.Haptic(0.02f, 150f, 0.35f);

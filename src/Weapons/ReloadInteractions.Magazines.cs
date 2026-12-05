@@ -935,6 +935,12 @@ namespace RavenfieldVR.Weapons
                 if (prop.RailDepth >= prop.RailLength * 0.985f)
                 {
                     prop.NextOfReach = false;
+                    if (prop.Go != null && Data.ChamberShellRest.Count > 1)
+                    {
+                        // (The next shell of a reach into the next empty barrel: it went into the first one's again, drawn there twice
+                        // with the other barrel empty; sound pass, 2026-12-05. A tube has one seat: unchanged.)
+                        _seatChamber = NearestEmptyChamber(prop.Go.transform.TransformPoint(prop.TipLocal));
+                    }
                     SeatProp(off, prop);
                     BeginSeatedHold(off, prop);
                 }
