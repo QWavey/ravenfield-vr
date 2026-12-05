@@ -663,6 +663,7 @@ namespace RavenfieldVR.Weapons
                 // The knob comes when they are back, on this same hold.
                 if (!SlideMeasuring.Add(d.Key))
                 {
+                    _knobChecked = false; // (asked again next frame: this hold gets its knob once that result is in; wave 35)
                     return; // (being measured for another hold of this type: its result serves the next hold)
                 }
                 string key = d.Key, slideName = Rig.Slide.name;

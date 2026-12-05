@@ -93,6 +93,7 @@ namespace RavenfieldVR.Weapons
             NoneFoundShell.Clear();
             CaseFailed.Clear();
             OwnCases.Clear(); // (their cut meshes not destroyed: a case lying on the ground still draws one; small, one a gun)
+            FallbackKeys.Clear(); // (a keyless gun's made key per instance: kept, they outlived every content reload; wave 35)
         }
 
         /// <summary>

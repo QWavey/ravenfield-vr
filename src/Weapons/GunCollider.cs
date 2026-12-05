@@ -1339,7 +1339,11 @@ namespace RavenfieldVR.Weapons
                     {
                         foreach (Collider b in _boxes)
                         {
-                            Physics.IgnoreCollision(c, b, false);
+                            // (Unity refuses a pair unless both are on and active, as every other call here checks: a pooled prop gave an error; wave 35.)
+                            if (b != null && b.enabled && c.enabled && b.gameObject.activeInHierarchy && c.gameObject.activeInHierarchy)
+                            {
+                                Physics.IgnoreCollision(c, b, false);
+                            }
                         }
                     }
                     _passing.RemoveAt(i);
@@ -1583,6 +1587,10 @@ namespace RavenfieldVR.Weapons
             if (dt < 1e-5f)
             {
                 return; // the game's time stop (a katana finisher) sets the fixed step to 0: no NaN velocity from it
+            }
+            if (float.IsNaN(TargetPos.sqrMagnitude) || float.IsNaN(TargetRot.x + TargetRot.y + TargetRot.z + TargetRot.w))
+            {
+                return; // (a NaN hand pose took the stand-in's velocity to NaN: left where it is this step; wave 35)
             }
             Vector3 delta = TargetPos - Body.position;
             // (Or turned 70 degrees off the hand: a muzzle pinned on a wall swung the gun round about it, drawn far off the hand with its grip

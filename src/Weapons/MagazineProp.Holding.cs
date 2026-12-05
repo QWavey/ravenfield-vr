@@ -63,6 +63,7 @@ namespace RavenfieldVR.Weapons
             HeldBy = hand;
             _keptOut = Vector3.zero; // a fresh grip: no offset left over from the last time it met the gun
             _touchingGun = false; // nor a touch: let go pressed on the gun, the next grab's first touch was felt as a scrape
+            _atMouth = false; // nor the last release's place at the well's mouth: the next grab's first look ticked a detent (wave 35)
             LostByHand = false; // (a stale flag let go of the next grip at once; 255.B3-1)
             _drawnFor = null;
             hand.Role = HandRole.Magazine;

@@ -2373,6 +2373,7 @@ namespace RavenfieldVR.Weapons
                 // toward it (analyzer hunt, 2026-10-21).
                 Renderer drawn = mf.GetComponent<Renderer>();
                 if (shownNearOnly && (!ActiveUpTo(mf.transform, part) || (mf.transform.position - part.position).sqrMagnitude > 1.5f * 1.5f
+                                      || PoseSampler.UnderAny(mf.transform, _detachedPieces) // (a belt's links hanging under the PKM's box turned its axis: wave 35)
                                       || drawn == null || !drawn.enabled || mf.transform.lossyScale.sqrMagnitude < 1e-8f))
                 {
                     continue;

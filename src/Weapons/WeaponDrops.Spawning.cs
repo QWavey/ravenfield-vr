@@ -174,8 +174,20 @@ namespace RavenfieldVR.Weapons
                     NoModel.Add(entry);
                     return null;
                 }
-                HideParkedAmmo(entry, template);
-                StripStrays(entry, template);
+                try
+                {
+                    HideParkedAmmo(entry, template);
+                    StripStrays(entry, template);
+                }
+                catch (Exception e)
+                {
+                    // (Given up for the session: thrown here, the half-built copy was left behind and built again at every kill with it
+                    // in hand, a hitch each; wave 35.)
+                    Log.WarnOnce("dropstrip:" + entry.name, $"The dropped model of {entry.name} could not be prepared ({e.GetType().Name}: {e.Message}); it drops as the game's own.");
+                    UnityEngine.Object.Destroy(template);
+                    NoModel.Add(entry);
+                    return null;
+                }
                 // Its copies cast no shadows (they still take them): each lying or holstered weapon's pieces were drawn into the shadow
                 // maps once per eye with a preset's shadows on, for a shadow few would see at Medium's resolution (perf scouts,
                 // 2026-10-27; the user's Medium ran at half rate on the CPU, Tasks 348). One of only shadows has nothing left to draw.

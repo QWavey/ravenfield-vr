@@ -474,6 +474,20 @@ namespace RavenfieldVR.Net
             {
                 return;
             }
+            if (session != null && s.Owner == session.LocalId && owner != session.LocalId && s.V != null)
+            {
+                // Given up here: followed from where it is now. The state told before it was taken was the one Follow read the same frame,
+                // and the vehicle jumped back to where it had been taken, then forward with the new owner's first word (wave 35).
+                Rigidbody given = s.V.rigidbody;
+                bool moving = given != null && !given.isKinematic;
+                s.Pos = s.V.transform.position;
+                s.Rot = s.V.transform.rotation;
+                s.Vel = moving ? given.velocity : Vector3.zero;
+                s.AngVel = moving ? given.angularVelocity : Vector3.zero;
+                s.Heard = Time.unscaledTime;
+                s.Offset = Vector3.zero;
+                s.TurnOffset = Quaternion.identity;
+            }
             s.Owner = owner;
             s.OwnerSince = Time.unscaledTime;
             if (tell)
@@ -565,7 +579,7 @@ namespace RavenfieldVR.Net
                     Out.UShort(s.Id);
                     Out.Vector(v.transform.position);
                     Out.Rotation(v.transform.rotation);
-                    Out.SmallVector(rb != null && !rb.isKinematic ? Vector3.ClampMagnitude(rb.velocity, 400f) : Vector3.zero);
+                    Out.SmallVector(rb != null && !rb.isKinematic && Finite(rb.velocity) ? Vector3.ClampMagnitude(rb.velocity, 400f) : Vector3.zero); // (a NaN went over as -2147 km/s: wave 35)
                     Out.SmallVector(rb != null && !rb.isKinematic ? Vector3.ClampMagnitude(rb.angularVelocity, 50f) : Vector3.zero);
                     Out.Float(v.health);
                     Out.Byte((byte)((v.dead ? 1 : 0) | (v.burning ? 2 : 0)));

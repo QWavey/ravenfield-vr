@@ -763,7 +763,8 @@ namespace RavenfieldVR.Weapons
             // the same model the main gun's pose, set after this one, was the one the free hand's fingers closed on.
             _solidAt = Rig.ToWorld(Rig.Data.GripPoint);
             _solidInverse = Quaternion.Inverse(Rig.GunBody.rotation * frame);
-            _volume.SetPose(_solidAt, Rig.GunBody.rotation * frame);
+            // (Not posed: SolidAt takes this gun's own pose, and posing the shared volume moved the main gun's solid when the main gun
+            // posed before this; wave 35.)
             model.Solid = _solid ?? (_solid = p => _volume != null && _volume.Ready && _volume.SolidAt(p, _solidAt, _solidInverse));
             model.SolidAnchor = Rig.GunBody;
             model.SolidVersion = 0;

@@ -42,6 +42,7 @@ namespace RavenfieldVR.Weapons
             // as holsters, grips and props are already kept from; round-6 scout.)
             if (actor == null || !GameContext.PlayerOnFoot || GameContext.GameMenuOpen || GameManager.IsPaused() || _drops.Count == 0)
             {
+                _hovering[0] = _hovering[1] = false; // (none kept from a menu, a seat or empty ground: the next one in reach buzzes; wave 35)
                 return;
             }
             ReturnOwnDrops(actor);
@@ -56,6 +57,7 @@ namespace RavenfieldVR.Weapons
             {
                 if (!hand.Tracked)
                 {
+                    _hovering[(int)hand.Side] = false; // (back in reach after a tracking gap, it buzzes again; wave 35)
                     continue;
                 }
                 bool canGrab = hand.Role == HandRole.Free || hand == rig.Dominant && (hand.Role == HandRole.Weapon || hand.Role == HandRole.Throwable);
@@ -69,6 +71,7 @@ namespace RavenfieldVR.Weapons
                 if (near != null && (hand.GrabPressed || hand.GrabReaching))
                 {
                     VRInput.Consume(DigitalAction.Grab, hand.Side);
+                    _hovering[i] = false; // (a gun taken leaves no hover: the next one in reach buzzes; wave 35)
                     PickUp(near, hand, actor);
                     return;
                 }

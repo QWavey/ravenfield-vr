@@ -992,8 +992,9 @@ namespace RavenfieldVR.Weapons
         {
             // (No faster than a real toss: a tracking spike on the off hand's let-go flung it away; the other release paths held it to
             // 4 m/s already, this one did not; magazine scout, 2026-12-02. 8 m/s leaves a throw to a friend.)
-            velocity = float.IsNaN(velocity.sqrMagnitude) ? Vector3.zero : Vector3.ClampMagnitude(velocity, 8f);
-            angularVelocity = float.IsNaN(angularVelocity.sqrMagnitude) ? Vector3.zero : Vector3.ClampMagnitude(angularVelocity, 30f);
+            // (An infinite speed, a move divided by a zero step, passed the NaN test and was clamped into NaN: zero for it too; wave 35.)
+            velocity = velocity.sqrMagnitude < float.PositiveInfinity ? Vector3.ClampMagnitude(velocity, 8f) : Vector3.zero;
+            angularVelocity = angularVelocity.sqrMagnitude < float.PositiveInfinity ? Vector3.ClampMagnitude(angularVelocity, 30f) : Vector3.zero;
             // A hand's held shapes measured this frame forgotten (they closed the fingers on the dropped magazine for the rest of it).
             ForgetHeldShapes();
             if (Go == null)
