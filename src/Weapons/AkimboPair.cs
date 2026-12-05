@@ -345,6 +345,16 @@ namespace RavenfieldVR.Weapons
         private static readonly Dictionary<Transform, Vector3> ShownMagScale = new Dictionary<Transform, Vector3>();
 
         /// <summary>A weapon named as a pair of pistols.</summary>
+        /// <summary>
+        /// Named as a pair of pistols with two muzzles fired one at a time: split by <see cref="TryMake"/> in the gun hand, so never taken
+        /// as one second weapon in the free hand (wave 45).
+        /// </summary>
+        internal static bool LooksLikePair(Weapon w) =>
+            w != null && w.configuration != null && !w.configuration.fireFromAllMuzzles && w.configuration.muzzles != null && w.configuration.muzzles.Length == 2
+            && PistolPairName.IsMatch(w.name ?? ""); // (not "double": a double-barrelled gun has two muzzles too)
+
+        private static readonly System.Text.RegularExpressions.Regex PistolPairName = new System.Text.RegularExpressions.Regex(@"akimbo|dual|双持", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
         private static readonly System.Text.RegularExpressions.Regex PairName = new System.Text.RegularExpressions.Regex(@"akimbo|dual|double|双持", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
         /// <summary>The first renderer under <paramref name="t"/> that draws something, or null.</summary>

@@ -64,7 +64,9 @@ namespace RavenfieldVR.Weapons
         internal static bool CanPair(Weapon main, Weapon second)
         {
             int a = Kind(main), b = Kind(second);
-            return a >= 0 && b >= 0 && a != b && second != main && !(second is MeleeWeapon);
+            // (Not a pair of pistols: in the free hand it was held as one gun with two muzzles, never split, one magazine for both; it is
+            // taken into the gun hand, its second pistol into the free hand (AkimboPair); wave 45.)
+            return a >= 0 && b >= 0 && a != b && second != main && !(second is MeleeWeapon) && !AkimboPair.LooksLikePair(second);
         }
 
         /// <summary>A grenade (or another throwable) in the free hand: thrown, not fired.</summary>
