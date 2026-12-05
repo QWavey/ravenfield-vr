@@ -914,6 +914,12 @@ namespace RavenfieldVR.Weapons
                     }
                     prop.OnRail = true;
                     _railInSpeed = 0f;
+                    if (magazine && _ejecting != null)
+                    {
+                        // (The old one still sliding out of the well: set clear of it now, not drawn in the well with the fresh one until
+                        // that one seats; a fast reload, the user's 2026-12-05 report; reload 30.)
+                        FinishEject();
+                    }
                     if (magazine && _almostSeated != null && !ReferenceEquals(_almostSeated, prop))
                     {
                         DropAlmostSeated(); // (another at its latch: out of the well's mouth as this one goes on, not drawn through it; scout)

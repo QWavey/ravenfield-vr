@@ -488,7 +488,9 @@ namespace RavenfieldVR.Weapons
                 // free hand it is the button that is the gun hand's release when the hands swap, the squad map's, not that while it holds this).
                 VRGameInput.MapButtonOwned = true;
                 bool release = VRInput.GetPressed(DigitalAction.MagRelease, off.Side) || VRInput.GetPressed(DigitalAction.Map, off.Side);
-                if (!blocked && release)
+                // (Only with manual reloading: with the assisted one the free hand's release emptied the second pistol, and the game's
+                // reload never fills one with its magazine out; reload 30.)
+                if (!blocked && release && VRConfig.ReloadNow == ReloadMode.Manual)
                 {
                     VRInput.Consume(DigitalAction.MagRelease, off.Side);
                     VRInput.Consume(DigitalAction.Map, off.Side);
