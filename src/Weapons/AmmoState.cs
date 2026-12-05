@@ -71,8 +71,10 @@ namespace RavenfieldVR.Weapons
             }
             int kept = _partnerPending;
             _partnerPending = -1;
-            int into = MagInserted || !UsesDetachableMag ? Mathf.Min(kept, Mathf.Max(0, Capacity - MagRounds)) : 0;
+            // (The room the chamber leaves too, as TubeRoom has it; counted from here as a refill is, not as the pouch's; review 48.)
+            int into = MagInserted || !UsesDetachableMag ? Mathf.Min(kept, TubeRoom) : 0;
             MagRounds += into;
+            MagOwner._roundsAtSeat += into;
             ReturnSpare(kept - into);
             Sync();
         }

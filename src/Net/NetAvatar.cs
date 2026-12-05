@@ -1405,7 +1405,8 @@ namespace RavenfieldVR.Net
                 }
                 // (Also while his gun has no magazine in and his hand none either: the copy drew a full gun through the reload; wave 48.)
                 bool emptyGun = p.Is(GunEmpty) && Usable(kv.Value, out Actor _, out Pose _);
-                if (emptyGun && p.MagazinePart == null && held != null && !ReferenceEquals(p.MagazineOf, held))
+                // (Once a gun: after a switch the last gun's part was kept and would have been hidden on this one; review 48.)
+                if (emptyGun && held != null && !ReferenceEquals(p.MagazineOf, held))
                 {
                     // (Its part found once a gun, as the copy in the hand finds it: none made before the first magazine came into his hand.)
                     p.MagazineOf = held;
