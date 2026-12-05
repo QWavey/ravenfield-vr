@@ -4325,4 +4325,5 @@ Correction, same night: the bench's "old High" and "old Ultra" took the new pres
   - The HK416-B's 3x magnifier 三倍放大 (mount 三倍放大支架) could not be flipped by hand: 放大 ('magnify') in the part-name rule; the only parts so named in the exports.
   - The akimbo free-hand pistol's slide locked back on its last round fired with its magazine out (no follower to hold the catch): only with a magazine in, as the gun hand's (AkimboAmmo.OnShot).
   - A break action opened dropped all its cases out of the chamber last loaded: each comes out of its own barrel (ChamberSeat per case; the DOUBLE-BARREL).
+  - The HMG (endless ammo, -1) was never a machine gun (the rule needed 60 rounds): it recoiled, weighed and threw cases as a rifle. An automatic with endless ammo named as a machine gun (machine gun, minigun, HMG, LMG, MG) is one now.
   - Dropped: the free-hand akimbo pistol's silent slide lock (the gun hand's is silent too: the shot covers it); a dropped gun's landing clack (generic by design, LandingSound).

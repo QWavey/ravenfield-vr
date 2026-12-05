@@ -811,6 +811,9 @@ namespace RavenfieldVR.Weapons
         /// carry the muzzle and tip on a cross axis, a revolver crane swinging on an axis along the bore, a feed cover
         /// lifting on a cross axis on top of the receiver. Revolvers and break-actions become BreakOpen weapons.
         /// </summary>
+        /// <summary>A machine gun by its name (for one with endless ammo, whose count says nothing): "Machine Gun", HMG, LMG, MG, a minigun.</summary>
+        private static readonly Regex MachineGunName = new Regex(@"machine ?gun|minigun|(^|[^a-z])(hmg|lmg|mg)($|[^a-z])", RegexOptions.IgnoreCase);
+
         private static void DetectHinge(WeaponRigData d, Transform[] all, Dictionary<Transform, int> index, Transform root, Transform gunBody,
             Transform muzzle, HashSet<Transform> armRelated, HashSet<Transform> gunBones, PoseSampler sampler, Weapon w, RigidPose gunIdle)
         {
@@ -949,7 +952,10 @@ namespace RavenfieldVR.Weapons
                     d.SlideMethod = "none (break action)";
                 }
             }
-            d.IsMachineGun = d.Hinge == HingeKind.FeedCover || authoredAuto && c.ammo >= 60 && !d.Handgun;
+            // (Or one with no count of its own, named as a machine gun: the HMG's ammo is -1 (endless) and it never reached 60, so it
+            // recoiled, weighed and threw cases as a rifle; gun pass, 2026-12-05. Named, as an endless automatic is not always one.)
+            bool endlessMachineGun = authoredAuto && c.ammo <= 0 && MachineGunName.IsMatch(w.name + " " + (w.weaponEntry != null ? w.weaponEntry.name : ""));
+            d.IsMachineGun = d.Hinge == HingeKind.FeedCover || authoredAuto && (c.ammo >= 60 || endlessMachineGun) && !d.Handgun;
 
             if (hinge == null)
             {
