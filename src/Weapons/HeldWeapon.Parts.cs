@@ -62,7 +62,8 @@ namespace RavenfieldVR.Weapons
                 bool handleRidesSlide = Rig.Handle != null && Rig.Slide != null && Rig.Handle != Rig.Slide && Rig.Handle.IsChildOf(Rig.Slide) && !d.LeverTurns
                                         && d.SlideTravel.sqrMagnitude > 1e-6f && d.HandleTravel.sqrMagnitude > 1e-6f
                                         && Vector3.Dot(d.HandleTravel.normalized, d.SlideTravel.normalized) > 0.8f;
-                Vector3 onSlide = handleRidesSlide ? d.SlideTravel * slideShare : Vector3.zero;
+                // (Only while the hand drives the T: at rest, and on a shot, it rides its slide as before; review 1.20.9.)
+                Vector3 onSlide = handleRidesSlide && handle > 0f ? d.SlideTravel * slideShare : Vector3.zero;
                 MovePart(Rig.Handle, d.HandleRestLocal, d.HandleTravel * Mathf.Clamp01(handle) - onSlide);
                 MoveHandleCompanions(d.HandleTravel * Mathf.Clamp01(handle));
                 _slideMoved = true;

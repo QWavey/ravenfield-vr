@@ -408,6 +408,10 @@ namespace RavenfieldVR.Weapons
                 return;
             }
             bool blocked = VRGameInput.GunInputBlocked;
+            if (VRConfig.GripToHoldWeapon.Value)
+            {
+                GripOpenFor(off); // (the open time kept every frame: a grip closed in a pause or a menu left it stale, and the grace was skipped; review 1.20.9)
+            }
             if (!InOffHand)
             {
                 // Taken: by the grip near where it hangs beside the first pistol, or already closed (grip to hold) as it is drawn.

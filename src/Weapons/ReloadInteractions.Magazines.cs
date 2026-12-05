@@ -426,7 +426,8 @@ namespace RavenfieldVR.Weapons
         /// </summary>
         private int[] LeavingChambers(int count)
         {
-            bool[] full = _held.ChamberFull;
+            // (The drawn chambers are kept only with manual reloading (ApplyChamberShells): by turns otherwise; review 1.20.9.)
+            bool[] full = VRConfig.ReloadNow == ReloadMode.Manual ? _held.ChamberFull : new bool[0];
             int n = 0;
             for (int i = full.Length - 1; i >= 0 && n < count; i--)
             {
