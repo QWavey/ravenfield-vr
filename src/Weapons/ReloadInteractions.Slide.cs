@@ -331,10 +331,12 @@ namespace RavenfieldVR.Weapons
                 _rackFromBoltLock = false;
             }
             _held.SlideOffset = fraction * Travel;
-            if (HandDriven && fraction > 0.1f)
+            if (fraction > 0.1f)
             {
                 // A pump or bolt on its way, past the closing line: unlocked, the hammer cannot fall. Held half way back with a
                 // round in, the trigger fired it and left the case in (pump scout, 2026-11-27). Renewed each frame of the stroke.
+                // (A spring slide or handle drawn back too: out of battery, a round left in the chamber fired while the hand held the
+                // slide half back; pull pass, 2026-12-05.)
                 Ammo.ActionMovingUntil = Time.unscaledTime + 0.1f;
             }
 
