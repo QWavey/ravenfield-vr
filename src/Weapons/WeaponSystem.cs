@@ -413,7 +413,7 @@ namespace RavenfieldVR.Weapons
             // (Nor dead: a dud beside a hand still squeezing was refunded to the dead soldier's weapon, with the pouch's click and buzz;
             // holsters scout. In a seat the free hand still picks things up, as it reloads a gun drawn there.)
             Actor player = GameContext.PlayerActor;
-            if (GameContext.GameMenuOpen || GameManager.IsPaused() || player == null || player.dead) // (a dud refunded, a magazine taken in the paused match)
+            if (GameContext.GameMenuOpen || GameManager.IsPaused() || GameManager.gameOver || player == null || player.dead) // (a dud refunded, a magazine taken in the paused match; nor behind the match's end screen: wave 44)
             {
                 return;
             }

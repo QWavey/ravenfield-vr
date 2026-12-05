@@ -697,7 +697,8 @@ namespace RavenfieldVR.Weapons
                 ReanchorMotion(off);
             }
             bool paused = GameManager.IsPaused();
-            if (_wasPaused && !paused)
+            // (Or a stall with no pause, an alt-tab: the hand's motion across the gap was taken as one stroke; wave 44.)
+            if (!paused && (_wasPaused || Time.unscaledDeltaTime > 0.25f))
             {
                 // Back from a pause: re-anchor the motion baselines so a hand that moved while paused does not jump a kick or
                 // a rack on the first frame back (the cockpit re-anchors its wheel and stick the same way, 2026-10-21).

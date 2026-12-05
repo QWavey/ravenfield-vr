@@ -118,6 +118,10 @@ namespace RavenfieldVR.Weapons
             VRHand roundHand = h, gunHand = sys.Rig.Dominant;
             Action click = () =>
             {
+                if (!ReferenceEquals(sys.Held, gun))
+                {
+                    return; // (a press cut short by a knockdown or the gun put away: no click on a gun already released; wave 44)
+                }
                 // (The gun's own shell sound, as its seats play it: the system's generic one was heard here; sound pass, 2026-12-05.)
                 if (gun.Sounds != null)
                 {
@@ -161,7 +165,8 @@ namespace RavenfieldVR.Weapons
         /// </summary>
         internal static void Update(WeaponSystem sys)
         {
-            if (!Enabled || sys.Rig == null || GameContext.GameMenuOpen || GameManager.IsPaused())
+            // (Knocked over: no round squeezed out of a magazine in the hand lying on the ground; wave 44.)
+            if (!Enabled || sys.Rig == null || GameContext.GameMenuOpen || GameManager.IsPaused() || GameContext.PlayerActor != null && GameContext.PlayerActor.fallenOver)
             {
                 return;
             }

@@ -378,7 +378,7 @@ namespace RavenfieldVR.Weapons
                 _hangVel = Vector3.zero;
             }
             _hangFrame = Time.frameCount;
-            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+            float dt = GameManager.IsPaused() ? 0f : Mathf.Min(Time.unscaledDeltaTime, 0.05f); // (still in a pause, as the eject: wave 44)
             _hangVel += ((home - _hangAt) * HangStiffness - _hangVel * HangDamping) * dt;
             _hangAt += _hangVel * dt;
             _hangAt = home + Vector3.ClampMagnitude(_hangAt - home, BeltReach * 0.35f);
