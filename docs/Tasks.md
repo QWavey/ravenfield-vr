@@ -4323,4 +4323,6 @@ Correction, same night: the bench's "old High" and "old Ultra" took the new pres
   - The slide release on an empty locked gun sent the slide home in silence (FNX-45, Glock 43X, M1911 and others): ReleaseSlide plays the slam whether it chambers or not, as a let-go rack does.
   - The [Sec] BRN180s (rifles in slot 1, made long guns by AnalyzeHands) lost the magazine kick by their slot: the slot counts only while the analysis still calls the gun a handgun.
   - The HK416-B's 3x magnifier 三倍放大 (mount 三倍放大支架) could not be flipped by hand: 放大 ('magnify') in the part-name rule; the only parts so named in the exports.
+  - The akimbo free-hand pistol's slide locked back on its last round fired with its magazine out (no follower to hold the catch): only with a magazine in, as the gun hand's (AkimboAmmo.OnShot).
+  - A break action opened dropped all its cases out of the chamber last loaded: each comes out of its own barrel (ChamberSeat per case; the DOUBLE-BARREL).
   - Dropped: the free-hand akimbo pistol's silent slide lock (the gun hand's is silent too: the shot covers it); a dropped gun's landing clack (generic by design, LandingSound).

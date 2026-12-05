@@ -58,8 +58,10 @@ namespace RavenfieldVR.Weapons
                 MagRounds--;
                 Chambered = true;
             }
-            else if (lockOnEmpty)
+            else if (lockOnEmpty && MagInserted)
             {
+                // (Only with a magazine in, whose follower holds the catch up, as the gun hand's pistol (AmmoState.CatchHolds): the last
+                // round fired with the magazine out, the slide runs home on the empty chamber; gun pass, 2026-12-05.)
                 SlideLocked = true;
             }
         }

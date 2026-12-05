@@ -34,13 +34,16 @@ namespace RavenfieldVR.Weapons
                 // not be loaded one by one (user, 2026-10-22). A revolver's live rounds stay in its cylinder.
                 int spent = Ammo.TakeSpentCases();
                 int live = Data.Hinge == HingeKind.BreakAction ? Ammo.TakeLiveShells() : 0;
-                if (spent > 0)
+                // (Each out of its own barrel: both came out of the chamber last loaded, one shell's place; the DOUBLE-BARREL in the gun
+                // pass, 2026-12-05.)
+                int chambers = Mathf.Max(1, Data.ChamberShellRest.Count);
+                for (int i = 0; i < spent; i++)
                 {
-                    Casings.Drop(_held, spent, SeatPose.position);
+                    Casings.Drop(_held, 1, ChamberSeat(i % chambers).position);
                 }
-                if (live > 0)
+                for (int i = 0; i < live; i++)
                 {
-                    Casings.Drop(_held, live, SeatPose.position, live: true);
+                    Casings.Drop(_held, 1, ChamberSeat((spent + i) % chambers).position, live: true);
                 }
                 // (A revolver's crane swung out: a firmer, longer buzz than a break action's latch; Tasks 430.)
                 dom.Haptic(Data.Hinge == HingeKind.Cylinder ? 0.07f : 0.04f, 90f, Data.Hinge == HingeKind.Cylinder ? 0.8f : 0.6f);
