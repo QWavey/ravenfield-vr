@@ -327,7 +327,7 @@ namespace RavenfieldVR.Weapons
                 }
                 prop.OnRail = false;
                 // (With the gun's speed, the gun hand's: from a moving car it was left behind in the air where the car had been; wave 46 parked.)
-                prop.Drop(_sys.Rig != null && _sys.Rig.Dominant != null ? Vector3.ClampMagnitude(_sys.Rig.Dominant.ThrowVelocity(), 30f) /* (smoothed: one raw frame's tracking spike flung it; wave 49) */ : Vector3.zero, Vector3.zero);
+                prop.Drop(_sys.Rig != null && _sys.Rig.Dominant != null ? _sys.Rig.Dominant.ThrowVelocity() /* (smoothed: one raw frame's tracking spike flung it; wave 49. Drop caps it at 8 m/s: a fast car still leaves it behind; review last) */ : Vector3.zero, Vector3.zero);
             }
             else if (prop != null && prop.Go == null && prop.HeldBy == null)
             {
