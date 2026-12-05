@@ -459,6 +459,20 @@ namespace RavenfieldVR.Tests
             {
                 return $"{fed} fed from the top, the gun counts {a.PouchRoundsIn} pouch rounds left (4 seated)";
             }
+            // Refilled from outside while seated (a resupply): the new rounds are no pouch rounds, and fired, the pouch's go first.
+            weapon.ammo += 2;
+            a.Reconcile();
+            int fire = a.PouchRoundsIn + 1;
+            for (int i = 0; i < fire && a.CanFire; i++)
+            {
+                weapon.ammo--;
+                a.OnShot();
+                a.Reconcile();
+            }
+            if (a.PouchRoundsIn != 0)
+            {
+                return $"refilled while seated and fired past the pouch's rounds, the gun still counts {a.PouchRoundsIn} of them";
+            }
             int left = a.PouchRoundsIn;
             int rounds = a.EjectMagazine(out int pouch);
             if (pouch != left || pouch > rounds)

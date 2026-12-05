@@ -494,6 +494,7 @@ namespace RavenfieldVR.Weapons
                     bool canTakeRounds = !(UsesDetachableMag && !MagInserted) && !Open && !(HasCover && CoverOpen);
                     if (canTakeRounds)
                     {
+                        int before = MagRounds;
                         if (SlideLocked && !Chambered)
                         {
                             // Locked back on an empty chamber the game is told 0 (Sync) while the magazine holds rounds: the refill's
@@ -506,6 +507,9 @@ namespace RavenfieldVR.Weapons
                             // (The chamber counts toward the capacity without chamber plus one, as in TubeRoom: an 8-round gun read 8+1.)
                             MagRounds = Mathf.Clamp(weaponAmmo - chamber, 0, Capacity - (VRConfig.ChamberPlusOne.Value ? 0 : chamber));
                         }
+                        // (Rounds put in under the pouch's ones count as never fed from the top: the count of pouch rounds left
+                        // runs from the seat's, and read a refill as rounds fed it kept pouch rounds already fired; review, 2026-12-05.)
+                        MagOwner._roundsAtSeat += Mathf.Max(0, MagRounds - before);
                         Log.Debug($"{Weapon.name}: refilled externally {expectedOwn} -> {weaponAmmo}.");
                     }
                 }
@@ -735,6 +739,7 @@ namespace RavenfieldVR.Weapons
             int room = TubeRoom;
             int accepted = Mathf.Clamp(count, 0, room);
             MagRounds += accepted;
+            MagOwner._roundsAtSeat += accepted; // (as a refill: not fed, so no pouch round counted gone)
             Sync();
             return accepted;
         }
