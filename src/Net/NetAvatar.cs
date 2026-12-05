@@ -80,6 +80,13 @@ namespace RavenfieldVR.Net
             public List<Renderer> AkimboModelAway;
             /// <summary>An akimbo weapon whose model did not split into two pistols: shown without a copy in the free hand.</summary>
             public Weapon AkimboFailedFor;
+            /// <summary>
+            /// The free hand's gun has its magazine out on his PC (its reload, or an akimbo pistol's dropped magazine): its magazine is not
+            /// drawn on the copy (it showed a full gun through the whole reload; net pass, 2026-12-05). The copy's magazine pieces, found once a copy.
+            /// </summary>
+            public bool SecondMagOut;
+            public GameObject SecondMagOf;
+            public List<Renderer> SecondMagParts;
             /// <summary>The weapon whose magazine the copy in his hand is (made again when he holds another), and its middle in the copy.</summary>
             public Weapon MagazineOf;
             public Vector3 MagazineMiddle;
@@ -341,6 +348,48 @@ namespace RavenfieldVR.Net
                 p.SecondCopy = null;
                 p.SecondCopyOf = null;
                 p.SecondSound = null;
+                return;
+            }
+            ShowSecondMagazine(p);
+        }
+
+        /// <summary>
+        /// The copy's magazine drawn as his PC has it: hidden while the free hand's gun has its magazine out. Its pieces are the copy's parts
+        /// named as ammunition (as <see cref="MagazineCopy"/> finds the gun's), not an akimbo copy's far pistol (AkimboHide keeps that hidden).
+        /// </summary>
+        private static void ShowSecondMagazine(Pose p)
+        {
+            if (p.SecondCopy == null)
+            {
+                return;
+            }
+            if (!ReferenceEquals(p.SecondMagOf, p.SecondCopy))
+            {
+                p.SecondMagOf = p.SecondCopy;
+                p.SecondMagParts = new List<Renderer>();
+                Transform root = p.SecondCopy.transform;
+                foreach (Transform t in p.SecondCopy.GetComponentsInChildren<Transform>(true))
+                {
+                    if (t == root || !Weapons.WeaponAnalyzer.NamedAsAmmunition(t.name))
+                    {
+                        continue;
+                    }
+                    foreach (MeshRenderer r in t.GetComponentsInChildren<MeshRenderer>(true))
+                    {
+                        if (r.bounds.size.magnitude < 0.6f && !p.SecondMagParts.Contains(r) && (p.AkimboCopyAway == null || !p.AkimboCopyAway.Contains(r)))
+                        {
+                            p.SecondMagParts.Add(r);
+                        }
+                    }
+                }
+            }
+            bool drawn = !p.SecondMagOut;
+            foreach (Renderer r in p.SecondMagParts)
+            {
+                if (r != null && r.enabled != drawn)
+                {
+                    r.enabled = drawn;
+                }
             }
         }
 
@@ -590,6 +639,10 @@ namespace RavenfieldVR.Net
             // His eyes' height over his feet, in centimetres (last: an older build stops reading before it, and one that is not told it
             // draws as before).
             Out.UShort((ushort)Mathf.Clamp(Mathf.RoundToInt(Vector3.Dot(rig.Head.position - origin, Vector3.up) * 100f), 0, 300));
+            // The free hand's gun with its magazine out (bit 0), after the eyes' height: a build that does not know it stops before it.
+            bool secondMagOut = secondSlot >= 0 && (akimboRoot.HasValue ? akimbo.Ammo != null && !akimbo.Ammo.MagInserted
+                : second != null && second.Ammo != null && second.Ammo.UsesDetachableMag && !second.Ammo.MagInserted);
+            Out.Byte((byte)(secondMagOut ? 1 : 0));
             session.Send(NetGame.VrPose, Out, false);
         }
 
@@ -641,6 +694,7 @@ namespace RavenfieldVR.Net
                 p.SecondShotsKnown = true;
             }
             p.HeadHeight = r.Remaining >= 2 ? r.UShort() / 100f : 0f;
+            p.SecondMagOut = r.Remaining >= 1 && (r.Byte() & 1) != 0;
             // (Held to what an arm can do: a broken or made-up message does not throw a hand a kilometre off.)
             p.Left = Vector3.ClampMagnitude(p.Left, 3f);
             p.Right = Vector3.ClampMagnitude(p.Right, 3f);
