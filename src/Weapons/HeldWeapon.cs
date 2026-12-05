@@ -896,6 +896,18 @@ namespace RavenfieldVR.Weapons
                     break;
                 }
             }
+            Transform head = RavenfieldVR.Rig.VRRig.Instance != null ? RavenfieldVR.Rig.VRRig.Instance.Head : null;
+            if (shown && !Aiming && head != null)
+            {
+                // Only while it can be looked through: aimed, or the head at the scope looking along it, as the mod's own lens (VRScope.
+                // BeforeRender). A single-sight scoped gun's lens is always shown, and its camera drew the whole scene a second time every
+                // frame at the hip (wave 31). With some slack once near (the edge flipped it each frame), and the camera's own place, not
+                // the lens's: the scope's length lies between.
+                bool near = Vector3.Distance(head.position, cam.transform.position) < (_gameScopeNear ? 0.5f : 0.45f)
+                            && Vector3.Dot(head.forward, cam.transform.forward) > (_gameScopeNear ? 0.4f : 0.5f);
+                _gameScopeNear = near;
+                shown = near;
+            }
             if (cam.enabled != shown)
             {
                 if (!ReferenceEquals(_scopeCameraGated, cam))
@@ -921,6 +933,8 @@ namespace RavenfieldVR.Weapons
         }
 
         private Camera _scopeCameraGated;
+        /// <summary>The head was near the game's scope camera, looking along it, the frame before (<see cref="GateScopeCamera"/>'s slack).</summary>
+        private bool _gameScopeNear;
         /// <summary>The gated camera as the game had it, put back at the release (forced on, one the game had off stayed on).</summary>
         private bool _scopeCameraWas;
         private VRScope.ScopeNoShadows _scopeNoShadows;
@@ -2401,6 +2415,13 @@ namespace RavenfieldVR.Weapons
                 Sounds.Update(); // a mechanical sound's slice still fades out at its end (it stopped there at full level: a click)
                 _counter?.BeforeRender(ActiveAmmo); // (its number and its flash's time go on: they froze until tracking came back; HUD scout)
                 _scope?.BeforeRender(false, allowNear: false); // (the lens's camera off with no hand to aim: it kept rendering a second scene; scope scout)
+                if (_modeScopes != null)
+                {
+                    foreach (VRScope modeLens in _modeScopes)
+                    {
+                        modeLens?.BeforeRender(false, allowNear: false); // (a magnifier mode's lens too: its camera went on drawing; wave 31)
+                    }
+                }
                 return;
             }
             // A support hand that loses tracking (hidden behind the gun from the headset's cameras) still holds: the two-hand aim eases
