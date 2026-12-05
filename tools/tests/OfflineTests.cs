@@ -147,6 +147,7 @@ namespace RavenfieldVR.Tests
             GunFeelTests(mod);
             AkimboSizeTests(mod);
             PalmRoomTests(mod);
+            AkimboPouchTests(mod);
         }
 
         /// <summary>
@@ -154,6 +155,38 @@ namespace RavenfieldVR.Tests
         /// pistol carries a magazine piece the right has not (3.2 against 8.7 cm across) and the pair was refused; a rifle with an
         /// under-barrel launcher, or a pistol beside a rifle, still is not a pair.
         /// </summary>
+        /// <summary>
+        /// The akimbo second pistol's well counts its rounds of the endless pouch (AkimboAmmo.PouchLeft, wave 41): fed first, none left once
+        /// as many were fed, and a refill is not a feed. Without it they went out of the well as reserve, without end.
+        /// </summary>
+        private static void AkimboPouchTests(System.Reflection.Assembly mod)
+        {
+            Type t = mod.GetType("RavenfieldVR.Weapons.AkimboAmmo");
+            Check(t != null, "Akimbo pouch: AkimboAmmo found");
+            if (t == null)
+            {
+                return;
+            }
+            object a = Activator.CreateInstance(t, 15);
+            var flags = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance;
+            void Set(string field, int v) => t.GetField(field, flags).SetValue(a, v);
+            int Left() => (int)t.GetProperty("PouchLeft", flags).GetValue(a);
+            int Field(string field) => (int)t.GetField(field, flags).GetValue(a);
+            Set("MagRounds", 10);
+            Set("PouchAtSeat", 4);
+            Set("RoundsAtSeat", 10);
+            Check(Left() == 4, "Akimbo pouch: seated with 4 of the pouch's, all 4 left");
+            Set("MagRounds", 8);
+            Check(Left() == 2, "Akimbo pouch: 2 fed, 2 of the pouch's left (fed first)");
+            Set("MagRounds", 5);
+            Check(Left() == 0, "Akimbo pouch: 5 fed, none left");
+            t.GetMethod("Refill", flags).Invoke(a, new object[] { 3, false });
+            // (Refill also chambers one when the chamber is empty: 5 + 3 - 1 = 7 in the magazine, that one a feed of a refilled round.)
+            Check(Field("MagRounds") == 7 && Left() == 0, "Akimbo pouch: a refill is not a feed and makes no pouch rounds");
+            t.GetMethod("Set", flags).Invoke(a, new object[] { 12 });
+            Check(Left() == 0, "Akimbo pouch: a spawn's loading has none");
+        }
+
         /// <summary>
         /// A handful of rounds in one hand (HandLoading.PalmRoom, 2026-12-05): a pistol's or a rifle's 4 behind the one in the fingers, a
         /// shotgun shell's 2, never none, never past 4.
