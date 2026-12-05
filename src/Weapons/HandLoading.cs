@@ -315,7 +315,7 @@ namespace RavenfieldVR.Weapons
                 }
                 if (!h.GrabHeld || !Enabled && !ChamberEnabled)
                 {
-                    if (c.Live && sys.Zones.InPouch(h.Palm.position) && !sys.Zones.HolsterNearerThanPouch(h.Palm.position, -1) && h.BodyThrowVelocity().magnitude < 1.2f) // (the holster's tie-break, as every pouch test; zones scout)
+                    if (c.Live && sys.Zones.InPouch(h.Palm.position) && !sys.Zones.HolsterNearerThanPouch(h.Palm.position, -1) && h.BodyGestureVelocity().magnitude < 1.2f) // (the holster's tie-break, as every pouch test; zones scout)
                     {
                         // A live round let go at the pouch goes back into it, as a magazine does (it fell to the ground): to its weapon's
                         // reserve if it came out of a magazine, to none if it came from the pouch (those are without end).

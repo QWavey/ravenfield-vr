@@ -199,7 +199,7 @@ namespace RavenfieldVR.Weapons
         {
             if (Ammo.MagLoose && Ammo.MagInserted && off.Tracked && off.Role == HandRole.Free && off.Held == null)
             {
-                float push = Vector3.Dot(off.BodyThrowVelocity() - dom.BodyThrowVelocity(), SeatPose.TransformDirection(-Data.MagEjectAxis.normalized));
+                float push = Vector3.Dot(off.BodyGestureVelocity() - dom.BodyGestureVelocity(), SeatPose.TransformDirection(-Data.MagEjectAxis.normalized));
                 if (push > TapSpeed && Vector3.Distance(off.PalmCentre, SeatedMagBaseWorld) < 0.08f)
                 {
                     Ammo.MagLoose = false;
@@ -249,7 +249,7 @@ namespace RavenfieldVR.Weapons
             {
                 return;
             }
-            float tap = Vector3.Dot(off.BodyThrowVelocity() - dom.BodyThrowVelocity(), insert);
+            float tap = Vector3.Dot(off.BodyGestureVelocity() - dom.BodyGestureVelocity(), insert);
             if (tap > TapSpeed && Vector3.Distance(off.PalmCentre, prop.Go.transform.TransformPoint(prop.BaseLocal)) < 0.08f)
             {
                 _almostSeated = null;
@@ -869,7 +869,7 @@ namespace RavenfieldVR.Weapons
                 {
                     // (A slam in the last three quarters of a pistol well's push counts too: measured only before the spring took it, the slide
                     // could not drop from a slapped pistol magazine; reload scout.)
-                    _railInSpeed = Mathf.Max(_railInSpeed, Vector3.Dot(off.BodyThrowVelocity() - _sys.Rig.Dominant.BodyThrowVelocity(),
+                    _railInSpeed = Mathf.Max(_railInSpeed, Vector3.Dot(off.BodyGestureVelocity() - _sys.Rig.Dominant.BodyGestureVelocity(),
                                                                       SeatPose.TransformDirection(prop.InsertDirLocal)));
                 }
                 // Started straight into a well inside the grip: the rail takes it home (see below), whatever the hand does.
@@ -949,7 +949,7 @@ namespace RavenfieldVR.Weapons
             if (prop.Kind == PropKind.Magazine)
             {
                 // How hard it is driven in, against the gun (the mag kick's measure: both hands share the body's motion).
-                _railInSpeed = Mathf.Max(_railInSpeed, Vector3.Dot(off.BodyThrowVelocity() - _sys.Rig.Dominant.BodyThrowVelocity(),
+                _railInSpeed = Mathf.Max(_railInSpeed, Vector3.Dot(off.BodyGestureVelocity() - _sys.Rig.Dominant.BodyGestureVelocity(),
                                                                   SeatPose.TransformDirection(prop.InsertDirLocal)));
             }
             // Which way it is going, with 3 mm of play: a slow push still turns the hand into the push and a slow pull lets
@@ -998,7 +998,7 @@ namespace RavenfieldVR.Weapons
                 float latch = prop.RailLength - DetentDepth(prop);
                 if (prop.RailDepth > latch)
                 {
-                    float pushSpeed = Vector3.Dot(off.BodyThrowVelocity() - _sys.Rig.Dominant.BodyThrowVelocity(), SeatPose.TransformDirection(prop.InsertDirLocal));
+                    float pushSpeed = Vector3.Dot(off.BodyGestureVelocity() - _sys.Rig.Dominant.BodyGestureVelocity(), SeatPose.TransformDirection(prop.InsertDirLocal));
                     // (Held below 0.25 m/s once it holds, let through above 0.35: at one line of 0.3 a push near it went through and
                     // was held again frame by frame, the magazine jumping the last 8 mm in and out; scout, 2026-11-11.)
                     if (pushSpeed < (_atDetent ? DetentSpeed + 0.05f : DetentSpeed - 0.05f) && along - prop.RailLength < DetentPush)
@@ -1264,7 +1264,7 @@ namespace RavenfieldVR.Weapons
             // Averaged over the last moment (raw controller speed is noisy around these thresholds).
             // Against the body: both hands share the rig's motion, but taken at each hand a turn moved them apart by its spin
             // times their gap (0.2-0.4 m/s at a smooth turn), around these thresholds (user, 2026-10-20: the mag kick worse).
-            float speed = Vector3.Dot(off.BodyThrowVelocity() - _sys.Rig.Dominant.BodyThrowVelocity(), insert);
+            float speed = Vector3.Dot(off.BodyGestureVelocity() - _sys.Rig.Dominant.BodyGestureVelocity(), insert);
             // Sized by the magazine: a strike lands anywhere on the old base plate (as wide as the magazine) with any part
             // of the fresh one's top; a slow push has to be on the base itself.
             float strikeReach = Mathf.Clamp(prop.CrossHalf * 2f + 0.025f, 0.06f, 0.13f);
@@ -1589,7 +1589,7 @@ namespace RavenfieldVR.Weapons
         /// <summary>Let go at the pouch, gently: stowed. Flicked away from the hip it flies.</summary>
         // Gentle against the body: running, the hand's world speed is the running speed, and a magazine put back while
         // moving was thrown off the hip instead of stowed.
-        private bool Stows(VRHand off) => _sys.Zones.InPouch(off.Palm.position) && !_sys.Zones.HolsterNearerThanPouch(off.Palm.position, -1) && off.BodyThrowVelocity().magnitude < 1.2f;
+        private bool Stows(VRHand off) => _sys.Zones.InPouch(off.Palm.position) && !_sys.Zones.HolsterNearerThanPouch(off.Palm.position, -1) && off.BodyGestureVelocity().magnitude < 1.2f;
 
         private void ReleaseProp(VRHand off, MagazineProp prop)
         {

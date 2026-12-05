@@ -69,6 +69,8 @@ namespace RavenfieldVR.Rig
         private readonly Vector3[] _velHistory = new Vector3[HistoryLength];
         /// <summary>The same, without the player's own movement (walking, riding, the rig being carried).</summary>
         private readonly Vector3[] _bodyVelHistory = new Vector3[HistoryLength];
+        /// <summary>The controller's own motion against the body, in real time (as the gestures read it): <see cref="BodyGestureVelocity"/>.</summary>
+        private readonly Vector3[] _bodyRealHistory = new Vector3[HistoryLength];
         private readonly float[] _timeHistory = new float[HistoryLength];
         private int _historyIndex;
         private bool _hasTip, _hasGrip;
@@ -458,6 +460,7 @@ namespace RavenfieldVR.Rig
             AngularVelocity = spinning + rigSpin;
             _velHistory[_historyIndex] = Velocity;
             _bodyVelHistory[_historyIndex] = Velocity - rigVelocity;
+            _bodyRealHistory[_historyIndex] = BodyRelativeVelocity;
             _timeHistory[_historyIndex] = Time.unscaledTime;
             _historyIndex = (_historyIndex + 1) % HistoryLength;
         }
@@ -556,6 +559,7 @@ namespace RavenfieldVR.Rig
             {
                 _velHistory[i] = Vector3.zero;
                 _bodyVelHistory[i] = Vector3.zero;
+                _bodyRealHistory[i] = Vector3.zero;
                 _timeHistory[i] = float.NegativeInfinity;
             }
             _hasLastRig = false;
@@ -566,6 +570,13 @@ namespace RavenfieldVR.Rig
         /// not change because the player is running. What leaves the hand still takes <see cref="ThrowVelocity"/>.
         /// </summary>
         public Vector3 BodyThrowVelocity() => WeightedVelocity(_bodyVelHistory);
+
+        /// <summary>
+        /// The same in real time, the controller's own: for the tests of what a motion was (a slap, a tap, a push home, a hand stowing
+        /// something at the pouch), as the gestures are. With slowed hands <see cref="BodyThrowVelocity"/> is in game units, a fifth of the
+        /// player's speed, and a real slap read as a gentle push (rig scout, 2026-12-05). With normal hands the two are the same.
+        /// </summary>
+        public Vector3 BodyGestureVelocity() => WeightedVelocity(_bodyRealHistory);
 
         private Vector3 WeightedVelocity(Vector3[] history)
         {
