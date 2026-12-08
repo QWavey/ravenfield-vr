@@ -242,7 +242,7 @@ namespace RavenfieldVR.Net
             Out.UShort((ushort)predictor);
             Out.Byte(index);
             Out.Bytes(Packed, 0, Packed.Length);
-            // To each player near enough to hear it (past 70 m it is silent there anyway, and each voice goes through the host to
+            // To each player near enough to hear it (heard to 70 m: sent to 75, and each voice goes through the host to
             // every player otherwise); in the menu, or with his soldier not here, to him all the same.
             Actor me = LocalPlayer.actor;
             foreach (NetPlayer other in session.Players)

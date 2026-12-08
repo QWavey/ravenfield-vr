@@ -364,9 +364,26 @@ namespace RavenfieldVR.Weapons
         /// Named as a pair of pistols with two muzzles fired one at a time: split by <see cref="TryMake"/> in the gun hand, so never taken
         /// as one second weapon in the free hand (wave 45).
         /// </summary>
-        internal static bool LooksLikePair(Weapon w) =>
-            w != null && w.configuration != null && !w.configuration.fireFromAllMuzzles && w.configuration.muzzles != null && w.configuration.muzzles.Length == 2
-            && PistolPairName.IsMatch(w.name ?? ""); // (not "double": a double-barrelled gun has two muzzles too)
+        internal static bool LooksLikePair(Weapon w)
+        {
+            if (w == null || w.configuration == null || w.configuration.fireFromAllMuzzles || w.configuration.muzzles == null || w.configuration.muzzles.Length != 2)
+            {
+                return false;
+            }
+            // (Its name read once a weapon: read every frame a two-muzzle gun was in the free hand, a string each time; wave 56.)
+            if (!PairByName.TryGetValue(w, out bool pair))
+            {
+                if (PairByName.Count > 64)
+                {
+                    PairByName.Clear();
+                }
+                pair = PistolPairName.IsMatch(w.name ?? ""); // (not "double": a double-barrelled gun has two muzzles too)
+                PairByName[w] = pair;
+            }
+            return pair;
+        }
+
+        private static readonly System.Collections.Generic.Dictionary<Weapon, bool> PairByName = new System.Collections.Generic.Dictionary<Weapon, bool>();
 
         private static readonly System.Text.RegularExpressions.Regex PistolPairName = new System.Text.RegularExpressions.Regex(@"akimbo|\bdual|双持", System.Text.RegularExpressions.RegexOptions.IgnoreCase); // (a word's start: not "individual"; wave 46)
 
@@ -638,6 +655,11 @@ namespace RavenfieldVR.Weapons
                 }
             }
             _hand = null;
+            // (The kick of the last shot is not carried into the next take: frozen while let go, it snapped the pistol at the grip; wave 56)
+            _kickPos = Vector3.zero;
+            _kickPosVel = Vector3.zero;
+            _kickRot = Vector2.zero;
+            _kickRotVel = Vector2.zero;
             Restore();
         }
 
@@ -819,7 +841,8 @@ namespace RavenfieldVR.Weapons
             Vector3 at = MagWellB;
             _held.Sounds?.Play(MechSound.MagOut, at);
             _hand?.Haptic(0.05f, 90f, 0.6f);
-            if (_held.Reload != null && !_held.Reload.AkimboDropMagazine(rounds, FirstToSecond, pouch))
+            // (No reload part at all: the drop is not made, so the rounds go back as a failed drop's do; wave 56)
+            if (_held.Reload == null || !_held.Reload.AkimboDropMagazine(rounds, FirstToSecond, pouch))
             {
                 // No magazine of its own to drop (a pistol with none drawn): its rounds back to the reserve, as a dropped one's (not the pouch's).
                 if (VRConfig.ReturnRoundsOnMagDrop.Value)

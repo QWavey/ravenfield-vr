@@ -708,7 +708,8 @@ namespace RavenfieldVR.Net
                 {
                     continue;
                 }
-                Vector3 theirs = a.Position() + Fit(gunLeft ? p.Right : p.Left, p.HeightScale);
+                // (The hand as drawn, RightNow or LeftNow: where BeforeIk puts it, already scaled to his height; the told one leads it; wave 56)
+                Vector3 theirs = a.Position() + (gunLeft ? p.RightNow : p.LeftNow);
                 TrySlap(rig.Off, theirs, now);
                 TrySlap(rig.Dominant, theirs, now);
             }

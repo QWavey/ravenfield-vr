@@ -70,6 +70,17 @@ namespace RavenfieldVR.UI
             {
                 return;
             }
+            if (LoadingView.Active)
+            {
+                // The loading screen covers the notice (its UI camera draws only the screen's layer): the notice waits for it, untimed (wave 56).
+                _until += Time.unscaledDeltaTime;
+                _go.SetActive(false);
+                return;
+            }
+            if (!_go.activeSelf)
+            {
+                _go.SetActive(true);
+            }
             if (Time.unscaledTime > _until || head == null)
             {
                 _until = -1f;

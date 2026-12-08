@@ -592,7 +592,9 @@ namespace RavenfieldVR.Weapons
             _kickPosVel += new Vector3(0f, 0.1f * kick, -0.9f * kick * Mathf.Max(0.3f, 2f - climbShare)) * strength;
             _kickRotVel += new Vector2(-(180f * kick * climbShare), Random.Range(-25f, 25f)) * strength;
             bool launcher = _class == WeaponClass.Launcher;
-            Hand.Haptic(launcher ? 0.18f : 0.03f + kick * 0.01f, launcher ? 90f : 180f, Mathf.Clamp01(0.35f + kick * 0.15f)); // (a launcher's thump, as the gun hand's)
+            // (The gun hand's last-rounds tell in this hand too: the thump thins as the magazine runs low, not a launcher's; wave 56.)
+            HeldWeapon.LastRounds(Weapon.ammo, Weapon.configuration.ammo, out float tell, out bool _);
+            Hand.Haptic(launcher ? 0.18f : 0.03f + kick * 0.01f, launcher ? 90f : 180f, Mathf.Clamp01((0.35f + kick * 0.15f) * (launcher ? 1f : tell))); // (a launcher's thump, as the gun hand's)
             Hand.Model?.TriggerShot();
             _sys.Rig.ShakeView(kick * (c.loud ? 1f : 0.6f)); // (the view's jolt too: the free hand's shots had none)
             // The action throws the case out with the shot (the gun hand's rule; a pump's or bolt's goes on its stroke, CycleForTheHand).

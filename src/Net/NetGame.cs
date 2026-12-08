@@ -265,6 +265,7 @@ namespace RavenfieldVR.Net
             session.Left -= OnLeft;
             Application.onBeforeRender -= FlatBeforeRender;
             PendingDrops.Clear(); // (another session's: an entry keyed by an old player's id showed in the next one's match)
+            _detonateTellAt = -1f; // (nor a set-off still to be told: it went to the next session's players; wave 56)
             _session = null;
             NetSpots.Clear();
             NetVoice.Shutdown();
@@ -1012,7 +1013,11 @@ namespace RavenfieldVR.Net
         {
             if (delay > 0f)
             {
-                _detonateTellAt = Time.time + delay;
+                // (A second press before the first's delay is over keeps the first's time: the others' copies go off with the first set-off. (wave 56))
+                if (_detonateTellAt < 0f)
+                {
+                    _detonateTellAt = Time.time + delay;
+                }
                 return;
             }
             _detonateTellAt = -1f;

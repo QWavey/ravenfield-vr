@@ -418,6 +418,11 @@ namespace RavenfieldVR.Rig
                     float before = _handSteer[i];
                     _handSteer[i] = Mathf.Clamp(_wheelBase[i] + _wheelTurned[i] / maxRot, -1f, 1f);
                     _handMove[i] = _handSteer[i] - before;
+                    // The wheel's stop knocks back through the rim: one tell as the hand's steering reaches full lock from short of it (wave 56).
+                    if (Mathf.Abs(_handSteer[i]) >= 1f && Mathf.Abs(before) < 1f)
+                    {
+                        hand.HapticTell(0.03f, 90f, 0.5f);
+                    }
                 }
             }
 

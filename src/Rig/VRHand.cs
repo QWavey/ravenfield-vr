@@ -387,7 +387,7 @@ namespace RavenfieldVR.Rig
                     rigVelocity = (steadyRoot.MultiplyPoint3x4(local) - _lastRigMatrix.MultiplyPoint3x4(local)) / Time.unscaledDeltaTime;
                     // (Checked as the controller's own is: a short frame made millimetres tens of m/s in a throw; hand scout.)
                     rigVelocity = float.IsNaN(rigVelocity.x) || float.IsInfinity(rigVelocity.x) || float.IsNaN(rigVelocity.y) || float.IsNaN(rigVelocity.z)
-                        ? Vector3.zero : Vector3.ClampMagnitude(rigVelocity, 25f);
+                        ? Vector3.zero : Vector3.ClampMagnitude(rigVelocity, 90f); // (a jet's speed: 25 m/s let a grenade from one leave slower than it; wave 56)
                     // And its turn: what is let go while turning keeps turning with it (the controller's own spin left it out).
                     (steadyRotation * Runtime.RigidPose.Conjugate(_lastRigRotation)).ToAngleAxis(out float turned, out Vector3 turnAxis);
                     if (turned > 180f)
