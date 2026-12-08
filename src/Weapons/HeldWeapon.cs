@@ -1291,6 +1291,11 @@ namespace RavenfieldVR.Weapons
 
         public void Update()
         {
+            if (_lastTapAt >= 0f && Time.unscaledTime >= _lastTapAt)
+            {
+                _lastTapAt = -1f;
+                _system.Rig.Dominant.Haptic(0.02f, 220f, 0.35f); // (the last-rounds tell's tap: one round left)
+            }
             // Here as well as in SnapHands: that runs only while the gun hand is tracked, and a re-grab made meanwhile took the
             // last hold's pose (hold review, 2026-10-20 night).
             if (_system.Rig.Off.Role != HandRole.Foregrip)
@@ -1854,6 +1859,26 @@ namespace RavenfieldVR.Weapons
         /// <summary>Called by the off-hand grab logic.</summary>
         public void SetTwoHanded(bool on) => TwoHanded = on;
 
+        /// <summary>
+        /// The last-rounds tell (invention, 2026-12-08, with feel the fill): each shot's thump in the hand thins as the magazine runs low,
+        /// from 30% of it down to 60% of its strength, and the shot that leaves one round gives a second short tap after it. Felt without a
+        /// look or a counter. Not for a gun of under five rounds (a shotgun's few, a launcher's one).
+        /// </summary>
+        internal static void LastRounds(int left, int capacity, out float scale, out bool lastTap)
+        {
+            scale = 1f;
+            lastTap = false;
+            if (capacity < 5 || left < 0)
+            {
+                return;
+            }
+            lastTap = left == 1;
+            scale = Mathf.Lerp(0.6f, 1f, Mathf.Clamp01(left / (capacity * 0.3f)));
+        }
+
+        /// <summary>When the last-rounds tell's second tap comes (-1: none due).</summary>
+        private float _lastTapAt = -1f;
+
         /// <param name="fired">The weapon that fired: this one or its under-barrel / sub weapon (which kicks as itself).</param>
         public void OnShot(Weapon fired)
         {
@@ -1919,6 +1944,16 @@ namespace RavenfieldVR.Weapons
 
             // (Softer with the kick taken: braced or rested, the hand's thump was as full as ever while the gun moved less; scout.)
             float amp = Mathf.Clamp01((0.35f + kick * 0.15f) * Mathf.Clamp(strength / Mathf.Max(0.01f, VRConfig.RecoilStrength.Value), 0.5f, 1f));
+            Weapon shotBy = fired != null ? fired : Weapon;
+            if (kind != WeaponClass.Launcher && shotBy != null && shotBy.configuration != null)
+            {
+                LastRounds(shotBy.ammo, shotBy.configuration.ammo, out float tell, out bool lastTap);
+                amp *= tell; // (the thump thins as the magazine runs low: the last-rounds tell)
+                if (lastTap)
+                {
+                    _lastTapAt = Time.unscaledTime + 0.07f; // (one round left: a second short tap after this shot's)
+                }
+            }
             _system.Rig.Dominant.Haptic(kind == WeaponClass.Launcher ? 0.18f : 0.03f + kick * 0.01f, kind == WeaponClass.Launcher ? 90f : 180f, amp);
             if (kind == WeaponClass.Launcher && !TwoHanded)
             {

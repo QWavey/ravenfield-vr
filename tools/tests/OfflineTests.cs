@@ -151,6 +151,32 @@ namespace RavenfieldVR.Tests
             PistolPairNameTests(mod);
             LearnedPouchTests(mod);
             FillFeelTests(mod);
+            LastRoundsTests(mod);
+        }
+
+        /// <summary>
+        /// The last-rounds tell (HeldWeapon.LastRounds, 2026-12-08): full strength above 30% of the magazine, thinner below, a second tap at one
+        /// round left, nothing for a gun of under five rounds.
+        /// </summary>
+        private static void LastRoundsTests(System.Reflection.Assembly mod)
+        {
+            Type t = mod.GetType("RavenfieldVR.Weapons.HeldWeapon");
+            var m = t != null ? t.GetMethod("LastRounds", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static) : null;
+            Check(m != null, "Last rounds: HeldWeapon.LastRounds found");
+            if (m == null)
+            {
+                return;
+            }
+            object[] Call(int left, int cap)
+            {
+                var a = new object[] { left, cap, 0f, false };
+                m.Invoke(null, a);
+                return a;
+            }
+            Check((float)Call(20, 30)[2] == 1f && !(bool)Call(20, 30)[3], "Last rounds: two thirds left, full strength, no tap");
+            Check((float)Call(3, 30)[2] < 0.8f, "Last rounds: three of thirty left, thinner");
+            Check((bool)Call(1, 30)[3] && !(bool)Call(2, 30)[3], "Last rounds: the tap at one round left only");
+            Check((float)Call(1, 4)[2] == 1f && !(bool)Call(1, 4)[3], "Last rounds: a gun of four rounds is left alone");
         }
 
         /// <summary>
