@@ -183,8 +183,11 @@ namespace RavenfieldVR.UI
         private float _pressedAt = -10f;
         private string _pressedLabel;
 
-        /// <summary>A button in a row, <paramref name="x"/> from the row's right edge; a press marks the panel changed after its own work.</summary>
-        protected Button ButtonIn(RectTransform row, string label, float x, float width, Action onClick, bool chosen = false)
+        /// <summary>
+        /// A button in a row, <paramref name="x"/> from the row's right edge; a press marks the panel changed after its own work. The same
+        /// button again within <paramref name="againAfter"/> seconds is a bounce, not a press (a typing key's is shorter: a doubled figure).
+        /// </summary>
+        protected Button ButtonIn(RectTransform row, string label, float x, float width, Action onClick, bool chosen = false, float againAfter = 0.25f)
         {
             // (By the button's place as well as its label: "Invite" on two friends' rows were one button, and the second friend pressed within a
             // quarter second was never invited; panel scout, 2026-12-02. A rebuilt panel puts the same button in the same place.)
@@ -194,7 +197,7 @@ namespace RavenfieldVR.UI
                 // (The same button pressed again within a quarter second, before the panel was built anew: a second host or join that
                 // ended the first one; panel scout, 2026-11-25. Kept by the panel, not the button: the rebuild after a press made a new
                 // button with no memory of it, and a bounce pressed it again; UI scout, 2026-12-01.)
-                if (Time.unscaledTime - _pressedAt < 0.25f && _pressedLabel == key)
+                if (Time.unscaledTime - _pressedAt < againAfter && _pressedLabel == key)
                 {
                     return;
                 }

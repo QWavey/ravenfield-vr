@@ -95,7 +95,9 @@ namespace RavenfieldVR.Net
                 return;
             }
             StopMic();
-            if (devices.Length == 0 || Time.unscaledTime < _nextMicTry)
+            // (The wait is for the device that failed: a fall back to the default after an unplug, or another one chosen, is tried at once; it
+            // waited out the failed one's 5 s; wave 55.)
+            if (devices.Length == 0 || Time.unscaledTime < _nextMicTry && want == _failedFor)
             {
                 return; // (no microphone: heard, not heard from; or one that failed, tried again in a while)
             }
@@ -114,6 +116,7 @@ namespace RavenfieldVR.Net
                 {
                     Log.WarnOnce("voice-mic-null", "Voice: the microphone gave no recording.");
                     _nextMicTry = Time.unscaledTime + 5f;
+                    _failedFor = want;
                     return;
                 }
                 _device = want;
@@ -127,12 +130,14 @@ namespace RavenfieldVR.Net
                 Log.WarnOnce("voice-mic", "Voice: the microphone could not be opened: " + e.Message);
                 _mic = null;
                 _nextMicTry = Time.unscaledTime + 5f; // (as when it gives nothing: tried again every frame before; voice scout)
+                _failedFor = want;
             }
         }
 
         private static string Name(string device) => device.Length > 0 ? device : null;
 
         private static float _nextMicTry;
+        private static string _failedFor; // (the device the wait is for)
 
         private static void StopMic()
         {

@@ -429,7 +429,9 @@ namespace RavenfieldVR.UI
             // The address's own keys: figures, the dot, the colon before a port, and one back.
             RectTransform row = Row(UiKit.RowHeight);
             const float width = 64f, gap = 6f;
-            ButtonIn(row, "<", 34f, 90f, () => _address = _address.Length > 0 ? _address.Substring(0, _address.Length - 1) : "");
+            // (Keys pressed again quickly are meant: "100" lost its second 0 to the quarter-second bounce guard; only a rebuild's bounce, a frame
+            // or two, is dropped; wave 55.)
+            ButtonIn(row, "<", 34f, 90f, () => _address = _address.Length > 0 ? _address.Substring(0, _address.Length - 1) : "", againAfter: 0.06f);
             for (int i = 0; i < Keys.Length; i++)
             {
                 string key = Keys[i];
@@ -439,7 +441,7 @@ namespace RavenfieldVR.UI
                     {
                         _address += key;
                     }
-                });
+                }, againAfter: 0.06f);
             }
         }
     }
