@@ -301,6 +301,21 @@ namespace RavenfieldVR.Tests
                 Check(again.Contains("OffHandHip:0.030,0.000,0.000") && !again.Contains("OffHandHip:0.010") && again.Contains("Chest:0.000,0.020,0.000"),
                     $"Learned pouch: a place's own entry is replaced, not added twice (got '{again}')");
             }
+            // (Holsters learn the reach the same way: one entry a spot and layout, read back by ReadEntry; 485.10.)
+            var read = t.GetMethod("ReadEntry", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            Check(read != null, "Learned holsters: BodyZones.ReadEntry found");
+            if (read != null)
+            {
+                UnityEngine.Vector3 Read(string text, string place) => (UnityEngine.Vector3)read.Invoke(null, new object[] { text, place });
+                string saved = "S.HandgunDominant:0.020,-0.010,0.000;C.HandgunDominant:0.000,0.030,0.000;OffHandHip:0.010,0.000,0.000";
+                UnityEngine.Vector3 standard = Read(saved, "S.HandgunDominant"), classic = Read(saved, "C.HandgunDominant");
+                Check(Math.Abs(standard.x - 0.02f) < 1e-5f && Math.Abs(standard.y + 0.01f) < 1e-5f, $"Learned holsters: a spot's shift read by its layout (got {standard})");
+                Check(Math.Abs(classic.y - 0.03f) < 1e-5f && Math.Abs(classic.x) < 1e-6f, "Learned holsters: the other layout's own shift is apart");
+                Check(Read(saved, "S.BackDominant").sqrMagnitude == 0f && Read(null, "S.Gear").sqrMagnitude == 0f, "Learned holsters: no entry, no shift");
+                Check(Read("S.Gear:1,1,1", "S.Gear").magnitude <= 0.0801f, "Learned holsters: a hand-typed huge shift kept within 8 cm");
+                Check(Read("S.Gear:x,1,1;S.Gear2:NaN,0,0", "S.Gear").sqrMagnitude == 0f && Read("S.Gear:NaN,0,0", "S.Gear").sqrMagnitude == 0f,
+                    "Learned holsters: an entry that does not read is no shift");
+            }
         }
 
         /// <summary>

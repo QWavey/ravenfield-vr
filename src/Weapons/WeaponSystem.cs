@@ -1250,6 +1250,10 @@ namespace RavenfieldVR.Weapons
                 hand.Haptic(0.02f, 60f, 0.3f);
             }
             _blockedHolster[i] = blocked ? slot : -1;
+            if (hand.GrabPressed && slot < 0)
+            {
+                Zones.NoteHolsterMiss(hand.Palm.position, skip); // (just outside a holster: kept for it to learn from if a draw there follows)
+            }
             if (!hand.GrabPressed || slot < 0)
             {
                 return;
@@ -1263,6 +1267,7 @@ namespace RavenfieldVR.Weapons
                 return;
             }
             VRInput.Consume(DigitalAction.Grab, hand.Side);
+            Zones.NoteHolsterTake(slot); // (a squeeze just outside it a moment ago was meant for it: holsters learn the reach)
             if (gunHand && actor.activeWeapon == actor.weapons[slot])
             {
                 // Putting the weapon back where it lives: holster it and free the hand.

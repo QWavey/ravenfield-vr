@@ -172,7 +172,7 @@ namespace RavenfieldVR.UI
                 new[] { "Hip", "Off chest", "Chest", "Other hip" });
             TogglePair("Grip to hold", VRConfig.GripToHoldWeapon, "Load magazines by hand", VRConfig.LoadMagazinesByHand);
             // (The pouch that learns the reach, 2026-12-08; and loading a chamber by hand, on the file only before.)
-            TogglePair("Pouch learns reach", VRConfig.LearnPouchReach, "Chamber by hand", VRConfig.ChamberByHand);
+            TogglePair("Holsters learn reach", VRConfig.LearnPouchReach, "Chamber by hand", VRConfig.ChamberByHand);
             // (Both read live; on the panel since 2026-12-01, the file only before: the long guns hidden on the back, or the arm tiring, could
             // be changed only by editing it; settings scout.)
             TogglePair("Long guns on back", VRConfig.ShowLongHolsters, "Arm fatigue", VRConfig.ArmFatigue);

@@ -116,6 +116,7 @@ namespace RavenfieldVR.Core
         public static ConfigEntry<bool> LearnPouchReach;
         public static ConfigEntry<bool> BarrelTicks;
         public static ConfigEntry<string> LearnedPouchReach;
+        public static ConfigEntry<string> LearnedHolsterReach;
         public static ConfigEntry<float> MagPropLifetime;
         public static ConfigEntry<float> MagazineReach;
         public static ConfigEntry<float> GripLetGoBelow;
@@ -370,12 +371,15 @@ namespace RavenfieldVR.Core
                 "After a burst the gun ticks in the hand as its barrel cools, closer together and stronger the hotter it got, fading over about "
                 + "15 seconds; overheated, fast and hard. Off: no ticks.");
             LearnPouchReach = cfg.Bind("Weapons", "LearnPouchReach", true,
-                "The pouch learns where your hand really goes: a squeeze just outside it followed within a second by one that takes from "
-                + "it moves the pouch part of the way toward the first, at most 8 cm from where it starts. Kept per pouch place "
-                + "(LearnedPouchReach); off: the pouch stays where it starts.");
+                "The pouch and the holsters learn where your hand really goes: a squeeze just outside one followed within a second by one "
+                + "that takes from it moves it part of the way toward the first, at most 8 cm from where it starts. Kept per pouch place "
+                + "(LearnedPouchReach) and per holster (LearnedHolsterReach); off: they stay where they start.");
             LearnedPouchReach = cfg.Bind("Weapons", "LearnedPouchReach", "",
                 "What the pouch has learned of your reach (written by the mod: the pouch place, then its shift outward, up and forward in "
                 + "metres). Empty it to start again.");
+            LearnedHolsterReach = cfg.Bind("Weapons", "LearnedHolsterReach", "",
+                "What the holsters have learned of your reach (written by the mod: the layout and holster, then its shift outward, up and "
+                + "forward in metres). Empty it to start again.");
             // (Ranges: a hand-typed huge lifetime left nothing but the fall-out test to remove props; prop physics hunt, 2026-10-21.)
             MagazineReach = cfg.Bind("Weapons", "MagazineReach", 3f,
                 new ConfigDescription("A dropped magazine of the gun in your hand comes to your empty hand from this far (metres): point the hand at it "

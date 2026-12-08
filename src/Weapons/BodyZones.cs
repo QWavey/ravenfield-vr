@@ -87,28 +87,33 @@ namespace RavenfieldVR.Weapons
             }
             _learnedRead = text;
             _learnedFor = at;
-            _learned = Vector3.zero;
-            // (One entry a place, "OffHandHip:x,y,z;Chest:x,y,z": a single one was overwritten by the next place to learn; wave 50.)
-            foreach (string entry in text.Split(';'))
+            _learned = ReadEntry(text, at.ToString());
+        }
+
+        /// <summary>
+        /// One place's shift in the saved text ("OffHandHip:x,y,z;Chest:x,y,z": one entry a place, wave 50), kept within
+        /// <see cref="LearnMax"/> (a hand-edited value); none, or one that does not read: zero.
+        /// </summary>
+        internal static Vector3 ReadEntry(string text, string place)
+        {
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            foreach (string entry in (text ?? "").Split(';'))
             {
                 string[] parts = entry.Split(':');
-                if (parts.Length != 2 || parts[0].Trim() != at.ToString())
+                if (parts.Length != 2 || parts[0].Trim() != place)
                 {
                     continue;
                 }
                 string[] v = parts[1].Split(',');
-                var inv = System.Globalization.CultureInfo.InvariantCulture;
                 if (v.Length == 3 && float.TryParse(v[0], System.Globalization.NumberStyles.Float, inv, out float x)
                     && float.TryParse(v[1], System.Globalization.NumberStyles.Float, inv, out float y)
                     && float.TryParse(v[2], System.Globalization.NumberStyles.Float, inv, out float z))
                 {
-                    _learned = Vector3.ClampMagnitude(new Vector3(x, y, z), LearnMax); // (a hand-edited value kept within the bound)
-                    if (float.IsNaN(_learned.x) || float.IsNaN(_learned.y) || float.IsNaN(_learned.z))
-                    {
-                        _learned = Vector3.zero;
-                    }
+                    Vector3 shift = Vector3.ClampMagnitude(new Vector3(x, y, z), LearnMax);
+                    return float.IsNaN(shift.x) || float.IsNaN(shift.y) || float.IsNaN(shift.z) ? Vector3.zero : shift;
                 }
             }
+            return Vector3.zero;
         }
 
         /// <summary>The saved text with this place's entry put in, the other places' kept as they are.</summary>
@@ -173,6 +178,111 @@ namespace RavenfieldVR.Weapons
             _learnedRead = text; // (read back as it is: not parsed again)
             VRConfig.LearnedPouchReach.Value = text;
             Log.Info($"The pouch learned your reach: now {_learned.x * 100f:0.0} cm out, {_learned.y * 100f:0.0} cm up, {_learned.z * 100f:0.0} cm forward of where it starts.");
+        }
+
+        // ---- holsters that learn the reach (invention, 2026-12-08, the pouch's way for every holster spot) ---------------------------
+        // A squeeze just outside a holster that drew nothing, then a draw or a put-back at that same holster within a moment: the hand
+        // showed where it goes, and that holster moves part of the way there (the copy drawn on the body with it). Per spot and layout.
+
+        /// <summary>Each spot's learned shift, in the body's frame (outward on the configured side, up, forward).</summary>
+        private static readonly Vector3[] _spotLearned = new Vector3[SpotCount];
+        private static string _spotLearnedRead;
+        private static bool _spotLearnedStandard;
+        private int _holsterMissSpot = -1;
+        private Vector3 _holsterMissLocal;
+        private float _holsterMissAt = -10f;
+
+        /// <summary>A spot's name in the saved text: its layout's first letter and the spot (the two layouts put them apart).</summary>
+        private static string SpotKey(int spot) => (StandardLayout ? "S." : "C.") + (Spot)spot;
+
+        private static float ConfiguredSide => VRConfig.LeftHanded ? -1f : 1f;
+
+        private static bool HolstersLearn => VRConfig.LearnPouchReach != null && VRConfig.LearnPouchReach.Value && VRConfig.LearnedHolsterReach != null;
+
+        /// <summary>The saved shifts, read again only when the text or the layout changes.</summary>
+        private static void ReadSpotLearned()
+        {
+            string text = VRConfig.LearnedHolsterReach.Value ?? "";
+            if (ReferenceEquals(text, _spotLearnedRead) && _spotLearnedStandard == StandardLayout)
+            {
+                return;
+            }
+            _spotLearnedRead = text;
+            _spotLearnedStandard = StandardLayout;
+            for (int i = 0; i < SpotCount; i++)
+            {
+                _spotLearned[i] = ReadEntry(text, SpotKey(i));
+            }
+        }
+
+        /// <summary>The learned shift of a spot in the world (none with learning off).</summary>
+        private Vector3 SpotShift(Spot s)
+        {
+            if (!HolstersLearn)
+            {
+                return Vector3.zero;
+            }
+            ReadSpotLearned();
+            Vector3 shift = _spotLearned[(int)s];
+            return shift.sqrMagnitude > 0f ? FromBody(shift, ConfiguredSide) : Vector3.zero;
+        }
+
+        /// <summary>
+        /// A squeeze that drew nothing (no holster within reach of the hand, <paramref name="skipSlot"/>'s left out as the draw does):
+        /// kept if a live holster is just outside it and the pouch does not hold it, to be confirmed by a draw there
+        /// (<see cref="NoteHolsterTake"/>).
+        /// </summary>
+        internal void NoteHolsterMiss(Vector3 palm, int skipSlot)
+        {
+            if (!HolstersLearn || InPouch(palm))
+            {
+                return;
+            }
+            float best = HolsterRadius + LearnReach;
+            int spot = -1;
+            for (int i = 0; i < SpotCount; i++)
+            {
+                if (!Live(i) || _spotSlot[i] == skipSlot)
+                {
+                    continue;
+                }
+                float d = Vector3.Distance(palm, Position((Spot)i));
+                if (d < best)
+                {
+                    best = d;
+                    spot = i;
+                }
+            }
+            if (spot < 0)
+            {
+                return;
+            }
+            _holsterMissSpot = spot;
+            _holsterMissLocal = ToBody(palm - Position((Spot)spot), ConfiguredSide);
+            _holsterMissAt = Time.unscaledTime;
+        }
+
+        /// <summary>A draw or a put-back at <paramref name="slot"/>'s holster: a squeeze just outside it a moment before was meant for it.</summary>
+        internal void NoteHolsterTake(int slot)
+        {
+            int spot = _holsterMissSpot;
+            if (!HolstersLearn || spot < 0 || Time.unscaledTime - _holsterMissAt > LearnWindow || _spotSlot[spot] != slot)
+            {
+                return;
+            }
+            _holsterMissSpot = -1;
+            ReadSpotLearned();
+            Vector3 before = _spotLearned[spot];
+            Vector3 after = LearnStep(before, _holsterMissLocal, HolsterRadius);
+            if ((after - before).sqrMagnitude < 1e-6f)
+            {
+                return;
+            }
+            _spotLearned[spot] = after;
+            string text = WithEntry(VRConfig.LearnedHolsterReach.Value, SpotKey(spot), after);
+            _spotLearnedRead = text; // (read back as it is)
+            VRConfig.LearnedHolsterReach.Value = text;
+            Log.Info($"The {(Spot)spot} holster learned your reach: now {after.x * 100f:0.0} cm out, {after.y * 100f:0.0} cm up, {after.z * 100f:0.0} cm forward of where it starts.");
         }
 
         private static GameObject[] _debug;
@@ -604,7 +714,9 @@ namespace RavenfieldVR.Weapons
             }
         }
 
-        private Vector3 Position(Spot s)
+        private Vector3 Position(Spot s) => BasePosition(s) + SpotShift(s);
+
+        private Vector3 BasePosition(Spot s)
         {
             if (StandardLayout)
             {
