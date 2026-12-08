@@ -150,6 +150,7 @@ namespace RavenfieldVR.Tests
             AkimboPouchTests(mod);
             PistolPairNameTests(mod);
             LearnedPouchTests(mod);
+            FillFeelTests(mod);
         }
 
         /// <summary>
@@ -157,6 +158,32 @@ namespace RavenfieldVR.Tests
         /// pistol carries a magazine piece the right has not (3.2 against 8.7 cm across) and the pair was refused; a rifle with an
         /// under-barrel launcher, or a pistol beside a rifle, still is not a pair.
         /// </summary>
+        /// <summary>
+        /// Feel the fill (MagazineProp.FillFeel, 2026-12-08): a fuller magazine is felt longer, lower and stronger; out of range or NaN is clamped.
+        /// </summary>
+        private static void FillFeelTests(System.Reflection.Assembly mod)
+        {
+            Type t = mod.GetType("RavenfieldVR.Weapons.MagazineProp");
+            var feel = t != null ? t.GetMethod("FillFeel", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static) : null;
+            Check(feel != null, "Feel the fill: MagazineProp.FillFeel found");
+            if (feel == null)
+            {
+                return;
+            }
+            float[] Feel(float fill)
+            {
+                var args = new object[] { fill, 0f, 0f, 0f };
+                feel.Invoke(null, args);
+                return new[] { (float)args[1], (float)args[2], (float)args[3] };
+            }
+            float[] empty = Feel(0f), half = Feel(0.5f), full = Feel(1f);
+            Check(empty[0] < half[0] && half[0] < full[0], "Feel the fill: a fuller magazine is felt longer");
+            Check(empty[1] > half[1] && half[1] > full[1], "Feel the fill: a fuller magazine is felt lower");
+            Check(empty[2] < half[2] && half[2] < full[2], "Feel the fill: a fuller magazine is felt stronger");
+            float[] over = Feel(3f), nan = Feel(float.NaN);
+            Check(over[0] == full[0] && nan[0] == empty[0], "Feel the fill: past full is full, NaN is empty");
+        }
+
         /// <summary>
         /// The pouch that learns the reach (BodyZones.LearnStep, 2026-12-08): a squeeze just past the rim moves it part of the way there,
         /// one inside or far past teaches nothing, and the shift never passes its bound.

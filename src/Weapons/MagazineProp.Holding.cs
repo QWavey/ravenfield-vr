@@ -36,9 +36,33 @@ namespace RavenfieldVR.Weapons
             _attachTime = Mathf.Clamp(0.12f + far * 0.08f, 0.15f, 0.35f);
         }
 
+        // ---- feel the fill (invention, 2026-12-08) --------------------------------------------------------------------------------
+        // A magazine picked up off the ground or caught is felt for its weight: a short light tick empty, a long low thud full. Shaken
+        // with a flick of the wrist, one part full rattles (its gun's own magazine sound, quietly): checked without a look, as a hand does.
+
+        /// <summary>The weight pulse of a magazine <paramref name="fill"/> full (0 to 1): its length (s), its note (Hz) and its strength.</summary>
+        internal static void FillFeel(float fill, out float seconds, out float frequency, out float amplitude)
+        {
+            fill = float.IsNaN(fill) ? 0f : Mathf.Clamp01(fill);
+            seconds = Mathf.Lerp(0.012f, 0.06f, fill);
+            frequency = Mathf.Lerp(200f, 60f, fill);
+            amplitude = Mathf.Lerp(0.15f, 0.6f, fill);
+        }
+
+        /// <summary>How full it is, 0 to 1 (-1: not a magazine of a known gun).</summary>
+        internal float Fill => Kind == PropKind.Magazine && Owner != null && Owner.Capacity > 0 ? Mathf.Clamp01((float)Rounds / Owner.Capacity) : -1f;
+
+        /// <summary>When its weight is felt (taken off the ground or out of the air: a moment after the grab's own buzz); -1: not to be.</summary>
+        internal float FeelAt = -1f;
+
+        /// <summary>When it last rattled (the next one waits a quarter of a second).</summary>
+        internal float RattledAt = -10f;
+
         public void Attach(VRHand hand)
         {
             ForgetHeldShapes();
+            // (Felt for its weight a moment after the grab when it comes from the world, not the pouch, the gun or the other hand: feel the fill.)
+            FeelAt = Go != null && !_fresh && !(_body != null && _body.isKinematic) && Kind == PropKind.Magazine ? Time.unscaledTime + 0.1f : -1f;
             // A prop made for this grab (from the pouch, pulled from the well) starts where it belongs; one picked up,
             // caught or moved from the other fingers eases in from where it was.
             if (Go != null && !_fresh)

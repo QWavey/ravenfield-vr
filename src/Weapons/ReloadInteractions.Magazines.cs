@@ -638,6 +638,37 @@ namespace RavenfieldVR.Weapons
             _sys.Zones.NoteTake(); // (a squeeze just outside a moment before was meant for here: the pouch learns the reach)
         }
 
+        /// <summary>A flick of the wrist this fast (rad/s) rattles a magazine part full (<see cref="FeelTheFill"/>).</summary>
+        private const float RattleSpin = 14f;
+
+        /// <summary>
+        /// Feel the fill (2026-12-08): the weight pulse of a magazine just taken off the ground (MagazineProp.FeelAt), and a rattle when one
+        /// part full is shaken with a flick of the wrist, its gun's own magazine-out sound, quietly, higher the emptier. Told to the others.
+        /// </summary>
+        private void FeelTheFill(VRHand off, MagazineProp prop)
+        {
+            float fill = prop.Fill;
+            if (fill < 0f || GameManager.IsPaused())
+            {
+                return;
+            }
+            if (prop.FeelAt >= 0f && Time.unscaledTime >= prop.FeelAt)
+            {
+                prop.FeelAt = -1f;
+                MagazineProp.FillFeel(fill, out float seconds, out float frequency, out float amplitude);
+                off.Haptic(seconds, frequency, amplitude);
+            }
+            if (!prop.OnRail && fill > 0.02f && fill < 0.9f && off.AngularVelocity.magnitude > RattleSpin && Time.unscaledTime - prop.RattledAt > 0.25f)
+            {
+                prop.RattledAt = Time.unscaledTime;
+                Vector3 at = prop.Go.transform.position;
+                float volume = 0.1f + 0.1f * (1f - fill), pitch = 1.1f + 0.3f * (1f - fill);
+                Net.NetAvatar.OnMechSound(MechSound.MagOut, at, volume);
+                GameSounds.PlayPart(prop.Data, MechSound.MagOut, at, 0f, 0.15f, volume, pitch);
+                off.Haptic(0.02f, 120f, 0.25f + 0.2f * (1f - fill));
+            }
+        }
+
         /// <summary>How near (m) the port of a tube or an open barrel loose shells in the hand become the pouch's shells (<see cref="TakeLooseShells"/>).</summary>
         private const float LooseShellReach = 0.12f;
 
@@ -768,6 +799,7 @@ namespace RavenfieldVR.Weapons
                 prop.Despawn(); // gone with a scene change: frees the hand, its rounds back (Drop threw on the destroyed object; prop physics hunt, 2026-10-21)
                 return;
             }
+            FeelTheFill(off, prop);
             if (!off.GrabHeld)
             {
                 if (ReferenceEquals(prop, _graceHeld))
