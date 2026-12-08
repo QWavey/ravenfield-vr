@@ -138,6 +138,8 @@ namespace RavenfieldVR.Rig
 
         private void Build(Vehicle v)
         {
+            // (A vehicle with no coloured part kept the previous vehicle's tint: back to the default first; wave 57)
+            _tint = new Color(0.35f, 0.37f, 0.33f);
             Renderer biggest = null;
             float size = 0f;
             foreach (Renderer r in v.GetComponentsInChildren<Renderer>())

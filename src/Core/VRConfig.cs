@@ -117,6 +117,7 @@ namespace RavenfieldVR.Core
         public static ConfigEntry<bool> BarrelTicks;
         public static ConfigEntry<bool> HeartbeatInHand;
         public static ConfigEntry<bool> NearMissInHand;
+        public static ConfigEntry<bool> SquadFallenInHand;
         public static ConfigEntry<string> LearnedPouchReach;
         public static ConfigEntry<string> LearnedHolsterReach;
         public static ConfigEntry<float> MagPropLifetime;
@@ -378,6 +379,9 @@ namespace RavenfieldVR.Core
             NearMissInHand = cfg.Bind("Weapons", "NearMissInHand", true,
                 "A bullet that passes close (the game's own fly-by, with its crack) ticks the hand on the side it passed, sharper the nearer: "
                 + "where the fire comes from, felt. Off: heard only.");
+            SquadFallenInHand = cfg.Bind("Weapons", "SquadFallenInHand", true,
+                "A soldier of your squad falling is felt as one soft thud in the free hand, a heavier one when none of the squad is left "
+                + "standing. Off: seen only.");
             LearnPouchReach = cfg.Bind("Weapons", "LearnPouchReach", true,
                 "The pouch and the holsters learn where your hand really goes: a squeeze just outside one followed within a second by one "
                 + "that takes from it moves it part of the way toward the first, at most 8 cm from where it starts. Kept per pouch place "

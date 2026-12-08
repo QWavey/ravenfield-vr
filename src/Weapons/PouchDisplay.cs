@@ -121,7 +121,8 @@ namespace RavenfieldVR.Weapons
             {
                 // A hand dithering on the pouch edge ticks once per reach, not once per boundary crossing (round 6 scout).
                 _lastTickAt = Time.unscaledTime;
-                AmmoState tellOf = held != null ? held.ActiveAmmo : null; // (the one the pouch shows: a sub weapon's; wave 53)
+                // (the one the pouch shows, a put-away gun's too: its magazines were counted as one plain tick; wave 57)
+                AmmoState tellOf = ammo; // (the one the pouch shows: a sub weapon's; wave 53)
                 int full = tellOf != null && tellOf.UsesDetachableMag ? PouchTell(tellOf.ShownSpare, tellOf.Capacity, out _tellPart) : -1;
                 if (full < 0)
                 {

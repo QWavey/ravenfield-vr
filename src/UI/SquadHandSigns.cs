@@ -52,6 +52,7 @@ namespace RavenfieldVR.UI
                 return;
             }
             float now = Time.unscaledTime;
+            TrackFallen(); // (the squad's fallen are listened for whether or not a sign can be read now; wave 57)
             if (!CanSign())
             {
                 // No signs here (a menu, the squad button or the order screen, a ladder, dead). The shape the hand shows now is
@@ -117,6 +118,59 @@ namespace RavenfieldVR.UI
             _candidateSince = 0f;
             _given = HandSign.None;
             _busyUntil = 0f; // (the last scene's half second did not count into the new one; UI scout)
+        }
+
+        /// <summary>The ActorManager whose deaths are listened to (null: none yet). Followed to the scene's own manager. (wave 57)</summary>
+        private static ActorManager _listened;
+
+        /// <summary>
+        /// Follows the scene's ActorManager for the game's deaths: one reference check a frame, and the listener moves when the
+        /// scene (and so the manager) changes. (wave 57)
+        /// </summary>
+        private static void TrackFallen()
+        {
+            ActorManager manager = ActorManager.instance;
+            if (manager == _listened)
+            {
+                return;
+            }
+            if (_listened != null)
+            {
+                _listened.onActorDied -= OnSquadmateDied;
+            }
+            _listened = manager;
+            if (manager != null)
+            {
+                manager.onActorDied += OnSquadmateDied;
+            }
+        }
+
+        /// <summary>
+        /// A soldier of the player's squad falls: one soft thud in the free hand, stronger when none of the squad is left standing,
+        /// so the last man down is felt, not only seen. The player's own death and a fall outside his squad give no tell. (wave 57)
+        /// </summary>
+        private static void OnSquadmateDied(Actor fallen, Squad squad, bool isSilentKill)
+        {
+            Squad mine = LocalPlayer.controller != null ? LocalPlayer.squad : null; // (no controller between scenes: its squad threw)
+            if (mine == null || squad != mine || fallen == null || fallen == GameContext.PlayerActor || !GameContext.InGame)
+            {
+                return;
+            }
+            VRRig rig = VRRig.Instance;
+            if (rig == null || !VRManager.Active || mine.aiMembers == null || VRConfig.SquadFallenInHand == null || !VRConfig.SquadFallenInHand.Value)
+            {
+                return;
+            }
+            bool standing = false;
+            foreach (AiActorController member in mine.aiMembers)
+            {
+                if (member != null && member.actor != null && member.actor != fallen && !member.actor.dead)
+                {
+                    standing = true;
+                    break;
+                }
+            }
+            rig.Off.HapticTell(0.05f, 60f, standing ? 0.22f : 0.5f); // (a soft thud; the last one down is the heavier; wave 57)
         }
 
         /// <summary>

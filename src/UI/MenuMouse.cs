@@ -54,8 +54,9 @@ namespace RavenfieldVR.UI
     {
         private static void Postfix(BattlePlanUi __instance)
         {
+            // The arrow follows the laser only while it is over the map: a canvas in front of the map gave shares past its edges (wave 57)
             if (VRManager.Active && __instance.isDragging && __instance.dragDestination == null && __instance.dragSource != null
-                && MenuMouse.OnPanel(__instance.tacticsPanel, out Vector2 share))
+                && MenuMouse.OnPanel(__instance.tacticsPanel, out Vector2 share) && share.x >= 0f && share.x <= 1f && share.y >= 0f && share.y <= 1f)
             {
                 __instance.SetArrowTransform(__instance.attackArrowPreviewTransform, ((RectTransform)__instance.dragSource.transform).anchorMin, share);
             }
