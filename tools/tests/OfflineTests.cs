@@ -152,6 +152,34 @@ namespace RavenfieldVR.Tests
             LearnedPouchTests(mod);
             FillFeelTests(mod);
             LastRoundsTests(mod);
+            PouchTellTests(mod);
+        }
+
+        /// <summary>
+        /// The pouch counts by touch (PouchDisplay.PouchTell, 2026-12-08): a tap a full magazine up to four, a softer one for a part one,
+        /// the plain tick for a reserve without end.
+        /// </summary>
+        private static void PouchTellTests(System.Reflection.Assembly mod)
+        {
+            Type t = mod.GetType("RavenfieldVR.Weapons.PouchDisplay");
+            var m = t != null ? t.GetMethod("PouchTell", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static) : null;
+            Check(m != null, "Pouch tell: PouchDisplay.PouchTell found");
+            if (m == null)
+            {
+                return;
+            }
+            object[] Call(int spare, int cap)
+            {
+                var a = new object[] { spare, cap, false };
+                a = new object[] { m.Invoke(null, a), a[2] };
+                return a;
+            }
+            Check((int)Call(25, 10)[0] == 2 && (bool)Call(25, 10)[1], "Pouch tell: 25 of 10 a magazine, two taps and a part one");
+            Check((int)Call(0, 10)[0] == 0 && !(bool)Call(0, 10)[1], "Pouch tell: none left, no taps (the dull thud)");
+            Check((int)Call(-1, 10)[0] == -1, "Pouch tell: a reserve without end, the plain tick");
+            Check((int)Call(40, 10)[0] == 4 && !(bool)Call(40, 10)[1], "Pouch tell: four full, four taps");
+            Check((int)Call(90, 10)[0] == 4 && !(bool)Call(90, 10)[1], "Pouch tell: more than four full, four taps and no part one");
+            Check((int)Call(5, 10)[0] == 0 && (bool)Call(5, 10)[1], "Pouch tell: only a part one");
         }
 
         /// <summary>

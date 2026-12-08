@@ -30,6 +30,31 @@ namespace RavenfieldVR.Weapons
         private float _hover;
         private float _lastTickAt = -10f; // (round 6 scout)
 
+        // ---- the pouch counts by touch (invention, 2026-12-08, wave 52) ------------------------------------------------------------
+        // Reached into, the pouch taps once for each full magazine it still holds (up to four) and once more, softer and lower, for a part
+        // one; an empty reserve gives one dull thud. Felt without a look at the count beside it.
+
+        /// <summary>
+        /// The taps for a reserve of <paramref name="shownSpare"/> rounds (-1: without end) in magazines of <paramref name="capacity"/>:
+        /// the full ones (at most four), and whether a part one follows. -1 for a reserve without end (the plain tick).
+        /// </summary>
+        internal static int PouchTell(int shownSpare, int capacity, out bool part)
+        {
+            part = false;
+            if (shownSpare < 0 || capacity <= 0)
+            {
+                return -1;
+            }
+            int full = shownSpare / capacity;
+            part = shownSpare - full * capacity > 0 && full < 4;
+            return Mathf.Min(4, full);
+        }
+
+        private VRHand _tellHand;
+        private int _tellFull, _tellDone;
+        private bool _tellPart;
+        private float _tellNextAt;
+
         public PouchDisplay(WeaponSystem sys)
         {
             _sys = sys;
@@ -95,7 +120,46 @@ namespace RavenfieldVR.Weapons
             {
                 // A hand dithering on the pouch edge ticks once per reach, not once per boundary crossing (round 6 scout).
                 _lastTickAt = Time.unscaledTime;
-                off.Haptic(0.012f, 220f, 0.3f); // a tick on reaching it, as a holster gives: the pouch is found by feel too (sweep)
+                AmmoState tellOf = held != null ? held.Ammo : null;
+                int full = tellOf != null && tellOf.UsesDetachableMag ? PouchTell(tellOf.ShownSpare, tellOf.Capacity, out _tellPart) : -1;
+                if (full < 0)
+                {
+                    off.Haptic(0.012f, 220f, 0.3f); // a tick on reaching it, as a holster gives: the pouch is found by feel too (sweep)
+                }
+                else
+                {
+                    // (Counted by touch: one tap a full magazine, one softer for a part one, one dull thud for none; PouchTell.)
+                    _tellHand = off;
+                    _tellFull = full;
+                    _tellDone = 0;
+                    _tellNextAt = Time.unscaledTime;
+                }
+            }
+            if (_tellHand != null && (!reaching || !ReferenceEquals(_tellHand, off)))
+            {
+                _tellHand = null; // (the hand left the pouch: the count stops)
+            }
+            if (_tellHand != null && Time.unscaledTime >= _tellNextAt)
+            {
+                _tellNextAt = Time.unscaledTime + 0.09f; // (apart enough that a Touch controller's floored pulses stay apart)
+                if (_tellDone < _tellFull)
+                {
+                    _tellDone++;
+                    _tellHand.Haptic(0.02f, 220f, 0.3f);
+                }
+                else if (_tellPart)
+                {
+                    _tellPart = false;
+                    _tellHand.Haptic(0.02f, 150f, 0.16f);
+                }
+                else
+                {
+                    if (_tellFull == 0 && _tellDone == 0)
+                    {
+                        _tellHand.Haptic(0.04f, 60f, 0.22f); // (none left: one dull thud)
+                    }
+                    _tellHand = null;
+                }
             }
             _reachingLast = reaching;
             _hover = Mathf.MoveTowards(_hover, reaching ? 1f : 0f, Time.unscaledDeltaTime * 8f);
