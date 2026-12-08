@@ -1294,7 +1294,7 @@ namespace RavenfieldVR.Weapons
             if (_lastTapAt >= 0f && Time.unscaledTime >= _lastTapAt)
             {
                 _lastTapAt = -1f;
-                _system.Rig.Dominant.Haptic(0.02f, 220f, 0.35f); // (the last-rounds tell's tap: one round left)
+                _system.Rig.Dominant.Haptic(0.045f, 220f, 0.4f); // (the last-rounds tell's tap: one round left; 45 ms, the Touch floor, wave 53)
             }
             if (!_warmthRead)
             {
@@ -1317,7 +1317,7 @@ namespace RavenfieldVR.Weapons
                     Warmths[Weapon] = new KeyValuePair<float, float>(_warmth, Time.unscaledTime);
                 }
                 // (Ticks only once the firing has stopped half a second, and not in a pause; off with the setting.)
-                if (VRConfig.BarrelTicks.Value && !GameManager.IsPaused() && Time.unscaledTime - _lastShotAt > 0.5f
+                if (VRConfig.BarrelTicks.Value && !GameManager.IsPaused() && Time.unscaledTime - Mathf.Max(_lastShotAt, _warmedAt) > 0.5f
                     && BarrelTickDue(_warmth, Time.unscaledTime - _barrelTickAt, Weapon != null && Weapon.isOverheating, out float tickAmp))
                 {
                     _barrelTickAt = Time.unscaledTime;
@@ -1914,6 +1914,18 @@ namespace RavenfieldVR.Weapons
         /// <summary>The warmth after one more shot (0 to 1: about nine shots from cold to hot).</summary>
         internal static float BarrelShot(float warmth) => Mathf.Min(1f, Mathf.Max(0f, warmth) + 0.12f);
 
+        /// <summary>One shot's warmth into this gun's barrel (the akimbo pair's second pistol: the one gun to the game).</summary>
+        internal void WarmBarrel()
+        {
+            if (VRConfig.BarrelTicks.Value)
+            {
+                _warmth = BarrelShot(_warmth);
+                _warmedAt = Time.unscaledTime; // (its own time: the first pistol's slide states read _lastShotAt)
+            }
+        }
+
+        private float _warmedAt = -10f;
+
         /// <summary>The warmth after <paramref name="dt"/> seconds of cooling (game time: held in a pause), none below 2%.</summary>
         internal static float BarrelCool(float warmth, float dt)
         {
@@ -2014,7 +2026,9 @@ namespace RavenfieldVR.Weapons
                 {
                     _warmth = BarrelShot(_warmth); // (barrel ticks: the burst warms it)
                 }
-                LastRounds(shotBy.ammo, shotBy.configuration.ammo, out float tell, out bool lastTap);
+                // (A pair's first pistol by its own rounds: the game's count is both pistols'; wave 53.)
+                bool pairFirst = shotBy == Weapon && Ammo != null && Ammo.Partner != null;
+                LastRounds(pairFirst ? Ammo.Loaded : shotBy.ammo, pairFirst ? Ammo.Capacity + 1 : shotBy.configuration.ammo, out float tell, out bool lastTap);
                 amp *= tell; // (the thump thins as the magazine runs low: the last-rounds tell)
                 if (lastTap)
                 {

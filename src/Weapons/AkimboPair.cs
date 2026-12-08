@@ -58,6 +58,7 @@ namespace RavenfieldVR.Weapons
         /// <summary>The side the next shot leaves from: false the gun hand's pistol, true the free hand's.</summary>
         public bool NextIsB { get; private set; }
         private bool _lastShotB;
+        private float _lastTapAt = -1f; // (the second pistol's last-rounds tap: one round left in it)
         private bool _domWas, _offWas;
         private Vector3 _kickPos, _kickPosVel;
         private Vector2 _kickRot, _kickRotVel;
@@ -447,6 +448,11 @@ namespace RavenfieldVR.Weapons
             {
                 return;
             }
+            if (_lastTapAt >= 0f && Time.unscaledTime >= _lastTapAt)
+            {
+                _lastTapAt = -1f;
+                _hand?.Haptic(0.045f, 220f, 0.4f);
+            }
             bool blocked = VRGameInput.GunInputBlocked;
             if (VRConfig.GripToHoldWeapon.Value)
             {
@@ -783,9 +789,13 @@ namespace RavenfieldVR.Weapons
             Ammo.OnShot(Rig.Data.LockOnEmpty);
             _kickRotVel += new Vector2(-Random.Range(70f, 110f), Random.Range(-25f, 25f));
             _kickPosVel += Vector3.back * 0.6f;
+            // (Its own last-rounds tell, and the one barrel warmed: the free hand's shots had neither; wave 53.)
+            HeldWeapon.LastRounds(Ammo.Loaded, Ammo.Capacity + 1, out float tell, out bool lastTap);
+            _sys.Held?.WarmBarrel();
             if (_hand != null)
             {
-                _hand.Haptic(0.03f, 160f, 0.75f);
+                _hand.Haptic(0.03f, 160f, Mathf.Max(0.35f, 0.75f * tell));
+                _lastTapAt = lastTap ? Time.unscaledTime + 0.07f : -1f;
             }
             Casings.EjectFrom(Weapon, Rig, _hand, FirstToSecond);
             Net.NetAvatar.OnSecondShot(); // (the others hear it at his free hand, as a second weapon's)

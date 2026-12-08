@@ -103,7 +103,8 @@ namespace RavenfieldVR.Weapons
                 {
                     Chambered = false; // (two rounds: the magazine's one and the chambered one, one each)
                 }
-                MagOwner._pouchAtSeat = Mathf.Min(MagOwner._pouchAtSeat, MagRounds);
+                // (No clamp of the pouch mark: the split takes the top rounds, the pouch's first, and PouchRoundsIn counts them down from the
+                // seat's mark as rounds fed; the clamp counted 8 pouch rounds of 10 as none after a split of 5, and the eject gave 3 to the reserve; wave 53)
             }
             if (partner.Loaded <= 0 && Rig.LockOnEmpty && UsesChamber && !Rig.CyclesByHand)
             {
