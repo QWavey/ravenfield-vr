@@ -384,7 +384,8 @@ namespace RavenfieldVR.Rig
                 if (VRRig.LastSnapFrame != Time.frameCount && Quaternion.Angle(_lastRigRotation, steadyRotation) <= 45f)
                 {
                     Vector3 local = rigRoot.InverseTransformPoint(palmPos);
-                    rigVelocity = (steadyRoot.MultiplyPoint3x4(local) - _lastRigMatrix.MultiplyPoint3x4(local)) / Time.unscaledDeltaTime;
+                    // (Over a frame of at least 1/240 s, as the melee swing's: with the cap at a jet's 90 m/s, a 0.2 ms frame made millimetres a throw; wave 57.)
+                    rigVelocity = (steadyRoot.MultiplyPoint3x4(local) - _lastRigMatrix.MultiplyPoint3x4(local)) / Mathf.Max(Time.unscaledDeltaTime, 1f / 240f);
                     // (Checked as the controller's own is: a short frame made millimetres tens of m/s in a throw; hand scout.)
                     rigVelocity = float.IsNaN(rigVelocity.x) || float.IsInfinity(rigVelocity.x) || float.IsNaN(rigVelocity.y) || float.IsNaN(rigVelocity.z)
                         ? Vector3.zero : Vector3.ClampMagnitude(rigVelocity, 90f); // (a jet's speed: 25 m/s let a grenade from one leave slower than it; wave 56)

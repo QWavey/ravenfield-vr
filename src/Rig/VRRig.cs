@@ -701,6 +701,9 @@ namespace RavenfieldVR.Rig
                 _anchorKey = key;
                 return;
             }
+            // (Killed in a seat: the held view is anchored at the seat's last one, so the head's neutral and the stick's turn are kept;
+            // reset, the view snapped to the seat's front for the hold; wave 57.)
+            bool keepSeatView = from == RigMode.Anchored && to == RigMode.Anchored && ReferenceEquals(key, DeathHold) && _anchorSeat != null;
             _anchorSeat = to == RigMode.Anchored ? seatNow : null;
             // (The "taller than saved" count starts again: it is counted on foot only, so begun before a seat, a ladder or a death
             // and never ended, its three seconds were long over on the first frame back and the saved eye height was raised at
@@ -752,9 +755,12 @@ namespace RavenfieldVR.Rig
             _anchorKey = key;
             Vector3 hl = HeadLocal;
             Quaternion headYaw = Quaternion.Euler(0f, Camera.transform.localEulerAngles.y, 0f);
-            _neutralHead = new RigidPose(hl, headYaw);
-            _neutralPending = !HeadTracked;
-            _seatYawOffset = 0f;
+            if (!keepSeatView)
+            {
+                _neutralHead = new RigidPose(hl, headYaw);
+                _neutralPending = !HeadTracked;
+                _seatYawOffset = 0f;
+            }
             // (Into a vehicle's seat: settled for the first seconds, see SettleInSeat.)
             _settleUntil = to == RigMode.Anchored && key is Seat || to == RigMode.Anchored && key is Camera && player != null && player.actor != null && player.actor.IsSeated()
                 ? Time.unscaledTime + 2.5f : -1f;
