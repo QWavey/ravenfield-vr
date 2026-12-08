@@ -356,7 +356,12 @@ namespace RavenfieldVR.Weapons
                 int cap = d.Entry.prefab != null && d.Entry.prefab.GetComponent<Weapon>() is Weapon proto && proto.configuration.spareAmmo > 0
                     ? proto.configuration.spareAmmo
                     : int.MaxValue;
+                int before = d.Spare;
                 d.Spare = Mathf.Max(d.Spare, (int)System.Math.Min(cap, (long)d.Spare + rounds));
+                if (d.Spare != before && d.NetId > 0)
+                {
+                    Net.NetGame.OnOwnDropSpare(d.NetId, d.Spare); // (the others' copy of it too: picked up there, it had the reserve it fell with; wave 54)
+                }
                 return;
             }
         }

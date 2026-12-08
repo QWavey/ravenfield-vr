@@ -27,7 +27,7 @@ namespace RavenfieldVR.Net
     internal static class NetGame
     {
         internal const byte MatchStart = 16, ActorInfo = 17, ActorStates = 18, Hit = 19, NeedInfo = 20, LobbyState = 21, Knock = 22, VrPose = 23, MatchState = 24, BackToMenu = 25, Thrown = 26, Dropped = 28, DropGone = 29, KilledBy = 30,
-            VehicleInfo = 31, VehicleStates = 32, VehicleGone = 33, VehicleSeat = 34, VehicleOwner = 35, VehicleHit = 36, VehicleKilled = 37, Pings = 38, Scores = 39, VehicleSeatRefused = 40, DeathDropTaken = 41, Spot = 42, GiveRounds = 43, Voice = 44, ShownDropTaken = 45, SandboxVehicle = 46, SandboxSoldiers = 47, Detonated = 48;
+            VehicleInfo = 31, VehicleStates = 32, VehicleGone = 33, VehicleSeat = 34, VehicleOwner = 35, VehicleHit = 36, VehicleKilled = 37, Pings = 38, Scores = 39, VehicleSeatRefused = 40, DeathDropTaken = 41, Spot = 42, GiveRounds = 43, Voice = 44, ShownDropTaken = 45, SandboxVehicle = 46, SandboxSoldiers = 47, Detonated = 48, DropSpare = 49;
         private const float SendEvery = 1f / 15f;
         internal const int Alive = 1, TeamOne = 2, Crouched = 4, Proned = 8, Sprinting = 16, Firing = 32, Aimed = 64, Seated = 128;
         /// <summary>A second byte of a soldier's state (the first was full): on a ladder, off the ground (a jump, a fall), swimming.</summary>
@@ -1239,6 +1239,23 @@ namespace RavenfieldVR.Net
             }
         }
 
+        /// <summary>
+        /// Rounds went back into the reserve of one of this PC's drops after it was told (a magazine of it put away or gone): the others'
+        /// copy takes the new reserve, else a friend picking it up got the reserve it had when it fell (wave 54). An older version ignores it.
+        /// </summary>
+        internal static void OnOwnDropSpare(int id, int spare)
+        {
+            NetSession session = _session;
+            if (session == null || session.State != NetState.Connected || session.PlayerCount < 2 || id <= 0)
+            {
+                return;
+            }
+            Out.Reset();
+            Out.UShort((ushort)id);
+            Out.VarInt(Mathf.Max(-1, spare) + 1);
+            session.Send(DropSpare, Out, true);
+        }
+
         internal static void OnOwnDropGone(int id)
         {
             NetSession session = _session;
@@ -1759,6 +1776,20 @@ namespace RavenfieldVR.Net
                     case Voice:
                         NetVoice.Take(sender, ref r);
                         break;
+                    case DropSpare:
+                    {
+                        int key = sender << 16 | r.UShort();
+                        int spare = Mathf.Clamp(r.VarInt() - 1, -1, 100000);
+                        if (PendingDrops.TryGetValue(key, out PendingDrop pending))
+                        {
+                            pending.Spare = spare; // (still to be shown: it shows with it)
+                        }
+                        if (ShownDrops.TryGetValue(key, out Weapons.DroppedWeapon shown) && shown != null)
+                        {
+                            shown.Spare = spare;
+                        }
+                        break;
+                    }
                     case DropGone:
                     {
                         int key = sender << 16 | r.UShort();
