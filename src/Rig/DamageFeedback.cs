@@ -177,6 +177,35 @@ namespace RavenfieldVR.Rig
             }
         }
 
+        // ---- near misses felt (invention, 2026-12-08) -----------------------------------------------------------------------------
+        // The game plays a crack for each enemy bullet that passes within 15 m (FpsActorController.BulletFlyby): the hand on the side it
+        // passed gets a short sharp tick with it, sharper the nearer, so the side the fire comes from is felt as well as heard.
+
+        private float _flybyAt = -10f;
+
+        /// <summary>The tick's strength for a pass <paramref name="distance"/> metres from the head (0.45 close, 0.1 at 6 m and past).</summary>
+        internal static float FlybyStrength(float distance) => float.IsNaN(distance) ? 0f : Mathf.Lerp(0.45f, 0.1f, Mathf.Clamp01(distance / 6f));
+
+        /// <summary>A bullet passed close (the game's fly-by): the hand on its side ticks (one a twentieth of a second: a burst stays a burst).</summary>
+        public void OnFlyby(Vector3 position)
+        {
+            VRRig rig = VRRig.Instance;
+            if (rig == null || rig.Head == null || VRConfig.NearMissInHand == null || !VRConfig.NearMissInHand.Value || GameManager.IsPaused()
+                || Time.unscaledTime - _flybyAt < 0.05f || !(position.sqrMagnitude < 1e12f))
+            {
+                return;
+            }
+            Vector3 from = position - rig.Head.position;
+            float side = Vector3.Dot(from, rig.Head.right);
+            VRHand hand = rig.Hand(side >= 0f ? Input.Hand.Right : Input.Hand.Left);
+            if (hand == null || !hand.Tracked)
+            {
+                return;
+            }
+            _flybyAt = Time.unscaledTime;
+            hand.HapticTell(0.015f, 250f, FlybyStrength(from.magnitude));
+        }
+
         /// <summary>The beat's phase passed <paramref name="peak"/> from <paramref name="before"/> to <paramref name="now"/> (a wrap past 1 too).</summary>
         internal static bool BeatCrossed(float before, float now, float peak) => now >= before ? before < peak && now >= peak : before < peak || now >= peak;
 
@@ -214,6 +243,26 @@ namespace RavenfieldVR.Rig
             if (__instance.damageIndicator != null)
             {
                 __instance.damageIndicator.enabled = false;
+            }
+        }
+    }
+
+    /// <summary>A bullet passed close to the player (the game's crack): felt in the hand on its side (DamageFeedback.OnFlyby).</summary>
+    [HarmonyPatch(typeof(FpsActorController), nameof(FpsActorController.BulletFlyby))]
+    internal static class BulletFlybyPatch
+    {
+        private static void Postfix(Vector3 position)
+        {
+            if (VRManager.Active)
+            {
+                try
+                {
+                    DamageFeedback.Instance?.OnFlyby(position);
+                }
+                catch (System.Exception e)
+                {
+                    Log.ExceptionOnce("FpsActorController.BulletFlyby (VR)", e);
+                }
             }
         }
     }

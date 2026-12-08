@@ -357,6 +357,16 @@ namespace RavenfieldVR.Tests
             Check(C(0.95f, 0.1f, 0.08f) && !C(0.95f, 0.05f, 0.08f) && !C(0.95f, 0.02f, 0.5f) && C(0.9f, 0.02f, 0.95f),
                 "Heartbeat: a wrap past 1 still passes the peaks it went by");
             Check(!C(0.4f, 0.4f, 0.3f) && !C(0.08f, 0.08f, 0.08f), "Heartbeat: no move (a pause), no beat");
+            // (Near misses felt, 485.20: sharper the nearer, a floor past 6 m, nothing for a NaN.)
+            var flyby = t.GetMethod("FlybyStrength", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            Check(flyby != null, "Near miss: DamageFeedback.FlybyStrength found");
+            if (flyby != null)
+            {
+                float F(float d) => (float)flyby.Invoke(null, new object[] { d });
+                Check(F(0.5f) > F(3f) && F(3f) > F(6f) && Math.Abs(F(6f) - F(15f)) < 1e-6f && Math.Abs(F(0f) - 0.45f) < 1e-5f,
+                    $"Near miss: sharper the nearer, the same past 6 m (got {F(0.5f):0.00}, {F(3f):0.00}, {F(6f):0.00})");
+                Check(F(float.NaN) == 0f, "Near miss: a NaN pass is nothing");
+            }
         }
 
         /// <summary>
