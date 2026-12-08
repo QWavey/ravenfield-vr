@@ -248,7 +248,7 @@ namespace RavenfieldVR.Weapons
         private static void AlignEyeToScopeModel(WeaponRigData d, Transform root, HashSet<Transform> armRelated, PoseSampler sampler, Weapon w, RigidPose gunIdle)
         {
             // (An infinite-magazine gun is classed NoAmmo too but has its sights: round-4 scout.)
-            if (d.IsTool || w.configuration.scopeAimObject == null)
+            if (d.IsTool || w.configuration == null || w.configuration.scopeAimObject == null) // (a broken prefab with none: wave 50)
             {
                 return;
             }
@@ -315,7 +315,7 @@ namespace RavenfieldVR.Weapons
         /// </summary>
         private static void AnalyzeSightModes(WeaponRigData d, PoseSampler sampler, Weapon w)
         {
-            Weapon.SightMode[] modes = w.configuration.sightModes;
+            Weapon.SightMode[] modes = w.configuration != null ? w.configuration.sightModes : null; // (none on a broken prefab: wave 50)
             if (modes == null || modes.Length < 2 || !d.HasEyePoint)
             {
                 return;

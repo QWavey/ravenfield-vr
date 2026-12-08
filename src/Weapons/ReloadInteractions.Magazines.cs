@@ -658,7 +658,7 @@ namespace RavenfieldVR.Weapons
                 MagazineProp.FillFeel(fill, out float seconds, out float frequency, out float amplitude);
                 off.Haptic(seconds, frequency, amplitude);
             }
-            if (!prop.OnRail && fill > 0.02f && fill < 0.9f && off.AngularVelocity.magnitude > RattleSpin && Time.unscaledTime - prop.RattledAt > 0.25f)
+            if (!prop.OnRail && fill > 0.02f && fill < 0.9f && off.OwnAngularVelocity.magnitude > RattleSpin /* (the controller's own real spin: not slowed, not the vehicle's turn; wave 50) */ && Time.unscaledTime - prop.RattledAt > 0.25f)
             {
                 prop.RattledAt = Time.unscaledTime;
                 Vector3 at = prop.Go.transform.position;
@@ -748,6 +748,7 @@ namespace RavenfieldVR.Weapons
         /// <summary>Autotest: shells a reach for its two-shell step (0: one, as the test's hand loads).</summary>
         internal static int TestShellsPerReach;
         private float _shellNearAt = -100f;
+        private bool _saidEnBlocOn; // (its line built once a gun: it was built every frame the clip rode the rail; wave 50)
 
         private bool AcceptsNow(MagazineProp prop)
         {
@@ -1063,8 +1064,9 @@ namespace RavenfieldVR.Weapons
                 }
                 if (lined)
                 {
-                    if (enBloc)
+                    if (enBloc && !_saidEnBlocOn)
                     {
+                        _saidEnBlocOn = true;
                         Log.InfoOnce("enbloc-on:" + Data.Key, $"{Data.Key}: a clip taken onto its way in at {along * 100f:0.0} cm of {prop.RailLength * 100f:0.0} cm, {lateral * 100f:0.0} cm aside, turned {angle:0} deg in the hand.");
                     }
                     prop.OnRail = true;

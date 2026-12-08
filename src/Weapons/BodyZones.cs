@@ -88,9 +88,14 @@ namespace RavenfieldVR.Weapons
             _learnedRead = text;
             _learnedFor = at;
             _learned = Vector3.zero;
-            string[] parts = text.Split(':');
-            if (parts.Length == 2 && parts[0].Trim() == at.ToString())
+            // (One entry a place, "OffHandHip:x,y,z;Chest:x,y,z": a single one was overwritten by the next place to learn; wave 50.)
+            foreach (string entry in text.Split(';'))
             {
+                string[] parts = entry.Split(':');
+                if (parts.Length != 2 || parts[0].Trim() != at.ToString())
+                {
+                    continue;
+                }
                 string[] v = parts[1].Split(',');
                 var inv = System.Globalization.CultureInfo.InvariantCulture;
                 if (v.Length == 3 && float.TryParse(v[0], System.Globalization.NumberStyles.Float, inv, out float x)
@@ -106,6 +111,23 @@ namespace RavenfieldVR.Weapons
             }
         }
 
+        /// <summary>The saved text with this place's entry put in, the other places' kept as they are.</summary>
+        internal static string WithEntry(string text, string place, Vector3 shift)
+        {
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            string mine = place + ":" + shift.x.ToString("0.000", inv) + "," + shift.y.ToString("0.000", inv) + "," + shift.z.ToString("0.000", inv);
+            var kept = new System.Text.StringBuilder(mine);
+            foreach (string entry in (text ?? "").Split(';'))
+            {
+                string[] parts = entry.Split(':');
+                if (parts.Length == 2 && parts[0].Trim().Length > 0 && parts[0].Trim() != place)
+                {
+                    kept.Append(';').Append(entry.Trim());
+                }
+            }
+            return kept.ToString();
+        }
+
         private Vector3 ToBody(Vector3 world, float gunSide) =>
             new Vector3(Vector3.Dot(world, TorsoRight) * -gunSide, Vector3.Dot(world, Vector3.up), Vector3.Dot(world, TorsoForward));
 
@@ -117,12 +139,13 @@ namespace RavenfieldVR.Weapons
         /// </summary>
         internal void NoteSqueeze(Vector3 palm, int skipSlot)
         {
-            if (VRConfig.LearnPouchReach == null || !VRConfig.LearnPouchReach.Value || InPouch(palm) || HolsterNearerThanPouch(palm, skipSlot))
+            if (VRConfig.LearnPouchReach == null || !VRConfig.LearnPouchReach.Value || InPouch(palm))
             {
                 return;
             }
             Vector3 rel = palm - Pouch;
-            if (rel.magnitude > PouchRadius + LearnReach)
+            // (The distance first: the holster test walks every spot, and most squeezes are far from the pouch; wave 50.)
+            if (rel.magnitude > PouchRadius + LearnReach || HolsterNearerThanPouch(palm, skipSlot))
             {
                 return;
             }
@@ -146,8 +169,7 @@ namespace RavenfieldVR.Weapons
             {
                 return;
             }
-            var inv = System.Globalization.CultureInfo.InvariantCulture;
-            string text = _learnedFor + ":" + _learned.x.ToString("0.000", inv) + "," + _learned.y.ToString("0.000", inv) + "," + _learned.z.ToString("0.000", inv);
+            string text = WithEntry(VRConfig.LearnedPouchReach.Value, _learnedFor.ToString(), _learned);
             _learnedRead = text; // (read back as it is: not parsed again)
             VRConfig.LearnedPouchReach.Value = text;
             Log.Info($"The pouch learned your reach: now {_learned.x * 100f:0.0} cm out, {_learned.y * 100f:0.0} cm up, {_learned.z * 100f:0.0} cm forward of where it starts.");

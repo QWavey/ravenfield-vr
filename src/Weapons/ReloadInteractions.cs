@@ -721,11 +721,7 @@ namespace RavenfieldVR.Weapons
             if (off.GrabPressed)
             {
                 _pressPalm = off.Palm.position; // where this squeeze began (the pouch only takes squeezes made at it)
-                if (off.Held == null && off.Role == HandRole.Free)
-                {
-                    // (Just outside the pouch: kept for the pouch to learn from, if a take follows; BodyZones.NoteSqueeze.)
-                    _sys.Zones.NoteSqueeze(off.Palm.position, _held.Weapon != null && _held.Weapon.user != null ? _held.Weapon.user.activeWeaponSlot : -1);
-                }
+
             }
             // Not with the pause menu up: a squeeze there pulled the magazine or a clip out of the paused gun (sound hunt, 2026-10-20).
             // Nor paused with no menu (the dashboard, the headset off; input hunt, 2026-10-21).
@@ -733,6 +729,12 @@ namespace RavenfieldVR.Weapons
                 && !paused)
             {
                 TryGrab(off);
+            }
+            if (off.GrabPressed && !paused && off.Held == null && off.Role == HandRole.Free)
+            {
+                // (A squeeze that took nothing, just outside the pouch: kept for the pouch to learn from if a take follows (BodyZones.NoteSqueeze).
+                // Noted after the grab: one that took a magazine lying by the hip taught it the hip; wave 50.)
+                _sys.Zones.NoteSqueeze(off.Palm.position, _held.Weapon != null && _held.Weapon.user != null ? _held.Weapon.user.activeWeaponSlot : -1);
             }
             if (paused)
             {

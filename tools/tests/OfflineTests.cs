@@ -154,11 +154,6 @@ namespace RavenfieldVR.Tests
         }
 
         /// <summary>
-        /// Akimbo pairs (Tasks 455): two copies of one pistol are told by their overall size, not axis by axis. The P220 akimbos' left
-        /// pistol carries a magazine piece the right has not (3.2 against 8.7 cm across) and the pair was refused; a rifle with an
-        /// under-barrel launcher, or a pistol beside a rifle, still is not a pair.
-        /// </summary>
-        /// <summary>
         /// Feel the fill (MagazineProp.FillFeel, 2026-12-08): a fuller magazine is felt longer, lower and stronger; out of range or NaN is clamped.
         /// </summary>
         private static void FillFeelTests(System.Reflection.Assembly mod)
@@ -211,6 +206,17 @@ namespace RavenfieldVR.Tests
             }
             Check(many.magnitude <= 0.0801f && many.y < -0.07f, $"Learned pouch: many misses move it no more than 8 cm (got {many.magnitude:0.000})");
             Check(Step(zero, new UnityEngine.Vector3(float.NaN, 0f, 0f)).sqrMagnitude == 0f, "Learned pouch: a NaN squeeze teaches nothing");
+            var with = t.GetMethod("WithEntry", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            Check(with != null, "Learned pouch: BodyZones.WithEntry found");
+            if (with != null)
+            {
+                string both = (string)with.Invoke(null, new object[] { "OffHandHip:0.010,0.000,0.000", "Chest", new UnityEngine.Vector3(0f, 0.02f, 0f) });
+                Check(both.Contains("Chest:0.000,0.020,0.000") && both.Contains("OffHandHip:0.010,0.000,0.000"),
+                    $"Learned pouch: another place's shift is kept when one learns (got '{both}')");
+                string again = (string)with.Invoke(null, new object[] { both, "OffHandHip", new UnityEngine.Vector3(0.03f, 0f, 0f) });
+                Check(again.Contains("OffHandHip:0.030,0.000,0.000") && !again.Contains("OffHandHip:0.010") && again.Contains("Chest:0.000,0.020,0.000"),
+                    $"Learned pouch: a place's own entry is replaced, not added twice (got '{again}')");
+            }
         }
 
         /// <summary>
@@ -287,6 +293,11 @@ namespace RavenfieldVR.Tests
             Check(R(0f) == 4, "Palm: a size of nothing is capped at 4");
         }
 
+        /// <summary>
+        /// Akimbo pairs (Tasks 455): two copies of one pistol are told by their overall size, not axis by axis. The P220 akimbos' left
+        /// pistol carries a magazine piece the right has not (3.2 against 8.7 cm across) and the pair was refused; a rifle with an
+        /// under-barrel launcher, or a pistol beside a rifle, still is not a pair.
+        /// </summary>
         private static void AkimboSizeTests(System.Reflection.Assembly mod)
         {
             Type pair = mod.GetType("RavenfieldVR.Weapons.AkimboPair");

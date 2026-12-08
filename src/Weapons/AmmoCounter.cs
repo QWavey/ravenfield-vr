@@ -73,7 +73,7 @@ namespace RavenfieldVR.Weapons
             if (_flash != null && Time.unscaledTime < _flashUntil)
             {
                 Show(_flash);
-                SetColor(Empty);
+                SetColor(_flash == "SEMI" || _flash == "AUTO" ? Normal : Empty); // (a fire mode set is no fault: not in the error red; wave 50)
                 Refit();
                 return;
             }

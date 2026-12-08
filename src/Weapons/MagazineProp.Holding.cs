@@ -44,7 +44,7 @@ namespace RavenfieldVR.Weapons
         internal static void FillFeel(float fill, out float seconds, out float frequency, out float amplitude)
         {
             fill = float.IsNaN(fill) ? 0f : Mathf.Clamp01(fill);
-            seconds = Mathf.Lerp(0.012f, 0.06f, fill);
+            seconds = Mathf.Lerp(0.02f, 0.08f, fill); // (from 20 ms: Touch controllers floor shorter pulses, and empty felt as half; wave 50)
             frequency = Mathf.Lerp(200f, 60f, fill);
             amplitude = Mathf.Lerp(0.15f, 0.6f, fill);
         }
