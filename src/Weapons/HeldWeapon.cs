@@ -1296,6 +1296,17 @@ namespace RavenfieldVR.Weapons
                 _lastTapAt = -1f;
                 _system.Rig.Dominant.Haptic(0.02f, 220f, 0.35f); // (the last-rounds tell's tap: one round left)
             }
+            if (_warmth > 0f || Weapon != null && Weapon.isOverheating)
+            {
+                _warmth = BarrelCool(_warmth, Time.deltaTime);
+                // (Ticks only once the firing has stopped half a second, and not in a pause; off with the setting.)
+                if (VRConfig.BarrelTicks.Value && !GameManager.IsPaused() && Time.unscaledTime - _lastShotAt > 0.5f
+                    && BarrelTickDue(_warmth, Time.unscaledTime - _barrelTickAt, Weapon != null && Weapon.isOverheating, out float tickAmp))
+                {
+                    _barrelTickAt = Time.unscaledTime;
+                    _system.Rig.Dominant.Haptic(0.02f, 160f, tickAmp);
+                }
+            }
             // Here as well as in SnapHands: that runs only while the gun hand is tracked, and a re-grab made meanwhile took the
             // last hold's pose (hold review, 2026-10-20 night).
             if (_system.Rig.Off.Role != HandRole.Foregrip)
@@ -1879,6 +1890,34 @@ namespace RavenfieldVR.Weapons
         /// <summary>When the last-rounds tell's second tap comes (-1: none due).</summary>
         private float _lastTapAt = -1f;
 
+        // ---- barrel ticks (invention, 2026-12-08, wave 52) --------------------------------------------------------------------------
+        // Each shot warms the gun; when the firing stops, the hand feels the barrel tick as it cools, closer together and stronger the
+        // hotter it got, fading over some 15 s. Overheated (the game's own state), fast and hard: felt as too hot to fire, no text needed.
+
+        /// <summary>The warmth after one more shot (0 to 1: about nine shots from cold to hot).</summary>
+        internal static float BarrelShot(float warmth) => Mathf.Min(1f, Mathf.Max(0f, warmth) + 0.12f);
+
+        /// <summary>The warmth after <paramref name="dt"/> seconds of cooling (game time: held in a pause), none below 2%.</summary>
+        internal static float BarrelCool(float warmth, float dt)
+        {
+            float w = warmth * Mathf.Exp(-Mathf.Max(0f, dt) / 12f);
+            return w < 0.02f || float.IsNaN(w) ? 0f : w;
+        }
+
+        /// <summary>A cooling tick due <paramref name="sinceTick"/> s after the last one, and its strength; none for a gun under 25% warm.</summary>
+        internal static bool BarrelTickDue(float warmth, float sinceTick, bool overheated, out float amplitude)
+        {
+            float w = overheated ? 1f : warmth;
+            amplitude = 0.15f + 0.35f * w;
+            if (!overheated && w < 0.25f)
+            {
+                return false;
+            }
+            return sinceTick >= (overheated ? 0.2f : Mathf.Lerp(0.9f, 0.3f, w));
+        }
+
+        private float _warmth, _barrelTickAt = -10f;
+
         /// <param name="fired">The weapon that fired: this one or its under-barrel / sub weapon (which kicks as itself).</param>
         public void OnShot(Weapon fired)
         {
@@ -1947,6 +1986,10 @@ namespace RavenfieldVR.Weapons
             Weapon shotBy = fired != null ? fired : Weapon;
             if (kind != WeaponClass.Launcher && shotBy != null && shotBy.configuration != null)
             {
+                if (VRConfig.BarrelTicks.Value)
+                {
+                    _warmth = BarrelShot(_warmth); // (barrel ticks: the burst warms it)
+                }
                 LastRounds(shotBy.ammo, shotBy.configuration.ammo, out float tell, out bool lastTap);
                 amp *= tell; // (the thump thins as the magazine runs low: the last-rounds tell)
                 if (lastTap)

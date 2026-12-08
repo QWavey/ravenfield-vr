@@ -114,6 +114,7 @@ namespace RavenfieldVR.Core
         public static ConfigEntry<bool> LoseRoundOnRack;
         public static ConfigEntry<PouchLocation> Pouch;
         public static ConfigEntry<bool> LearnPouchReach;
+        public static ConfigEntry<bool> BarrelTicks;
         public static ConfigEntry<string> LearnedPouchReach;
         public static ConfigEntry<float> MagPropLifetime;
         public static ConfigEntry<float> MagazineReach;
@@ -365,6 +366,9 @@ namespace RavenfieldVR.Core
                 "Racking with a round already chambered ejects (and loses) that round.");
             Pouch = cfg.Bind("Weapons", "MagazinePouch", PouchLocation.OffHandHip,
                 "Where fresh magazines/shells/rockets are grabbed from.");
+            BarrelTicks = cfg.Bind("Weapons", "BarrelTicks", true,
+                "After a burst the gun ticks in the hand as its barrel cools, closer together and stronger the hotter it got, fading over about "
+                + "15 seconds; overheated, fast and hard. Off: no ticks.");
             LearnPouchReach = cfg.Bind("Weapons", "LearnPouchReach", true,
                 "The pouch learns where your hand really goes: a squeeze just outside it followed within a second by one that takes from "
                 + "it moves the pouch part of the way toward the first, at most 8 cm from where it starts. Kept per pouch place "

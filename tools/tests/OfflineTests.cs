@@ -153,6 +153,36 @@ namespace RavenfieldVR.Tests
             FillFeelTests(mod);
             LastRoundsTests(mod);
             PouchTellTests(mod);
+            BarrelTickTests(mod);
+        }
+
+        /// <summary>
+        /// Barrel ticks (HeldWeapon.BarrelShot/BarrelCool/BarrelTickDue, 2026-12-08): shots warm it up to one, it cools to nothing, a cool
+        /// gun never ticks, a hot one ticks sooner than a warm one, an overheated one fast and hard.
+        /// </summary>
+        private static void BarrelTickTests(System.Reflection.Assembly mod)
+        {
+            Type t = mod.GetType("RavenfieldVR.Weapons.HeldWeapon");
+            var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
+            var shot = t?.GetMethod("BarrelShot", flags);
+            var cool = t?.GetMethod("BarrelCool", flags);
+            var due = t?.GetMethod("BarrelTickDue", flags);
+            Check(shot != null && cool != null && due != null, "Barrel ticks: the three helpers found");
+            if (shot == null || cool == null || due == null)
+            {
+                return;
+            }
+            float w = 0f;
+            for (int i = 0; i < 20; i++)
+            {
+                w = (float)shot.Invoke(null, new object[] { w });
+            }
+            Check(w == 1f, "Barrel ticks: a long burst warms it to the full, no further");
+            Check((float)cool.Invoke(null, new object[] { 1f, 60f }) == 0f, "Barrel ticks: a minute later it is cold");
+            bool Due(float warmth, float since, bool over) => (bool)due.Invoke(null, new object[] { warmth, since, over, 0f });
+            Check(!Due(0.2f, 5f, false), "Barrel ticks: a cool gun never ticks");
+            Check(Due(1f, 0.35f, false) && !Due(0.5f, 0.35f, false), "Barrel ticks: a hot gun ticks sooner than a warm one");
+            Check(Due(0f, 0.25f, true), "Barrel ticks: an overheated gun ticks fast whatever its warmth");
         }
 
         /// <summary>
