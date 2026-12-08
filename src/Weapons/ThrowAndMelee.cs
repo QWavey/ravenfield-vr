@@ -268,7 +268,9 @@ namespace RavenfieldVR.Weapons
                 return;
             }
             hand.Haptic(0.05f, 60f, 0.7f);
-            Net.NetGame.OnDetonated(); // (the others' copies of these charges go off too: they lay there for good; joined-player scout)
+            // (The others' copies of these charges go off too: they lay there for good; joined-player scout. With the game's delay of an animated
+            // detonator: told at once, they went off before his own; wave 54.)
+            Net.NetGame.OnDetonated(detonator.animator != null ? Mathf.Max(0f, detonator.detonateDelay) : 0f);
             Log.InfoOnce("detonate:" + detonator.name, $"{detonator.name}: A set off {count} charge(s){(detonator.animator == null ? " (no animator: each at once)" : "")}.");
         }
 

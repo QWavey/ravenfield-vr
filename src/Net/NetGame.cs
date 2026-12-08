@@ -1003,9 +1003,19 @@ namespace RavenfieldVR.Net
             UI.UISystem.Instance?.Notice?.Show($"{name} took your {weapon}.", 3f);
         }
 
-        /// <summary>This PC's VR player set off his charges with the detonator's button: the others set off their copies of them.</summary>
-        internal static void OnDetonated()
+        /// <summary>
+        /// This PC's VR player set off his charges with the detonator's button: the others set off their copies of them, after
+        /// <paramref name="delay"/> (s, game time): a detonator with an animator sets them off after its own delay, and told at once the
+        /// others' copies went off that much before his own (wave 54).
+        /// </summary>
+        internal static void OnDetonated(float delay = 0f)
         {
+            if (delay > 0f)
+            {
+                _detonateTellAt = Time.time + delay;
+                return;
+            }
+            _detonateTellAt = -1f;
             NetSession session = _session;
             if (session != null && session.State == NetState.Connected && session.PlayerCount > 1)
             {
@@ -1997,10 +2007,17 @@ namespace RavenfieldVR.Net
 
         // ---- each frame -----------------------------------------------------------------------------------------------
 
+        /// <summary>When the set-off charges are told to the others (game time, as the detonator's own delay; -1: none due).</summary>
+        private static float _detonateTellAt = -1f;
+
         /// <summary>Once a frame (after the session's own update): my soldiers told, the others' stand-ins kept.</summary>
         internal static void Update()
         {
             NetSpots.Update(); // (also while the line is down: a mark still times out)
+            if (_detonateTellAt >= 0f && Time.time >= _detonateTellAt)
+            {
+                OnDetonated(); // (the detonator's delay over: the others' copies go off with his own)
+            }
             NetSession session = _session;
             NetVoice.Update(session); // (it closes the microphone when off, alone or not connected)
             if (session == null || session.State != NetState.Connected)

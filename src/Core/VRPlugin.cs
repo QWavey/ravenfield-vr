@@ -37,7 +37,15 @@ namespace RavenfieldVR.Core
             string startProblem = null;
             if (installProblem != null)
             {
-                Log.Error(installProblem);
+                // (The runtime just put in place is no fault: logged as one, the first start read as broken in the log; wave 54.)
+                if (InstallCheck.IsInstalledNotice(installProblem))
+                {
+                    Log.Info(installProblem);
+                }
+                else
+                {
+                    Log.Error(installProblem);
+                }
                 startProblem = wantVR ? installProblem : null; // (VR off by the player's own choice: no notice; round-6 scout)
                 wantVR = false;
             }

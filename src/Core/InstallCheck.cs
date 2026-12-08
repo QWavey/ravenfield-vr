@@ -12,6 +12,9 @@ namespace RavenfieldVR.Core
     /// </summary>
     public static class InstallCheck
     {
+        /// <summary>The result says the runtime was just installed (a restart due), not that something is wrong.</summary>
+        internal static bool IsInstalledNotice(string result) => result != null && result.StartsWith("Installed the OpenVR runtime", System.StringComparison.Ordinal);
+
         // (The XR package's ucrtbased.dll, a debug C runtime, is not shipped: neither DLL imports it.)
         private static readonly string[] NativeFiles = { "XRSDKOpenVR.dll", "openvr_api.dll" };
 
