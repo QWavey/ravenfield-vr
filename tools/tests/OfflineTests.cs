@@ -150,6 +150,8 @@ namespace RavenfieldVR.Tests
             AkimboPouchTests(mod);
             PistolPairNameTests(mod);
             LearnedPouchTests(mod);
+            TouchTellTests(mod);
+            HeartbeatTests(mod);
             FillFeelTests(mod);
             LastRoundsTests(mod);
             PouchTellTests(mod);
@@ -316,6 +318,45 @@ namespace RavenfieldVR.Tests
                 Check(Read("S.Gear:x,1,1;S.Gear2:NaN,0,0", "S.Gear").sqrMagnitude == 0f && Read("S.Gear:NaN,0,0", "S.Gear").sqrMagnitude == 0f,
                     "Learned holsters: an entry that does not read is no shift");
             }
+        }
+
+        /// <summary>
+        /// The pulses that tell something, on Touch (VRInput.TouchStrength / TouchLength, wave 54): spread above the floor (0.35, 45 ms), so a
+        /// soft one stays softer and a short one shorter than the strong and long ones; a NaN or a negative reads as the softest.
+        /// </summary>
+        private static void TouchTellTests(System.Reflection.Assembly mod)
+        {
+            Type t = mod.GetType("RavenfieldVR.Input.VRInput");
+            var strength = t != null ? t.GetMethod("TouchStrength", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static) : null;
+            var length = t != null ? t.GetMethod("TouchLength", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static) : null;
+            Check(strength != null && length != null, "Touch tell: VRInput.TouchStrength and TouchLength found");
+            if (strength == null || length == null)
+            {
+                return;
+            }
+            float S(float a) => (float)strength.Invoke(null, new object[] { a });
+            float L(float s) => (float)length.Invoke(null, new object[] { s });
+            Check(Math.Abs(S(0f) - 0.35f) < 1e-5f && Math.Abs(S(1f) - 1f) < 1e-5f, "Touch tell: 0 to 1 spread over the floor to full");
+            Check(S(0.16f) < S(0.3f) && S(0.3f) - S(0.16f) > 0.08f, $"Touch tell: the pouch's part tap stays softer than a full one ({S(0.16f):0.00} < {S(0.3f):0.00})");
+            Check(S(0.15f) < S(0.6f) && S(float.NaN) == 0.35f && S(-1f) == 0.35f && S(3f) == 1f, "Touch tell: in order, a NaN or out of range clamped");
+            Check(L(0.02f) < L(0.08f) && L(0f) >= 0.045f && L(-1f) == 0.045f, "Touch tell: lengths past the 45 ms floor keep their order");
+        }
+
+        /// <summary>The heartbeat in the hand (DamageFeedback.BeatCrossed, wave 54): each peak felt once a beat, a wrap past 1 too.</summary>
+        private static void HeartbeatTests(System.Reflection.Assembly mod)
+        {
+            Type t = mod.GetType("RavenfieldVR.Rig.DamageFeedback");
+            var crossed = t != null ? t.GetMethod("BeatCrossed", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static) : null;
+            Check(crossed != null, "Heartbeat: DamageFeedback.BeatCrossed found");
+            if (crossed == null)
+            {
+                return;
+            }
+            bool C(float a, float b, float p) => (bool)crossed.Invoke(null, new object[] { a, b, p });
+            Check(C(0.05f, 0.1f, 0.08f) && !C(0.1f, 0.2f, 0.08f) && !C(0.02f, 0.05f, 0.08f), "Heartbeat: the lub's peak felt once, as the phase passes it");
+            Check(C(0.95f, 0.1f, 0.08f) && !C(0.95f, 0.05f, 0.08f) && !C(0.95f, 0.02f, 0.5f) && C(0.9f, 0.02f, 0.95f),
+                "Heartbeat: a wrap past 1 still passes the peaks it went by");
+            Check(!C(0.4f, 0.4f, 0.3f) && !C(0.08f, 0.08f, 0.08f), "Heartbeat: no move (a pause), no beat");
         }
 
         /// <summary>

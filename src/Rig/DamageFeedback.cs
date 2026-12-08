@@ -128,7 +128,9 @@ namespace RavenfieldVR.Rig
             // Below half health, fully at a quarter; eased in and out over a second or two.
             _lowHealth = Mathf.MoveTowards(_lowHealth, Mathf.Clamp01((0.5f - healthShare) * 4f), dt);
             // The heartbeat: a double beat, faster the lower the health (70 to 110 a minute).
+            float phaseBefore = _beatPhase;
             _beatPhase = (_beatPhase + dt * Mathf.Lerp(70f, 110f, _lowHealth) / 60f) % 1f;
+            HeartbeatInHand(actor, phaseBefore);
             float beat = Mathf.Exp(-Mathf.Pow((_beatPhase - 0.08f) / 0.05f, 2f)) + 0.6f * Mathf.Exp(-Mathf.Pow((_beatPhase - 0.3f) / 0.05f, 2f));
             bool alive = actor != null && !actor.dead;
             if (!alive)
@@ -147,6 +149,35 @@ namespace RavenfieldVR.Rig
                 _veilMaterial.color = new Color(0.32f, 0.32f, 0.33f, 0.3f * _lowHealth * (0.9f + 0.1f * beat));
             }
         }
+
+        /// <summary>
+        /// The heartbeat in the hand (invention, 2026-12-08, wave 54): the double beat the red edge beats with, felt in the free hand as
+        /// the phase passes each peak, a lub and a softer dub, stronger as the health falls. Held in a pause (the phase does not move).
+        /// </summary>
+        private void HeartbeatInHand(Actor actor, float phaseBefore)
+        {
+            if (_lowHealth <= 0.05f || actor == null || actor.dead || VRConfig.HeartbeatInHand == null || !VRConfig.HeartbeatInHand.Value)
+            {
+                return;
+            }
+            VRRig rig = VRRig.Instance;
+            VRHand free = rig != null ? rig.Off : null;
+            if (free == null || !free.Tracked)
+            {
+                return;
+            }
+            if (BeatCrossed(phaseBefore, _beatPhase, 0.08f))
+            {
+                free.HapticTell(0.03f, 60f, 0.15f + 0.25f * _lowHealth);
+            }
+            else if (BeatCrossed(phaseBefore, _beatPhase, 0.3f))
+            {
+                free.HapticTell(0.02f, 60f, 0.1f + 0.15f * _lowHealth);
+            }
+        }
+
+        /// <summary>The beat's phase passed <paramref name="peak"/> from <paramref name="before"/> to <paramref name="now"/> (a wrap past 1 too).</summary>
+        internal static bool BeatCrossed(float before, float now, float peak) => now >= before ? before < peak && now >= peak : before < peak || now >= peak;
 
         public void Destroy()
         {

@@ -229,6 +229,8 @@ namespace RavenfieldVR.UI
         /// <summary>The vehicle line's numbers packed into one int (-1: not in a vehicle) and its text (made again only when they change).</summary>
         private int _height;
         private float _heightAt;
+        // The ground under the aircraft: every layer the game casts against, the aircraft's own parts left out (wave 54)
+        private readonly RaycastHit[] _groundHits = new RaycastHit[32];
 
         private int VehicleInfo(Actor actor, out string line)
         {
@@ -248,8 +250,18 @@ namespace RavenfieldVR.UI
             else if (Time.unscaledTime >= _heightAt)
             {
                 _heightAt = Time.unscaledTime + 0.2f;
-                _height = Physics.Raycast(v.transform.position, Vector3.down, out RaycastHit ground, 3000f, 1, QueryTriggerInteraction.Ignore)
-                    ? Mathf.RoundToInt(ground.distance / 5f) * 5 : 0;
+                // (Its gear or rotor on layer 0 read as the ground, and over a tank the tank's top counts, as in the pilot readout; wave 54)
+                float nearestGround = float.MaxValue;
+                int groundHits = Physics.RaycastNonAlloc(v.transform.position, Vector3.down, _groundHits, 3000f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < groundHits; i++)
+                {
+                    Collider gc = _groundHits[i].collider;
+                    if (gc != null && _groundHits[i].distance < nearestGround && gc.GetComponentInParent<Vehicle>() != v)
+                    {
+                        nearestGround = _groundHits[i].distance;
+                    }
+                }
+                _height = nearestGround < float.MaxValue ? Mathf.RoundToInt(nearestGround / 5f) * 5 : 0;
             }
             int height = _height;
             int health = v.maxHealth > 0f ? Mathf.Clamp(Mathf.RoundToInt(v.health / v.maxHealth * 100f), 0, 100) : 100;

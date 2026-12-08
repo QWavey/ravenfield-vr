@@ -115,6 +115,7 @@ namespace RavenfieldVR.Core
         public static ConfigEntry<PouchLocation> Pouch;
         public static ConfigEntry<bool> LearnPouchReach;
         public static ConfigEntry<bool> BarrelTicks;
+        public static ConfigEntry<bool> HeartbeatInHand;
         public static ConfigEntry<string> LearnedPouchReach;
         public static ConfigEntry<string> LearnedHolsterReach;
         public static ConfigEntry<float> MagPropLifetime;
@@ -370,6 +371,9 @@ namespace RavenfieldVR.Core
             BarrelTicks = cfg.Bind("Weapons", "BarrelTicks", true,
                 "After a burst the gun ticks in the hand as its barrel cools, closer together and stronger the hotter it got, fading over about "
                 + "15 seconds; overheated, fast and hard. Off: no ticks.");
+            HeartbeatInHand = cfg.Bind("Weapons", "HeartbeatInHand", true,
+                "Under half health the free hand feels the heartbeat the red edge beats with, a double beat, stronger and faster the lower "
+                + "the health: how hurt you are without a look. Off: seen only.");
             LearnPouchReach = cfg.Bind("Weapons", "LearnPouchReach", true,
                 "The pouch and the holsters learn where your hand really goes: a squeeze just outside one followed within a second by one "
                 + "that takes from it moves it part of the way toward the first, at most 8 cm from where it starts. Kept per pouch place "

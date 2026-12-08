@@ -978,7 +978,16 @@ namespace RavenfieldVR.Weapons
         }
 
         /// <summary>Death or a new map: the grenades drawn next are fresh ones, pins in.</summary>
-        public void ForgetPulledPins() => _pulledPutAway.Clear();
+        public void ForgetPulledPins()
+        {
+            _pulledPutAway.Clear();
+            if (_ringHand != null)
+            {
+                // (Dead with the pulled ring in the free hand: the hand kept its Pin role and the ring through the death screen, and the new
+                // life's free hand could take nothing until it let go; wave 54.)
+                DropRing(_ringHand.Velocity);
+            }
+        }
 
         /// <summary>The free hand put a grenade away with its pin out: drawn again (either hand), it is still pulled.</summary>
         internal void PutAwayPulled(ThrowableWeapon weapon)
@@ -1041,6 +1050,8 @@ namespace RavenfieldVR.Weapons
         /// </summary>
         internal static float BlowSpeed => Mathf.Max(MinBlowSpeed, VRConfig.MeleeSwingSpeed.Value);
         private float _lastHit = -10f;
+        // A knock on plain wall has its own clock: it held back the next swing's hit for 0.28 s (wave 54)
+        private float _lastKnock = -10f;
         private float _bladeLength = -1f;
         private Vector3 _bladeDir = Vector3.forward;
         private Weapon _weapon;
@@ -1288,12 +1299,12 @@ namespace RavenfieldVR.Weapons
                 {
                     melee.HitDestructible(direction, hitWall, destructible);
                 }
-                if (body == null && destructible == null && Time.unscaledTime - _lastHit > 0.28f)
+                if (body == null && destructible == null && Time.unscaledTime - _lastKnock > 0.28f)
                 {
                     // A blade stopped by plain wall gets one short dull knock, so the stop is felt rather than read as a miss; once per
                     // stop, not every frame of the swing (Tasks 431).
                     _sys.Rig.Dominant.Haptic(0.03f, 90f, 0.5f);
-                    _lastHit = Time.unscaledTime;
+                    _lastKnock = Time.unscaledTime;
                 }
                 return body != null || destructible != null;
             }

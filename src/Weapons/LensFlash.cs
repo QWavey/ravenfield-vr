@@ -604,7 +604,10 @@ namespace RavenfieldVR.Weapons
             }
             // Only the gun still in the hand: its state is kept after a let-go (a holstered or dropped gun is still alive), and its
             // barrel ahead of the eyes kept a fading glow with nothing firing (sweep, 2026-10-29).
-            bool stillHeld = _gun != null && WeaponSystem.Instance != null && WeaponSystem.Instance.Held != null && WeaponSystem.Instance.Held.Weapon == _gun;
+            // (Its sub weapon in use too, a fire-mode variant or an under-barrel launcher: its shots took the glow, which then read as not held and went
+            // out at once, a burst of the variant never glowing at all; wave 54.)
+            HeldWeapon heldNow = WeaponSystem.Instance != null ? WeaponSystem.Instance.Held : null;
+            bool stillHeld = _gun != null && heldNow != null && (heldNow.Weapon == _gun || heldNow.ActiveWeapon == _gun);
             Transform muzzle = stillHeld && VRConfig.LensFlash.Value ? _gunMuzzle != null ? _gunMuzzle : _gun.CurrentMuzzle() : null;
             if (_rig.Camera == null)
             {

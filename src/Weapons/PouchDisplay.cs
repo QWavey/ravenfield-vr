@@ -143,23 +143,24 @@ namespace RavenfieldVR.Weapons
             }
             if (_tellHand != null && Time.unscaledTime >= _tellNextAt)
             {
-                _tellNextAt = Time.unscaledTime + 0.12f; // (apart enough that a Touch controller's floored pulses stay apart)
+                // (Apart enough that a Touch controller's longer pulses stay apart: they are 45 ms longer there; wave 54.)
+                _tellNextAt = Time.unscaledTime + (Input.VRInput.HandIsTouch(_tellHand.Side) ? 0.135f : 0.09f);
                 if (_tellDone < _tellFull)
                 {
                     _tellDone++;
-                    _tellHand.Haptic(0.045f, 220f, 0.65f); // (above the Touch floor of 45 ms and 0.35: the soft tap stays apart; wave 53)
+                    _tellHand.HapticTell(0.02f, 220f, 0.3f); // (spread above the floor on Touch only: as it was on Index and Vive; waves 53, 54)
                 }
                 else if (_tellPart)
                 {
                     _tellPart = false;
                     _tellSoftDone = true;
-                    _tellHand.Haptic(0.045f, 150f, 0.35f);
+                    _tellHand.HapticTell(0.02f, 110f, 0.16f); // (under 120 Hz: Touch plays it at its low note, the full ones at the high one; wave 54)
                 }
                 else
                 {
                     if (_tellFull == 0 && _tellDone == 0 && !_tellSoftDone) // (a part one tapped already: no empty thud after it; wave 53)
                     {
-                        _tellHand.Haptic(0.04f, 60f, 0.22f); // (none left: one dull thud)
+                        _tellHand.HapticTell(0.04f, 60f, 0.22f); // (none left: one dull thud)
                     }
                     _tellHand = null;
                 }

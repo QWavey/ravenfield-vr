@@ -1294,7 +1294,7 @@ namespace RavenfieldVR.Weapons
             if (_lastTapAt >= 0f && Time.unscaledTime >= _lastTapAt)
             {
                 _lastTapAt = -1f;
-                _system.Rig.Dominant.Haptic(0.045f, 220f, 0.4f); // (the last-rounds tell's tap: one round left; 45 ms, the Touch floor, wave 53)
+                _system.Rig.Dominant.HapticTell(0.02f, 220f, 0.35f); // (the last-rounds tell's tap: one round left; waves 53, 54)
             }
             if (!_warmthRead)
             {
@@ -1321,7 +1321,7 @@ namespace RavenfieldVR.Weapons
                     && BarrelTickDue(_warmth, Time.unscaledTime - _barrelTickAt, Weapon != null && Weapon.isOverheating, out float tickAmp))
                 {
                     _barrelTickAt = Time.unscaledTime;
-                    _system.Rig.Dominant.Haptic(0.02f, 160f, tickAmp);
+                    _system.Rig.Dominant.HapticTell(0.02f, 160f, tickAmp);
                 }
             }
             // Here as well as in SnapHands: that runs only while the gun hand is tracked, and a re-grab made meanwhile took the
@@ -1937,7 +1937,7 @@ namespace RavenfieldVR.Weapons
         internal static bool BarrelTickDue(float warmth, float sinceTick, bool overheated, out float amplitude)
         {
             float w = overheated ? 1f : warmth;
-            amplitude = 0.35f + 0.4f * w; // (from the Touch floor of 0.35 up: below it all ticks felt the same there; wave 53)
+            amplitude = 0.15f + 0.35f * w; // (played with VRHand.HapticTell: spread above the floor on Touch; waves 53, 54)
             if (!overheated && w < 0.25f)
             {
                 return false;

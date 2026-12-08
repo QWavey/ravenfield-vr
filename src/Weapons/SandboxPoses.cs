@@ -90,6 +90,11 @@ namespace RavenfieldVR.Weapons
                 bool rightIsGrip = rightRole == null || rightRole == "grip";
                 if (rp != null && rq != null && rightIsGrip)
                 {
+                    // (A weapon override's gripForward / gripUp / pitch was applied before this: the saved grip replaces it, said here, not dropped without a word; wave 54)
+                    if (d.Notes.Contains("override(") && Vector3.Distance(d.GripPoint, new Vector3(rp[0], rp[1], rp[2])) > 0.001f)
+                    {
+                        Log.WarnOnce("sandbox-pose-override:" + d.Key, $"The sandbox pose for {d.Key} replaces the grip set by the weapon's overrides (gripForward / gripUp / pitch): the pose's grip is used. Save the pose again after changing them, or remove the pose file ({path}).");
+                    }
                     d.GripPoint = new Vector3(rp[0], rp[1], rp[2]);
                     var q = new Quaternion(rq[0], rq[1], rq[2], rq[3]);
                     float len = Mathf.Sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);

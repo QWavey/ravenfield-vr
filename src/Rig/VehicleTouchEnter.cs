@@ -108,7 +108,7 @@ namespace RavenfieldVR.Rig
             if (progress > 0f && progress < 1f && Time.unscaledTime >= _tickAt[h])
             {
                 _tickAt[h] = Time.unscaledTime + 0.1f;
-                hand.Haptic(0.01f, 200f, 0.15f + 0.3f * k);
+                hand.HapticTell(0.01f, 200f, 0.15f + 0.3f * k); // (rising on Touch too, over its floor: flat there before; wave 54)
             }
         }
 

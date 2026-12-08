@@ -630,6 +630,16 @@ namespace RavenfieldVR.Rig
 
         public void Haptic(float duration, float frequency, float amplitude) => VRInput.Haptic(Side, duration, frequency, amplitude);
 
+        /// <summary>
+        /// A pulse whose strength and length say something (a count, a fill, a warmth): as given on Index and Vive, spread above the
+        /// floor on Touch (VRInput.TouchStrength / TouchLength), where the floor made them all one pulse (wave 54).
+        /// </summary>
+        public void HapticTell(float duration, float frequency, float amplitude)
+        {
+            bool touch = VRInput.HandIsTouch(Side);
+            VRInput.Haptic(Side, touch ? VRInput.TouchLength(duration) : duration, frequency, touch ? VRInput.TouchStrength(amplitude) : amplitude);
+        }
+
         public void Destroy()
         {
             Model.Destroy();

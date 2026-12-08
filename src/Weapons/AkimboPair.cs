@@ -443,15 +443,15 @@ namespace RavenfieldVR.Weapons
         /// </summary>
         public void Update()
         {
+            if (_lastTapAt >= 0f && Time.unscaledTime >= _lastTapAt)
+            {
+                _lastTapAt = -1f; // (before the hands' check: it waited through a frame without them and came late; wave 54)
+                _hand?.HapticTell(0.02f, 220f, 0.35f);
+            }
             VRHand off = _sys.Rig.Off, dom = _sys.Rig.Dominant;
             if (off == null || dom == null)
             {
                 return;
-            }
-            if (_lastTapAt >= 0f && Time.unscaledTime >= _lastTapAt)
-            {
-                _lastTapAt = -1f;
-                _hand?.Haptic(0.045f, 220f, 0.4f);
             }
             bool blocked = VRGameInput.GunInputBlocked;
             if (VRConfig.GripToHoldWeapon.Value)

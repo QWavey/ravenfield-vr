@@ -656,7 +656,7 @@ namespace RavenfieldVR.Weapons
             {
                 prop.FeelAt = -1f;
                 MagazineProp.FillFeel(fill, out float seconds, out float frequency, out float amplitude);
-                off.Haptic(seconds, frequency, amplitude);
+                off.HapticTell(seconds, frequency, amplitude);
             }
             if (!prop.OnRail && fill > 0.02f && fill < 0.9f && off.OwnAngularVelocity.magnitude > RattleSpin /* (the controller's own real spin: not slowed, not the vehicle's turn; wave 50) */ && Time.unscaledTime - prop.RattledAt > 0.25f)
             {
@@ -665,7 +665,7 @@ namespace RavenfieldVR.Weapons
                 float volume = 0.1f + 0.1f * (1f - fill), pitch = 1.1f + 0.3f * (1f - fill);
                 Net.NetAvatar.OnMechSound(MechSound.MagOut, at, volume);
                 GameSounds.PlayPart(prop.Data, MechSound.MagOut, at, 0f, 0.15f, volume, pitch);
-                off.Haptic(0.02f, 120f, 0.25f + 0.2f * (1f - fill));
+                off.HapticTell(0.02f, 120f, 0.25f + 0.2f * (1f - fill));
             }
         }
 

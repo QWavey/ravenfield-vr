@@ -176,6 +176,8 @@ namespace RavenfieldVR.UI
             // (Both read live; on the panel since 2026-12-01, the file only before: the long guns hidden on the back, or the arm tiring, could
             // be changed only by editing it; settings scout.)
             TogglePair("Long guns on back", VRConfig.ShowLongHolsters, "Arm fatigue", VRConfig.ArmFatigue);
+            // (Barrel ticks were on the file only; the heartbeat in the hand is new: wave 54.)
+            TogglePair("Barrel ticks", VRConfig.BarrelTicks, "Heartbeat in hand", VRConfig.HeartbeatInHand);
             Stepper("Gun pitch", () => $"{VRConfig.GunPitchTrim.Value:+0.#;-0.#;0}°", d => VRConfig.GunPitchTrim.Value = Mathf.Clamp(VRConfig.GunPitchTrim.Value + d * 2.5f, -45f, 45f));
             Stepper("Recoil", () => $"{VRConfig.RecoilStrength.Value * 100f:0}%", d => VRConfig.RecoilStrength.Value = Mathf.Clamp(Mathf.Round((VRConfig.RecoilStrength.Value + d * 0.25f) * 100f) / 100f, 0f, 3f));
         }
@@ -197,6 +199,10 @@ namespace RavenfieldVR.UI
             Stepper("Microphone", MicrophoneName, d =>
             {
                 string[] devices = Net.NetVoice.Devices(fresh: true);
+                if (devices.Length == 0)
+                {
+                    return; // (no microphone plugged in at all: the saved one is kept for when it is back; a press wrote the default over it; wave 54)
+                }
                 int at = System.Array.IndexOf(devices, VRConfig.VoiceDevice.Value);
                 // (-1: the default device, then each by name, round again.)
                 int next = (at + 1 + d + devices.Length + 1) % (devices.Length + 1) - 1;

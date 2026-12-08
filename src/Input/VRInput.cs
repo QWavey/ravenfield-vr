@@ -922,6 +922,16 @@ namespace RavenfieldVR.Input
         /// <summary>Whether that hand's controller is a Touch (Quest, Rift): its haptics have a floor of strength and one pitch.</summary>
         internal static bool HandIsTouch(Hand h) => IsTouch(h);
 
+        /// <summary>
+        /// A pulse's strength as a Touch controller is to feel it: 0 to 1 spread over the floor (0.35) to 1, so a soft one stays softer
+        /// than a strong one there. Only for pulses whose strength says something (the fill, the count, the warmth); the floor flattened
+        /// them all to one on Touch, and raising their values for it made them heavy on Index and Vive (wave 54).
+        /// </summary>
+        internal static float TouchStrength(float amplitude) => 0.35f + 0.65f * Mathf.Clamp01(float.IsNaN(amplitude) ? 0f : amplitude);
+
+        /// <summary>A pulse's length as a Touch controller is to feel it: past the 45 ms floor by its own length, so short and long stay apart.</summary>
+        internal static float TouchLength(float seconds) => 0.045f + Mathf.Max(0f, seconds);
+
         /// <summary>Oculus Touch controllers (Quest 1-3, Rift S), as SteamVR reports them, or before any type is known.</summary>
         private static bool IsTouch(Hand h)
         {
