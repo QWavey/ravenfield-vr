@@ -907,7 +907,9 @@ namespace RavenfieldVR.Rig
             {
                 // (Judged 0.3 s after the seat is taken: in its first frame the eyes are still where they were, and the APC driver's view,
                 // 2 m over his seat, was judged from inside the hull and kept so.)
-                if (_lastSeat != null && raw == null && _hatchFrames <= 0 && _rig != null && actor != null && !actor.dead) // (not the end of a death in it: wave 31)
+                // (Nor a vehicle destroyed under him that threw him out: no Use button was pressed; wave 56.)
+                bool wrecked = _lastSeat != null && (_lastSeat.vehicle == null || _lastSeat.vehicle.dead);
+                if (_lastSeat != null && raw == null && _hatchFrames <= 0 && _rig != null && actor != null && !actor.dead && !wrecked) // (not the end of a death in it: wave 31)
                 {
                     // A seat left by the game's Use button (the hatch buzzed already): one dull tick in each tracked hand (Tasks 431).
                     foreach (VRHand exitHand in _rig.Hands)

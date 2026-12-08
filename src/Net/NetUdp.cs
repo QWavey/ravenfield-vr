@@ -67,21 +67,66 @@ namespace RavenfieldVR.Net
             new IPEndPoint(new IPAddress(new[] { (byte)(peer >> 40), (byte)(peer >> 32), (byte)(peer >> 24), (byte)(peer >> 16) }), (int)(peer & 0xFFFF));
 
         /// <summary>"192.168.1.5:27300" (or a host name) as a peer; 0 when it does not read as one.</summary>
-        internal static ulong Parse(string address, int defaultPort)
+        internal static ulong Parse(string address, int defaultPort) => Parse(address, defaultPort, null);
+
+        /// <summary>
+        /// The host part of <paramref name="address"/> when it is a name to be looked up, not a number (null: a number, or nothing):
+        /// looked up off the game's thread (<see cref="LookUp"/>), a slow or dead resolver held the whole game (wave 57).
+        /// </summary>
+        internal static string NameToLookUp(string address)
         {
+            string host = HostOf(address, 0, out _);
+            return host != null && !IPAddress.TryParse(host, out _) ? host : null;
+        }
+
+        /// <summary>The name's first IPv4 address in words, or "" (none, or no answer). Any thread: Dns alone.</summary>
+        internal static string LookUp(string name)
+        {
+            try
+            {
+                IPAddress ip = Array.Find(Dns.GetHostAddresses(name), a => a.AddressFamily == AddressFamily.InterNetwork);
+                return ip != null ? ip.ToString() : "";
+            }
+            catch (Exception)
+            {
+                return "";
+            }
+        }
+
+        private static string HostOf(string address, int defaultPort, out int port)
+        {
+            port = defaultPort;
             if (string.IsNullOrWhiteSpace(address))
             {
-                return 0;
+                return null;
             }
             string host = address.Trim();
-            int port = defaultPort;
             int colon = host.LastIndexOf(':');
             if (colon > 0 && int.TryParse(host.Substring(colon + 1), out int p) && p > 0 && p < 65536)
             {
                 port = p;
                 host = host.Substring(0, colon);
             }
-            if (!IPAddress.TryParse(host, out IPAddress ip))
+            return host;
+        }
+
+        /// <summary>
+        /// The peer of <paramref name="address"/>; its name, if it is one, taken as <paramref name="lookedUp"/> (an address found off the
+        /// game's thread), else looked up here.
+        /// </summary>
+        internal static ulong Parse(string address, int defaultPort, string lookedUp)
+        {
+            string host = HostOf(address, defaultPort, out int port);
+            if (host == null)
+            {
+                return 0;
+            }
+            IPAddress ip;
+            if (lookedUp != null)
+            {
+                IPAddress.TryParse(lookedUp, out ip);
+            }
+            else if (!IPAddress.TryParse(host, out ip))
             {
                 try
                 {

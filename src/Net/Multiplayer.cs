@@ -389,13 +389,44 @@ namespace RavenfieldVR.Net
                 StillWaiting();
                 return;
             }
+            if (_lookingUp != null)
+            {
+                StillWaiting(); // (a name still being looked up)
+                return;
+            }
             if (!_rejoining)
             {
                 ForgetRejoin(); // (a join of his own: a rejoin still pending to the last game does not fire after it; flow scout)
             }
+            string name = UdpTransport.NameToLookUp(address);
+            if (name != null)
+            {
+                // (A name, not a number: looked up off the game's thread, the join carried on in Update when it is found. Looked up here, a slow
+                // or dead resolver held the whole game until it gave up; wave 57.)
+                _lookingUp = address;
+                Say($"Looking up {name} ...");
+                System.Threading.ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    string found = UdpTransport.LookUp(name);
+                    lock (LookupLock)
+                    {
+                        _lookedUp = found;
+                    }
+                });
+                return;
+            }
+            JoinFound(address, UdpTransport.Parse(address, DefaultPort));
+        }
+
+        /// <summary>A name being looked up to join (null: none), and what was found ("" for nothing; null: not back yet).</summary>
+        private static string _lookingUp, _lookedUp;
+        private static readonly object LookupLock = new object();
+
+        /// <summary>The join by address once its peer is known (0: not found).</summary>
+        private static void JoinFound(string address, ulong host)
+        {
             try
             {
-                ulong host = UdpTransport.Parse(address, DefaultPort);
                 if (host == 0)
                 {
                     // (Said at once: joined all the same, it read "Joining ..." and "no answer from the host" 15 s later.)
@@ -619,6 +650,21 @@ namespace RavenfieldVR.Net
         /// <summary>Once a frame, in the menu and in a match alike.</summary>
         public static void Update()
         {
+            if (_lookingUp != null)
+            {
+                string found;
+                lock (LookupLock)
+                {
+                    found = _lookedUp;
+                    _lookedUp = null;
+                }
+                if (found != null)
+                {
+                    string address = _lookingUp;
+                    _lookingUp = null;
+                    JoinFound(address, found.Length > 0 ? UdpTransport.Parse(address, DefaultPort, found) : 0);
+                }
+            }
             RejoinWhenDue();
             if (ReliableChannel.LastDeliverError != null)
             {
