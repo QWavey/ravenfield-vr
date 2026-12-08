@@ -265,6 +265,33 @@ namespace RavenfieldVR.Weapons
             _holsterMissAt = Time.unscaledTime;
         }
 
+        /// <summary>
+        /// A learned step that would bring the holster into the pouch or nearer another live holster than a hand's width (12 cm), where it
+        /// did not start: kept where it is (the copies drawn on each other, the pouch's squeezes taken; wave 55).
+        /// </summary>
+        private bool Crowds(int spot, Vector3 shift)
+        {
+            Vector3 now = Position((Spot)spot), then = BasePosition((Spot)spot) + FromBody(shift, ConfiguredSide);
+            if (Vector3.Distance(then, Pouch) < PouchRadius && Vector3.Distance(then, Pouch) < Vector3.Distance(now, Pouch))
+            {
+                return true;
+            }
+            for (int i = 0; i < SpotCount; i++)
+            {
+                if (i == spot || !Live(i))
+                {
+                    continue;
+                }
+                Vector3 other = Position((Spot)i);
+                float d = Vector3.Distance(then, other);
+                if (d < 0.12f && d < Vector3.Distance(now, other))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         /// <summary>A draw or a put-back at <paramref name="slot"/>'s holster: a squeeze just outside it a moment before was meant for it.</summary>
         internal void NoteHolsterTake(int slot)
         {
@@ -277,7 +304,7 @@ namespace RavenfieldVR.Weapons
             ReadSpotLearned();
             Vector3 before = _spotLearned[spot];
             Vector3 after = LearnStep(before, _holsterMissLocal, HolsterRadius);
-            if ((after - before).sqrMagnitude < 1e-6f)
+            if ((after - before).sqrMagnitude < 1e-6f || Crowds(spot, after))
             {
                 return;
             }
