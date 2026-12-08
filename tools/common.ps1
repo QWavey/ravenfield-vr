@@ -30,7 +30,7 @@ function Get-SteamLibraries {
 function Resolve-RavenfieldDir([string]$GameDir) {
     if ($GameDir) {
         if (-not (Test-Path -LiteralPath (Join-Path $GameDir 'ravenfield.exe'))) { throw "ravenfield.exe not found in '$GameDir'" }
-        return (Resolve-Path $GameDir).Path
+        return (Resolve-Path -LiteralPath $GameDir).Path # (literal: [ ] in a folder name is a wildcard; wave 51)
     }
     foreach ($lib in Get-SteamLibraries) {
         $candidate = Join-Path $lib 'steamapps\common\Ravenfield'

@@ -165,6 +165,14 @@ if ((Test-Path -LiteralPath $existingBep) -and -not $previousInstalledBepInEx) {
         throw "BepInEx $ver (version 6) is installed. Ravenfield mods such as RavenM and this mod need BepInEx 5."
     }
     Write-Step "Reusing existing BepInEx $ver"
+    # A BepInEx 5 whose loader beside the game is gone (winhttp.dll deleted or quarantined) loads nothing, the mod included: the loader
+    # files go back in, BepInEx's own core stays as it is (wave 51).
+    if (-not (Test-Path -LiteralPath (Join-Path $GameDir 'winhttp.dll'))) {
+        foreach ($f in @('winhttp.dll', 'doorstop_config.ini', '.doorstop_version')) {
+            if (Test-Path -LiteralPath (Join-Path $Source $f)) { Install-File $f }
+        }
+        Write-Step "BepInEx's loader was missing beside the game: put back"
+    }
 }
 else {
     Write-Step 'Installing BepInEx 5.4.23.5'

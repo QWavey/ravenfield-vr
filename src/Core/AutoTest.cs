@@ -6287,6 +6287,10 @@ namespace RavenfieldVR.Core
                 line += " (NOT IN THE EYES)";
                 Problem(line);
             }
+            if (NightVision.isEnabled != was)
+            {
+                Problem(line + " (STUCK: the second press did not switch the goggles back)"); // (it passed with them stuck on; wave 51)
+            }
             report(line);
         }
 

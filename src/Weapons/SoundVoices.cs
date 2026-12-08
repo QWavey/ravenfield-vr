@@ -205,6 +205,13 @@ namespace RavenfieldVR.Weapons
         {
             if (GameManager.IsPaused())
             {
+                // (Their due times move on with the pause: the ones due during it all played in one frame on the way back; wave 51.)
+                for (int i = 0; i < _waiting.Count; i++)
+                {
+                    Waiting held = _waiting[i];
+                    held.At += Time.unscaledDeltaTime;
+                    _waiting[i] = held;
+                }
                 return; // (held over the pause menu, played on the way back; sound scout, 2026-12-01)
             }
             float now = Time.unscaledTime;

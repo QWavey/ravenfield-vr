@@ -134,7 +134,7 @@ namespace RavenfieldVR.Weapons
                 Vector3 v = ThrowableHandler.Released(hand);
                 if (v.magnitude < body.magnitude * 0.7f)
                 {
-                    v = body;
+                    v = Capped(hand, body); // (the swing alone, held to the release cap as the trigger's throw is: a tracking spike flew at 40 m/s; wave 51)
                 }
                 bool thrown = body.magnitude > 1.6f;
                 if (thrown || CanStrap(hand))
