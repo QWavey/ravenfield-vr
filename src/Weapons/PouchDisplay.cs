@@ -52,7 +52,7 @@ namespace RavenfieldVR.Weapons
 
         private VRHand _tellHand;
         private int _tellFull, _tellDone;
-        private bool _tellPart;
+        private bool _tellPart, _tellSoftDone;
         private float _tellNextAt;
 
         public PouchDisplay(WeaponSystem sys)
@@ -79,6 +79,7 @@ namespace RavenfieldVR.Weapons
                 SetVisible(false);
                 _hover = 0f; // (shown again, its magazine was still lifted and the next reach gave no tick; holster scout)
                 _reachingLast = false;
+                _tellHand = null; // (a count cut off while the pouch is hidden does not resume; wave 53)
                 return;
             }
             PropKind kind = ammo.UsesDetachableMag ? PropKind.Magazine : rig.Data.Action == ActionType.SingleShot ? PropKind.Rocket : PropKind.Shell;
@@ -120,7 +121,7 @@ namespace RavenfieldVR.Weapons
             {
                 // A hand dithering on the pouch edge ticks once per reach, not once per boundary crossing (round 6 scout).
                 _lastTickAt = Time.unscaledTime;
-                AmmoState tellOf = held != null ? held.Ammo : null;
+                AmmoState tellOf = held != null ? held.ActiveAmmo : null; // (the one the pouch shows: a sub weapon's; wave 53)
                 int full = tellOf != null && tellOf.UsesDetachableMag ? PouchTell(tellOf.ShownSpare, tellOf.Capacity, out _tellPart) : -1;
                 if (full < 0)
                 {
@@ -132,6 +133,7 @@ namespace RavenfieldVR.Weapons
                     _tellHand = off;
                     _tellFull = full;
                     _tellDone = 0;
+                    _tellSoftDone = false;
                     _tellNextAt = Time.unscaledTime;
                 }
             }
@@ -150,11 +152,12 @@ namespace RavenfieldVR.Weapons
                 else if (_tellPart)
                 {
                     _tellPart = false;
+                    _tellSoftDone = true;
                     _tellHand.Haptic(0.02f, 150f, 0.16f);
                 }
                 else
                 {
-                    if (_tellFull == 0 && _tellDone == 0)
+                    if (_tellFull == 0 && _tellDone == 0 && !_tellSoftDone) // (a part one tapped already: no empty thud after it; wave 53)
                     {
                         _tellHand.Haptic(0.04f, 60f, 0.22f); // (none left: one dull thud)
                     }

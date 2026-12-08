@@ -1296,9 +1296,26 @@ namespace RavenfieldVR.Weapons
                 _lastTapAt = -1f;
                 _system.Rig.Dominant.Haptic(0.02f, 220f, 0.35f); // (the last-rounds tell's tap: one round left)
             }
+            if (!_warmthRead)
+            {
+                _warmthRead = true;
+                if (Weapon != null && Warmths.TryGetValue(Weapon, out KeyValuePair<float, float> kept))
+                {
+                    _warmth = BarrelCool(kept.Key, Time.unscaledTime - kept.Value); // (cooled by the time it was away)
+                }
+            }
             if (_warmth > 0f || Weapon != null && Weapon.isOverheating)
             {
-                _warmth = BarrelCool(_warmth, Time.deltaTime);
+                // (Real time, as the ticks' own spacing is, held in a pause: game time cooled it ten times slower in slow motion; wave 53.)
+                _warmth = BarrelCool(_warmth, GameManager.IsPaused() ? 0f : Time.unscaledDeltaTime);
+                if (Weapon != null)
+                {
+                    if (Warmths.Count > 64)
+                    {
+                        Warmths.Clear(); // (guns of past matches)
+                    }
+                    Warmths[Weapon] = new KeyValuePair<float, float>(_warmth, Time.unscaledTime);
+                }
                 // (Ticks only once the firing has stopped half a second, and not in a pause; off with the setting.)
                 if (VRConfig.BarrelTicks.Value && !GameManager.IsPaused() && Time.unscaledTime - _lastShotAt > 0.5f
                     && BarrelTickDue(_warmth, Time.unscaledTime - _barrelTickAt, Weapon != null && Weapon.isOverheating, out float tickAmp))
@@ -1917,6 +1934,13 @@ namespace RavenfieldVR.Weapons
         }
 
         private float _warmth, _barrelTickAt = -10f;
+        private bool _warmthRead;
+
+        /// <summary>
+        /// Each gun's warmth and when it was last set (real time), kept past a holster or a pass to the other hand: a new HeldWeapon started
+        /// cold while the barrel was still hot (wave 53). Cooled by the time away when drawn again.
+        /// </summary>
+        private static readonly Dictionary<Weapon, KeyValuePair<float, float>> Warmths = new Dictionary<Weapon, KeyValuePair<float, float>>();
 
         /// <param name="fired">The weapon that fired: this one or its under-barrel / sub weapon (which kicks as itself).</param>
         public void OnShot(Weapon fired)
