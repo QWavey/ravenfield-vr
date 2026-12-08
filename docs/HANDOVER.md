@@ -1,5 +1,9 @@
 # Handover
 
+## RUN 2026-12-08 (work-until-limit 75, .claude/wul-ravenfield-*; baseline session 0, weekly 0; focus: invent, improve, bughunt, etc)
+
+1.20.14 is INSTALLED (log 2026-12-07: flat launch only, no play; no Beretta line yet). Main pushed d896f386 at the start. Done: Tasks 485.1 the pouch that learns the reach (642c40e5), 485.2 feel the fill (7538f053); 660 offline checks. RUNNING: wave 50 (wf_e7a63b29-aa8: 2 reviewers of the inventions + 12 bug hunters outside reloading). NEXT: apply wave 50 (Tasks 485.3+), more invent/improve/bug-hunt waves, bump 1.20.15 + build.ps1 -Package at the end, spaced push; install only when asked.
+
 ## RUN 2026-12-05 afternoon (work-until-limit 85, .claude/wul-ravenfield-*; session 0 at the start, weekly 43)
 
 The user: "fix other issues like the real bullets going in the mag with animation like in h3vr", then mid-run: "30 haiku agents all around reloading, 10 on the double mag reload", "a haiku agent per gun again ... per gun and item", "Double pistols ... cant be reloaded or taken singlehandedly". 1.20.7 is INSTALLED and released (v1.20.7); the user played it at 14:59.
