@@ -679,10 +679,9 @@ namespace RavenfieldVR.Net
 
         /// <summary>
         /// The palm slap: a high five felt in my hand. Once a frame, each of my free, empty hands swung fast into the open free hand of a
-        /// VR player's stand-in (his told hand, placed as BeforeIk places it) buzzes once (HapticTell, Touch included). Game sounds only:
-        /// none is played here. Allocation free: the stand-ins are walked through ByIk, not a LINQ query.
+        /// VR player's stand-in (his hand as drawn, LeftNow/RightNow) buzzes once (HapticTell, Touch included). Game sounds only: none is
+        /// played here. Allocation free: the stand-ins are walked through ByIk, not a LINQ query. (Waves 55, 56.)
         /// </summary>
-        // (A palm slap, checked each frame on my own hands against his told ones; wave 55)
         internal static void PalmSlap()
         {
             if (ByIk.Count == 0 || !VRManager.Active)
