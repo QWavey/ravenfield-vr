@@ -1925,7 +1925,7 @@ namespace RavenfieldVR.Weapons
         internal static bool BarrelTickDue(float warmth, float sinceTick, bool overheated, out float amplitude)
         {
             float w = overheated ? 1f : warmth;
-            amplitude = 0.15f + 0.35f * w;
+            amplitude = 0.35f + 0.4f * w; // (from the Touch floor of 0.35 up: below it all ticks felt the same there; wave 53)
             if (!overheated && w < 0.25f)
             {
                 return false;

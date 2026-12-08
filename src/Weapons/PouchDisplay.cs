@@ -143,17 +143,17 @@ namespace RavenfieldVR.Weapons
             }
             if (_tellHand != null && Time.unscaledTime >= _tellNextAt)
             {
-                _tellNextAt = Time.unscaledTime + 0.09f; // (apart enough that a Touch controller's floored pulses stay apart)
+                _tellNextAt = Time.unscaledTime + 0.12f; // (apart enough that a Touch controller's floored pulses stay apart)
                 if (_tellDone < _tellFull)
                 {
                     _tellDone++;
-                    _tellHand.Haptic(0.02f, 220f, 0.3f);
+                    _tellHand.Haptic(0.045f, 220f, 0.65f); // (above the Touch floor of 45 ms and 0.35: the soft tap stays apart; wave 53)
                 }
                 else if (_tellPart)
                 {
                     _tellPart = false;
                     _tellSoftDone = true;
-                    _tellHand.Haptic(0.02f, 150f, 0.16f);
+                    _tellHand.Haptic(0.045f, 150f, 0.35f);
                 }
                 else
                 {
