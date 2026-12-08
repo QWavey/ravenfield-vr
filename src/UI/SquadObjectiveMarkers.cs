@@ -84,6 +84,11 @@ namespace RavenfieldVR.UI
                 {
                     continue; // a spawn point out of this match, or one the squad cannot be ordered to
                 }
+                // The game picks a flag only within its issue distance of the camera (SquadPointUi.UpdatePointsUi), so none farther is ordered (wave 55)
+                if (Vector3.Distance(spawn.squadOrderPoint.transform.position, eye) >= spawn.squadOrderPoint.maxIssueDistance)
+                {
+                    continue;
+                }
                 Place(spawn.transform.position, eye, out Vector3 root, out float scale);
                 float angle = Vector3.Angle(line.direction, root + Vector3.up * (CentreHeight * scale) - eye);
                 if (angle < bestAngle)

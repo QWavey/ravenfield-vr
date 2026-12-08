@@ -66,7 +66,8 @@ namespace RavenfieldVR.UI
                 LanDiscovery.Listen(); // (the LAN page hears the hosts on this network while it shows)
                 foreach (LanGame g in LanDiscovery.Games)
                 {
-                    shown = shown * 31 + g.Address.GetHashCode() + g.Players * 7;
+                    // (The map, mode and name too: a LAN game that changed its map kept its old label until its player count moved; wave 55)
+                    shown = shown * 31 + g.Address.GetHashCode() + g.Players * 7 + (g.Map ?? "").GetHashCode() * 3 + (g.Mode ?? "").GetHashCode() * 5 + (g.Name ?? "").GetHashCode();
                 }
                 shown = shown * 31 + Splitscreen.Players * 3 + (int)Splitscreen.Layout + (Splitscreen.FullGames ? 1000 : 0);
             }

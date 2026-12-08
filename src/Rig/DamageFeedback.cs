@@ -156,7 +156,8 @@ namespace RavenfieldVR.Rig
         /// </summary>
         private void HeartbeatInHand(Actor actor, float phaseBefore)
         {
-            if (_lowHealth <= 0.05f || actor == null || actor.dead || VRConfig.HeartbeatInHand == null || !VRConfig.HeartbeatInHand.Value)
+            // The cursor on (scoreboard, loadout, squad map, menu) holds the beat in the hand too, as VehicleFeel's hum is (wave 55)
+            if (_lowHealth <= 0.05f || actor == null || actor.dead || Util.GameContext.GameMenuOpen || VRConfig.HeartbeatInHand == null || !VRConfig.HeartbeatInHand.Value)
             {
                 return;
             }

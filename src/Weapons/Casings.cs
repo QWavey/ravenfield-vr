@@ -1353,7 +1353,8 @@ namespace RavenfieldVR.Weapons
         /// </summary>
         public static void ShowChamber(HeldWeapon held, bool show, bool live)
         {
-            show &= held != null && (Ejects(held) || held.ActiveRig != null && FiresCartridges(held.ActiveRig.Data)) && held.ActiveRig.GunBody != null; // (as Eject: review)
+            // (the rig is checked before it is read, and && short-circuits: &= read it every frame with show off; wave 55)
+            show = show && held != null && held.ActiveRig != null && (Ejects(held) || FiresCartridges(held.ActiveRig.Data)) && held.ActiveRig.GunBody != null; // (as Eject: review)
             if (held != null)
             {
                 held.ChamberShownByMod = show;

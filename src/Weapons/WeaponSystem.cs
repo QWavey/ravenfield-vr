@@ -1252,7 +1252,8 @@ namespace RavenfieldVR.Weapons
             _blockedHolster[i] = blocked ? slot : -1;
             if (hand.GrabPressed && slot < 0)
             {
-                Zones.NoteHolsterMiss(hand.Palm.position, skip); // (just outside a holster: kept for it to learn from if a draw there follows)
+                // (Aiming, the chest holds no draw: a press there is no holster's miss; wave 55)
+                Zones.NoteHolsterMiss(hand.Palm.position, skip, includeChest: Held == null || !Held.Aiming); // (just outside a holster: kept for it to learn from if a draw there follows)
             }
             if (!hand.GrabPressed || slot < 0)
             {

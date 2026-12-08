@@ -18,7 +18,7 @@ namespace RavenfieldVR.Net
         private static int _ownSide = -1;
 
         internal const int Rate = 16000, FrameSamples = 320; // 20 ms
-        private const float HearFor = 120f; // metres: a voice past this goes to nobody there
+        private const float HearFor = 75f; // metres: a voice past this goes to nobody there (heard to 70 m: the frames past it were played silent; wave 55)
         private const float HoldOpen = 0.35f; // seconds the gate stays open after the voice drops under it
 
         private static string _device;
@@ -237,7 +237,7 @@ namespace RavenfieldVR.Net
             Out.UShort((ushort)predictor);
             Out.Byte(index);
             Out.Bytes(Packed, 0, Packed.Length);
-            // To each player near enough to hear it (past 120 m it is silent there anyway, and each voice goes through the host to
+            // To each player near enough to hear it (past 70 m it is silent there anyway, and each voice goes through the host to
             // every player otherwise); in the menu, or with his soldier not here, to him all the same.
             Actor me = LocalPlayer.actor;
             foreach (NetPlayer other in session.Players)
@@ -351,6 +351,7 @@ namespace RavenfieldVR.Net
             private readonly short[] _decoded = new short[FrameSamples];
             private readonly byte[] _packed = new byte[FrameSamples / 2];
             private int _lastSeq = -1;
+            private float _lastTakenAt = -10f; // (when a frame was last taken: a long gap starts the voice again, wave 55)
 
             public Voice(byte player)
             {
@@ -379,11 +380,14 @@ namespace RavenfieldVR.Net
                 // (A frame from before the last one, come late over the unreliable line: dropped, not played out of order.)
                 // (And the last one again, the line's duplicate: played twice, 20 ms of the voice doubled; voice scout.)
                 int ahead = (byte)(seq - _lastSeq);
-                if (_lastSeq >= 0 && (ahead == 0 || ahead > 128))
+                // (After half a second with none taken, any frame starts the voice again: 128 lost in a row made every new one read as old,
+                // and the voice stayed out for another 2.5 s until the count came round; wave 55.)
+                if (_lastSeq >= 0 && (ahead == 0 || ahead > 128) && Time.unscaledTime - _lastTakenAt < 0.5f)
                 {
                     return;
                 }
                 _lastSeq = seq;
+                _lastTakenAt = Time.unscaledTime;
                 Adpcm.Decode(_packed, predictor, index, _decoded);
                 lock (_lock)
                 {

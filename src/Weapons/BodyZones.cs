@@ -167,6 +167,7 @@ namespace RavenfieldVR.Weapons
                 return;
             }
             _missAt = -10f;
+            _holsterMissSpot = -1; // (the squeeze was the pouch's: no holster learns from it; wave 55)
             ReadLearned();
             Vector3 before = _learned;
             _learned = LearnStep(_learned, _missLocal, PouchRadius);
@@ -232,7 +233,7 @@ namespace RavenfieldVR.Weapons
         /// kept if a live holster is just outside it and the pouch does not hold it, to be confirmed by a draw there
         /// (<see cref="NoteHolsterTake"/>).
         /// </summary>
-        internal void NoteHolsterMiss(Vector3 palm, int skipSlot)
+        internal void NoteHolsterMiss(Vector3 palm, int skipSlot, bool includeChest = true)
         {
             if (!HolstersLearn || InPouch(palm))
             {
@@ -242,12 +243,14 @@ namespace RavenfieldVR.Weapons
             int spot = -1;
             for (int i = 0; i < SpotCount; i++)
             {
-                if (!Live(i) || _spotSlot[i] == skipSlot)
+                // (While aiming the chest holds no draw, so no miss there either; wave 55)
+                if (!Live(i) || _spotSlot[i] == skipSlot || !includeChest && IsChest((Spot)i))
                 {
                     continue;
                 }
                 float d = Vector3.Distance(palm, Position((Spot)i));
-                if (d < best)
+                // (A squeeze the pouch is nearer to is the pouch's, not this holster's miss; wave 55)
+                if (d < best && d < Vector3.Distance(palm, Pouch))
                 {
                     best = d;
                     spot = i;

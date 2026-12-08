@@ -672,6 +672,66 @@ namespace RavenfieldVR.Net
             return sum / parts.Count;
         }
 
+        private const float SlapReach = 0.14f, SlapSpeed = 1.2f, SlapCos = 0.5f, SlapCooldown = 0.8f, SlapOpen = 0.3f;
+
+        /// <summary>When each of my hands (by side) may slap again.</summary>
+        private static readonly float[] SlapNext = { -10f, -10f };
+
+        /// <summary>
+        /// The palm slap: a high five felt in my hand. Once a frame, each of my free, empty hands swung fast into the open free hand of a
+        /// VR player's stand-in (his told hand, placed as BeforeIk places it) buzzes once (HapticTell, Touch included). Game sounds only:
+        /// none is played here. Allocation free: the stand-ins are walked through ByIk, not a LINQ query.
+        /// </summary>
+        // (A palm slap, checked each frame on my own hands against his told ones; wave 55)
+        internal static void PalmSlap()
+        {
+            if (ByIk.Count == 0 || !VRManager.Active)
+            {
+                return;
+            }
+            Actor player = LocalPlayer.actor;
+            VRRig rig = VRRig.Instance;
+            if (player == null || player.dead || rig == null || player.fallenOver || !HandsFree(player))
+            {
+                return;
+            }
+            float now = Time.unscaledTime;
+            foreach (KeyValuePair<ActorIk, NetGame.Remote> kv in ByIk)
+            {
+                if (!Usable(kv.Value, out Actor a, out Pose p))
+                {
+                    continue;
+                }
+                // His free hand: the one his gun is not in (as BeforeIk reads it). It counts only told and open.
+                bool gunLeft = p.Is(GunInLeft);
+                if (!(gunLeft ? p.Is(RightHand) : p.Is(LeftHand)) || (gunLeft ? p.GripR : p.GripL) > SlapOpen)
+                {
+                    continue;
+                }
+                Vector3 theirs = a.Position() + Fit(gunLeft ? p.Right : p.Left, p.HeightScale);
+                TrySlap(rig.Off, theirs, now);
+                TrySlap(rig.Dominant, theirs, now);
+            }
+        }
+
+        private static void TrySlap(VRHand hand, Vector3 theirs, float now)
+        {
+            // Mine: free and empty (no gun, magazine, loose round, seat or pointer), tracked, and past its cooldown.
+            if (hand == null || !hand.Tracked || hand.Role != HandRole.Free || hand.Held != null || now < SlapNext[(int)hand.Side])
+            {
+                return;
+            }
+            Vector3 toThem = theirs - hand.PalmCentre;
+            float dist = toThem.magnitude, speed = hand.Velocity.magnitude;
+            // Near, fast enough, and moving toward him (a hand brushed past or resting on his does not slap).
+            if (dist > SlapReach || speed < SlapSpeed || Vector3.Dot(hand.Velocity, toThem) < SlapCos * speed * dist)
+            {
+                return;
+            }
+            SlapNext[(int)hand.Side] = now + SlapCooldown;
+            hand.HapticTell(0.04f, 160f, 0.6f);
+        }
+
         /// <summary>A told place over his feet, scaled up and down to this soldier's height (sideways as told).</summary>
         private static Vector3 Fit(Vector3 v, float heightScale) => new Vector3(v.x, v.y * heightScale, v.z);
 

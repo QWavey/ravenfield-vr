@@ -20,8 +20,10 @@ namespace RavenfieldVR.Input
             }
             VRRig rig = VRRig.Instance;
             // The hand that fires the mounted gun (the gun hand, after a pass), so the aim and the trigger are the same hand (2026-10-19).
-            // (The pointer keeps its last pose through a tracking blip, so the aim stays with the hand then; it snapped to the head: wave 54)
-            if (VRConfig.TurretAim.Value == TurretAimMode.Hand && rig.Dominant.HasPose)
+            // (The pointer keeps its last pose through a tracking blip, so the aim stays with the hand then; it snapped to the head: wave 54.
+            // A longer loss goes back to the head: the last pose was held for good, a controller put down aimed the turret; wave 55.)
+            if (VRConfig.TurretAim.Value == TurretAimMode.Hand && rig.Dominant.HasPose
+                && (rig.Dominant.Tracked || Time.unscaledTime - rig.Dominant.LastTrackedAt < 0.3f))
             {
                 return rig.Dominant.Pointer.Forward;
             }

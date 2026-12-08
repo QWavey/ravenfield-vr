@@ -2216,6 +2216,8 @@ namespace RavenfieldVR.Net
                 }
             }
             NetAvatar.Tell(session);
+            // (The palm slap: a high five felt in the hand, checked each frame; wave 55)
+            NetAvatar.PalmSlap();
             try
             {
                 NetVehicles.Update(session);

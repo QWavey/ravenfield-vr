@@ -25,6 +25,9 @@ namespace RavenfieldVR.Rig
         /// controller is out of view, so a held gun stays put instead of snapping to the flat-screen viewmodel.
         /// </summary>
         public bool HasPose { get; private set; }
+
+        /// <summary>When the controller was last tracked (real time): a short blip is held on the last pose, a long loss is not (wave 55).</summary>
+        public float LastTrackedAt { get; private set; } = -10f;
         // (Identity before the first tracked pose, not the zero quaternion a default struct holds: that read as NaN; hand scout.)
         public RigidPose Raw { get; private set; } = RigidPose.Identity;
         public RigidPose Palm { get; private set; } = RigidPose.Identity;
@@ -293,6 +296,7 @@ namespace RavenfieldVR.Rig
                 _lastRawLocal = rawLocal;
                 _hasLastRaw = true;
                 Tracked = true;
+                LastTrackedAt = Time.unscaledTime;
             }
             else if (AutoTest.Requested && SimulatedLocal(rigRoot, out rawLocal))
             {

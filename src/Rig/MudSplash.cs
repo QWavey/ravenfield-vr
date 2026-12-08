@@ -173,7 +173,8 @@ namespace RavenfieldVR.Rig
             bool under = me != null && !me.dead && !(me.IsSeated() && me.seat != null && me.seat.allowUnderwater) && VRConfig.WaterDrops.Value && _head != null
                          && WaterLevel.IsInWater(_head.position);
             float underFor = under ? _underFor + Time.unscaledDeltaTime : 0f;
-            if (!under && _underFor >= 0.2f && !dead) // dying under water is no surfacing
+            // A seat made for it (a submarine's) is dry as well: climbing in from the water is no surfacing (wave 55)
+            if (!under && !(me != null && me.IsSeated() && me.seat != null && me.seat.allowUnderwater) && _underFor >= 0.2f && !dead) // dying under water is no surfacing
             {
                 LensEffects.Instance?.WaterDrops();
             }
