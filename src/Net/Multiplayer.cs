@@ -235,6 +235,7 @@ namespace RavenfieldVR.Net
         /// <param name="hidden">A lobby nobody sees or can find (the self-check's: made, read back and left again).</param>
         public static void HostSteam(bool friendsOnly, int maxPlayers = 8, bool hidden = false)
         {
+            DropLookup();
             ForgetRejoin();
             if (_busy)
             {
@@ -292,6 +293,7 @@ namespace RavenfieldVR.Net
         /// <summary>A game hosted on a UDP port: for the LAN, a forwarded port, or two games on one PC.</summary>
         public static void HostLan(int port = DefaultPort, int maxPlayers = 8)
         {
+            DropLookup();
             ForgetRejoin();
             if (_busy)
             {
@@ -317,6 +319,7 @@ namespace RavenfieldVR.Net
         /// <summary>One of Steam's lobbies joined, then its host's game.</summary>
         public static void JoinLobby(ulong lobby)
         {
+            DropLookup();
             if (_busy)
             {
                 StillWaiting();
@@ -391,7 +394,7 @@ namespace RavenfieldVR.Net
             }
             if (_lookingUp != null)
             {
-                StillWaiting(); // (a name still being looked up)
+                Say($"Still looking up {_lookingUp} ..."); // (not Steam's answer that is waited for; wave 58)
                 return;
             }
             if (!_rejoining)
@@ -404,6 +407,8 @@ namespace RavenfieldVR.Net
                 // (A name, not a number: looked up off the game's thread, the join carried on in Update when it is found. Looked up here, a slow
                 // or dead resolver held the whole game until it gave up; wave 57.)
                 _lookingUp = address;
+                _lookupRejoin = _rejoining; // (a rejoin's lookup stays a rejoin when its answer comes: its tries were counted from 1 again; wave 58)
+                int id = ++_lookupId;
                 Say($"Looking up {name} ...");
                 System.Threading.ThreadPool.QueueUserWorkItem(_ =>
                 {
@@ -411,6 +416,7 @@ namespace RavenfieldVR.Net
                     lock (LookupLock)
                     {
                         _lookedUp = found;
+                        _lookedUpFor = id;
                     }
                 });
                 return;
@@ -421,6 +427,16 @@ namespace RavenfieldVR.Net
         /// <summary>A name being looked up to join (null: none), and what was found ("" for nothing; null: not back yet).</summary>
         private static string _lookingUp, _lookedUp;
         private static readonly object LookupLock = new object();
+        /// <summary>The lookup asked last and the one an answer is for: an answer for another was dropped by a leave, a host or a join since.</summary>
+        private static int _lookupId, _lookedUpFor;
+        private static bool _lookupRejoin;
+
+        /// <summary>No lookup waited for any more: its answer, when it comes, joins nothing (wave 58).</summary>
+        private static void DropLookup()
+        {
+            _lookupId++;
+            _lookingUp = null;
+        }
 
         /// <summary>The join by address once its peer is known (0: not found).</summary>
         private static void JoinFound(string address, ulong host)
@@ -513,6 +529,7 @@ namespace RavenfieldVR.Net
 
         public static void Leave()
         {
+            DropLookup(); // (a name still being looked up: its answer joined it after he left; wave 58)
             ForgetRejoin(); // (left by the player: not joined again)
             if (Session != null || _busy)
             {
@@ -650,19 +667,30 @@ namespace RavenfieldVR.Net
         /// <summary>Once a frame, in the menu and in a match alike.</summary>
         public static void Update()
         {
-            if (_lookingUp != null)
+            string found = null;
+            int foundFor = 0;
+            lock (LookupLock)
             {
-                string found;
-                lock (LookupLock)
+                if (_lookedUp != null)
                 {
                     found = _lookedUp;
+                    foundFor = _lookedUpFor;
                     _lookedUp = null;
                 }
-                if (found != null)
+            }
+            if (found != null && _lookingUp != null && foundFor == _lookupId)
+            {
+                string address = _lookingUp;
+                _lookingUp = null;
+                bool wasRejoining = _rejoining;
+                _rejoining = _lookupRejoin;
+                try
                 {
-                    string address = _lookingUp;
-                    _lookingUp = null;
                     JoinFound(address, found.Length > 0 ? UdpTransport.Parse(address, DefaultPort, found) : 0);
+                }
+                finally
+                {
+                    _rejoining = wasRejoining;
                 }
             }
             RejoinWhenDue();

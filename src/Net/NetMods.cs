@@ -259,11 +259,17 @@ namespace RavenfieldVR.Net
                     }
                 }
             }
-            int asked = 0;
+            int asked = 0, onDisk = 0;
             foreach (ulong id in Hosts)
             {
+                bool installed = Installed(id);
+                if (!known.Contains(id) && installed)
+                {
+                    onDisk++; // (downloaded since the game started: on the disk, not asked for again, and said so; wave 57)
+                    continue;
+                }
                 // (Asked again for any still not there: a download that failed was not asked for twice, and no button came back.)
-                if (!known.Contains(id) || !Installed(id))
+                if (!installed)
                 {
                     try
                     {
@@ -277,10 +283,14 @@ namespace RavenfieldVR.Net
                 }
             }
             Asked = true;
-            Log.Info($"Multiplayer: asked Steam for {asked} of the host's workshop mod(s).");
+            Log.Info($"Multiplayer: asked Steam for {asked} of the host's workshop mod(s){(onDisk > 0 ? $", {onDisk} on the disk already" : "")}.");
             // (The game takes a mod in only at its own start: one fetched now is on the disk, not in the match. It said "the game loads
             // each when it is there" and nothing came; modded multiplayer hunt, 2026-11-11.)
-            return asked > 0 ? $"Steam is fetching {asked} mod(s). When they are downloaded, start the game again to have them." : "Nothing more to fetch.";
+            if (asked > 0)
+            {
+                return $"Steam is fetching {asked} mod(s){(onDisk > 0 ? $" ({onDisk} more on this PC already)" : "")}. When they are downloaded, start the game again to have them.";
+            }
+            return onDisk > 0 ? $"The host's mods are on this PC already ({onDisk}): start the game again to have them." : "Nothing more to fetch.";
         }
 
         /// <summary>The session ended: the next host's list is his own.</summary>

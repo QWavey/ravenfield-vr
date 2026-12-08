@@ -190,7 +190,9 @@ namespace RavenfieldVR.Rig
         public void OnFlyby(Vector3 position)
         {
             VRRig rig = VRRig.Instance;
+            // (Not for a dead body or with a menu open, as the heartbeat: fire at the corpse was felt on the death screen; wave 58.)
             if (rig == null || rig.Head == null || VRConfig.NearMissInHand == null || !VRConfig.NearMissInHand.Value || GameManager.IsPaused()
+                || Util.GameContext.GameMenuOpen || Util.GameContext.PlayerActor == null || Util.GameContext.PlayerActor.dead
                 || Time.unscaledTime - _flybyAt < 0.05f || !(position.sqrMagnitude < 1e12f))
             {
                 return;

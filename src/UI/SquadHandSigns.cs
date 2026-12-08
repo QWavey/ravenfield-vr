@@ -46,13 +46,13 @@ namespace RavenfieldVR.UI
         /// </summary>
         internal static void Update()
         {
+            TrackFallen(); // (the squad's fallen are listened for whether or not a sign can be read now, VR on or off: it moves with the scene; waves 57, 58)
             VRRig rig = VRRig.Instance;
             if (rig == null || !VRManager.Active)
             {
                 return;
             }
             float now = Time.unscaledTime;
-            TrackFallen(); // (the squad's fallen are listened for whether or not a sign can be read now; wave 57)
             if (!CanSign())
             {
                 // No signs here (a menu, the squad button or the order screen, a ladder, dead). The shape the hand shows now is
@@ -151,8 +151,9 @@ namespace RavenfieldVR.UI
         /// </summary>
         private static void OnSquadmateDied(Actor fallen, Squad squad, bool isSilentKill)
         {
+            // (A silent kill takes a body away with no fall: a stand-in or script removal gave the thud; wave 58)
             Squad mine = LocalPlayer.controller != null ? LocalPlayer.squad : null; // (no controller between scenes: its squad threw)
-            if (mine == null || squad != mine || fallen == null || fallen == GameContext.PlayerActor || !GameContext.InGame)
+            if (mine == null || squad != mine || isSilentKill || fallen == null || fallen == GameContext.PlayerActor || !GameContext.InGame)
             {
                 return;
             }

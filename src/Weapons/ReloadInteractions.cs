@@ -632,7 +632,8 @@ namespace RavenfieldVR.Weapons
                     Ammo.HoldFireUntilTriggerUp = true;
                 }
             }
-            if (Ammo.HoldFireUntilTriggerUp && (!Manual || !VRInput.GetHeld(DigitalAction.Fire, dom.Side)))
+            // (ActiveAmmo can be null on a sub weapon switch: guarded as the rest of this file does (wave 58))
+            if (Ammo != null && Ammo.HoldFireUntilTriggerUp && (!Manual || !VRInput.GetHeld(DigitalAction.Fire, dom.Side)))
             {
                 Ammo.HoldFireUntilTriggerUp = false; // (also once not manual: switched to automatic mid-pull, the gun stayed dry; reload scout)
             }
@@ -1306,7 +1307,8 @@ namespace RavenfieldVR.Weapons
             }
 
             // Break-open barrels drop open under their weight and snap shut; a released cover settles.
-            if (!_coverHeld && Data.Hinge != HingeKind.None)
+            // (No hinge settling without an ammo state: ActiveAmmo can be null on a sub weapon switch (wave 58))
+            if (!_coverHeld && Data.Hinge != HingeKind.None && Ammo != null)
             {
                 float target = Breaks ? (Ammo.Open ? 1f : 0f) : Data.Hinge == HingeKind.FeedCover && Ammo.CoverOpen ? 1f : 0f;
                 float speed = target > _held.HingeOpenness ? 5f : 12f;
