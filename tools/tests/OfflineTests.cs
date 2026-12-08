@@ -149,6 +149,7 @@ namespace RavenfieldVR.Tests
             PalmRoomTests(mod);
             AkimboPouchTests(mod);
             PistolPairNameTests(mod);
+            LearnedPouchTests(mod);
         }
 
         /// <summary>
@@ -156,6 +157,35 @@ namespace RavenfieldVR.Tests
         /// pistol carries a magazine piece the right has not (3.2 against 8.7 cm across) and the pair was refused; a rifle with an
         /// under-barrel launcher, or a pistol beside a rifle, still is not a pair.
         /// </summary>
+        /// <summary>
+        /// The pouch that learns the reach (BodyZones.LearnStep, 2026-12-08): a squeeze just past the rim moves it part of the way there,
+        /// one inside or far past teaches nothing, and the shift never passes its bound.
+        /// </summary>
+        private static void LearnedPouchTests(System.Reflection.Assembly mod)
+        {
+            Type t = mod.GetType("RavenfieldVR.Weapons.BodyZones");
+            var step = t != null ? t.GetMethod("LearnStep", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static) : null;
+            Check(step != null, "Learned pouch: BodyZones.LearnStep found");
+            if (step == null)
+            {
+                return;
+            }
+            UnityEngine.Vector3 Step(UnityEngine.Vector3 shift, UnityEngine.Vector3 miss) => (UnityEngine.Vector3)step.Invoke(null, new object[] { shift, miss, 0.17f });
+            var zero = new UnityEngine.Vector3(0f, 0f, 0f);
+            Check(Step(zero, new UnityEngine.Vector3(0.1f, 0f, 0f)).sqrMagnitude == 0f, "Learned pouch: a squeeze inside teaches nothing");
+            Check(Step(zero, new UnityEngine.Vector3(0.4f, 0f, 0f)).sqrMagnitude == 0f, "Learned pouch: a squeeze far past teaches nothing");
+            UnityEngine.Vector3 one = Step(zero, new UnityEngine.Vector3(0.22f, 0f, 0f));
+            Check(Math.Abs(one.x - 0.3f * (0.22f - 0.136f)) < 1e-4f && Math.Abs(one.y) < 1e-6f && Math.Abs(one.z) < 1e-6f,
+                $"Learned pouch: one miss 5 cm past the rim moves it 2.5 cm toward it (got {one.x:0.0000})");
+            UnityEngine.Vector3 many = zero;
+            for (int i = 0; i < 40; i++)
+            {
+                many = Step(many, new UnityEngine.Vector3(0f, -0.25f, 0f));
+            }
+            Check(many.magnitude <= 0.0801f && many.y < -0.07f, $"Learned pouch: many misses move it no more than 8 cm (got {many.magnitude:0.000})");
+            Check(Step(zero, new UnityEngine.Vector3(float.NaN, 0f, 0f)).sqrMagnitude == 0f, "Learned pouch: a NaN squeeze teaches nothing");
+        }
+
         /// <summary>
         /// A pair of pistols by its name (AkimboPair.PistolPairName, wave 46): never taken as one second weapon in the free hand. "akimbo" and
         /// "dual" at a word's start are pairs; "individual" and a double-barrelled gun are not.

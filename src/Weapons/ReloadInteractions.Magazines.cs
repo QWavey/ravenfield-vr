@@ -635,6 +635,7 @@ namespace RavenfieldVR.Weapons
             }
             _held.Sounds.Play(MechSound.Pouch, off.Palm.position, 0.6f); // (the gun's own "get mag" where it has one)
             off.Haptic(0.03f, 140f, 0.45f);
+            _sys.Zones.NoteTake(); // (a squeeze just outside a moment before was meant for here: the pouch learns the reach)
         }
 
         /// <summary>How near (m) the port of a tube or an open barrel loose shells in the hand become the pouch's shells (<see cref="TakeLooseShells"/>).</summary>

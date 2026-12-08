@@ -40,6 +40,119 @@ namespace RavenfieldVR.Weapons
         public const float HolsterRadius = 0.2f;
         public const float PouchRadius = 0.17f;
 
+        // ---- the pouch that learns the reach (invention, 2026-12-08) ---------------------------------------------------------------
+        // A squeeze just outside the pouch, followed within a moment by one that takes from it, says where the hand meant to go. The
+        // pouch moves part of the way there: as precise as a small zone, as forgiving as a big one, with no squeeze taken by mistake.
+
+        /// <summary>How far past the pouch's rim a squeeze still counts as one meant for it (m).</summary>
+        internal const float LearnReach = 0.12f;
+        /// <summary>How long (s) after a squeeze just outside the take that confirms it may come.</summary>
+        internal const float LearnWindow = 1.2f;
+        /// <summary>The share of the way toward the missed squeeze the pouch moves at each confirmed miss.</summary>
+        internal const float LearnRate = 0.3f;
+        /// <summary>The most the pouch moves from where it starts (m).</summary>
+        internal const float LearnMax = 0.08f;
+
+        /// <summary>The learned shift, in the body's frame: outward on the free hand's side (mirrored with the gun hand), up, forward.</summary>
+        private static Vector3 _learned;
+        private static PouchLocation _learnedFor;
+        private static string _learnedRead;
+        private Vector3 _missLocal;
+        private float _missAt = -10f;
+
+        /// <summary>
+        /// One confirmed miss: the shift after it. <paramref name="missLocal"/> is the missed squeeze from the pouch's middle as it was
+        /// (shift included). It moves toward the squeeze so that one there would sit at 80% of the radius, by <see cref="LearnRate"/> of
+        /// that, never past <see cref="LearnMax"/> in all. A squeeze inside the pouch or far past it teaches nothing.
+        /// </summary>
+        internal static Vector3 LearnStep(Vector3 shift, Vector3 missLocal, float radius)
+        {
+            float d = missLocal.magnitude;
+            if (!(d > radius) || d > radius + LearnReach)
+            {
+                return shift;
+            }
+            Vector3 toward = missLocal / d * (d - radius * 0.8f);
+            return Vector3.ClampMagnitude(shift + toward * LearnRate, LearnMax);
+        }
+
+        /// <summary>The saved shift for this pouch place, read once each time the setting's text or the place changes.</summary>
+        private static void ReadLearned()
+        {
+            string text = VRConfig.LearnedPouchReach != null ? VRConfig.LearnedPouchReach.Value ?? "" : "";
+            PouchLocation at = VRConfig.Pouch != null ? VRConfig.Pouch.Value : PouchLocation.OffHandHip;
+            if (ReferenceEquals(text, _learnedRead) && at == _learnedFor)
+            {
+                return;
+            }
+            _learnedRead = text;
+            _learnedFor = at;
+            _learned = Vector3.zero;
+            string[] parts = text.Split(':');
+            if (parts.Length == 2 && parts[0].Trim() == at.ToString())
+            {
+                string[] v = parts[1].Split(',');
+                var inv = System.Globalization.CultureInfo.InvariantCulture;
+                if (v.Length == 3 && float.TryParse(v[0], System.Globalization.NumberStyles.Float, inv, out float x)
+                    && float.TryParse(v[1], System.Globalization.NumberStyles.Float, inv, out float y)
+                    && float.TryParse(v[2], System.Globalization.NumberStyles.Float, inv, out float z))
+                {
+                    _learned = Vector3.ClampMagnitude(new Vector3(x, y, z), LearnMax); // (a hand-edited value kept within the bound)
+                    if (float.IsNaN(_learned.x) || float.IsNaN(_learned.y) || float.IsNaN(_learned.z))
+                    {
+                        _learned = Vector3.zero;
+                    }
+                }
+            }
+        }
+
+        private Vector3 ToBody(Vector3 world, float gunSide) =>
+            new Vector3(Vector3.Dot(world, TorsoRight) * -gunSide, Vector3.Dot(world, Vector3.up), Vector3.Dot(world, TorsoForward));
+
+        private Vector3 FromBody(Vector3 local, float gunSide) => TorsoRight * (local.x * -gunSide) + Vector3.up * local.y + TorsoForward * local.z;
+
+        /// <summary>
+        /// A squeeze of the free, empty hand (the gun hand's drawn slot left out of the holster tie-break): kept if it is just outside
+        /// the pouch and no holster is nearer, to be confirmed by a take (<see cref="NoteTake"/>).
+        /// </summary>
+        internal void NoteSqueeze(Vector3 palm, int skipSlot)
+        {
+            if (VRConfig.LearnPouchReach == null || !VRConfig.LearnPouchReach.Value || InPouch(palm) || HolsterNearerThanPouch(palm, skipSlot))
+            {
+                return;
+            }
+            Vector3 rel = palm - Pouch;
+            if (rel.magnitude > PouchRadius + LearnReach)
+            {
+                return;
+            }
+            _missLocal = ToBody(rel, VRInput.GunHand == Hand.Left ? -1f : 1f);
+            _missAt = Time.unscaledTime;
+        }
+
+        /// <summary>A take from the pouch: a squeeze just outside it a moment before was meant for it, and the pouch moves toward it.</summary>
+        internal void NoteTake()
+        {
+            if (Time.unscaledTime - _missAt > LearnWindow || VRConfig.LearnPouchReach == null || !VRConfig.LearnPouchReach.Value
+                || VRConfig.LearnedPouchReach == null)
+            {
+                return;
+            }
+            _missAt = -10f;
+            ReadLearned();
+            Vector3 before = _learned;
+            _learned = LearnStep(_learned, _missLocal, PouchRadius);
+            if ((_learned - before).sqrMagnitude < 1e-6f)
+            {
+                return;
+            }
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            string text = _learnedFor + ":" + _learned.x.ToString("0.000", inv) + "," + _learned.y.ToString("0.000", inv) + "," + _learned.z.ToString("0.000", inv);
+            _learnedRead = text; // (read back as it is: not parsed again)
+            VRConfig.LearnedPouchReach.Value = text;
+            Log.Info($"The pouch learned your reach: now {_learned.x * 100f:0.0} cm out, {_learned.y * 100f:0.0} cm up, {_learned.z * 100f:0.0} cm forward of where it starts.");
+        }
+
         private static GameObject[] _debug;
 
         public BodyZones(VRRig rig)
@@ -179,6 +292,11 @@ namespace RavenfieldVR.Weapons
                 // side once the gun was passed to the other hand, the free hand reaching across it; hands scout, 2026-11-08.)
                 case PouchLocation.OffHandChest: Pouch = Chest - TorsoRight * (0.13f * gunSide) - Vector3.up * 0.1f + TorsoForward * 0.03f; break;
                 default: Pouch = StandardLayout ? hipSide - TorsoRight * (0.17f * gunSide) : belt - TorsoRight * (0.1f * gunSide); break; // free hand's side
+            }
+            if (VRConfig.LearnPouchReach != null && VRConfig.LearnPouchReach.Value)
+            {
+                ReadLearned();
+                Pouch += FromBody(_learned, gunSide); // (where the hand has shown it goes: NoteTake)
             }
         }
 

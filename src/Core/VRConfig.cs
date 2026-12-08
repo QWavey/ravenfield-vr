@@ -113,6 +113,8 @@ namespace RavenfieldVR.Core
         public static ConfigEntry<bool> AkMagazinesStayIn;
         public static ConfigEntry<bool> LoseRoundOnRack;
         public static ConfigEntry<PouchLocation> Pouch;
+        public static ConfigEntry<bool> LearnPouchReach;
+        public static ConfigEntry<string> LearnedPouchReach;
         public static ConfigEntry<float> MagPropLifetime;
         public static ConfigEntry<float> MagazineReach;
         public static ConfigEntry<float> GripLetGoBelow;
@@ -363,6 +365,13 @@ namespace RavenfieldVR.Core
                 "Racking with a round already chambered ejects (and loses) that round.");
             Pouch = cfg.Bind("Weapons", "MagazinePouch", PouchLocation.OffHandHip,
                 "Where fresh magazines/shells/rockets are grabbed from.");
+            LearnPouchReach = cfg.Bind("Weapons", "LearnPouchReach", true,
+                "The pouch learns where your hand really goes: a squeeze just outside it followed within a second by one that takes from "
+                + "it moves the pouch part of the way toward the first, at most 8 cm from where it starts. Kept per pouch place "
+                + "(LearnedPouchReach); off: the pouch stays where it starts.");
+            LearnedPouchReach = cfg.Bind("Weapons", "LearnedPouchReach", "",
+                "What the pouch has learned of your reach (written by the mod: the pouch place, then its shift outward, up and forward in "
+                + "metres). Empty it to start again.");
             // (Ranges: a hand-typed huge lifetime left nothing but the fall-out test to remove props; prop physics hunt, 2026-10-21.)
             MagazineReach = cfg.Bind("Weapons", "MagazineReach", 3f,
                 new ConfigDescription("A dropped magazine of the gun in your hand comes to your empty hand from this far (metres): point the hand at it "
