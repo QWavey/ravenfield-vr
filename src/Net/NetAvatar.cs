@@ -448,6 +448,7 @@ namespace RavenfieldVR.Net
                 // (Where the model sits under its weapon's root: placed on the told root, the model is where his gun is.)
                 p.SecondModelPos = w.transform.InverseTransformPoint(w.thirdPersonTransform.position);
                 p.SecondModelRot = Quaternion.Inverse(w.transform.rotation) * w.thirdPersonTransform.rotation;
+                remote.NextCarriedCheck = 0f; // (The upkeep ran before this copy existed and showed the gun at his hip too: the next check is asked for now, not in 0.5 s.) (wave 59)
             }
             Vector3 root = a.Position() + Fit(p.SecondAt, p.HeightScale); // (at this soldier's height, as his hands)
             p.SecondCopy.transform.SetPositionAndRotation(root + p.SecondRot * Vector3.Scale(p.SecondModelPos, w.transform.lossyScale), p.SecondRot * p.SecondModelRot);

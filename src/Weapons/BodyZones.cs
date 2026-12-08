@@ -56,6 +56,10 @@ namespace RavenfieldVR.Weapons
         /// <summary>The learned shift, in the body's frame: outward on the free hand's side (mirrored with the gun hand), up, forward.</summary>
         private static Vector3 _learned;
         private static PouchLocation _learnedFor;
+        private static bool _learnedStandard;
+
+        /// <summary>The pouch place's name in the saved text, with its holster layout's letter (the two layouts put the pouch apart; wave 59).</summary>
+        private static string PouchKey(PouchLocation at) => (StandardLayout ? "S." : "C.") + at;
         private static string _learnedRead;
         private Vector3 _missLocal;
         private float _missAt = -10f;
@@ -81,13 +85,14 @@ namespace RavenfieldVR.Weapons
         {
             string text = VRConfig.LearnedPouchReach != null ? VRConfig.LearnedPouchReach.Value ?? "" : "";
             PouchLocation at = VRConfig.Pouch != null ? VRConfig.Pouch.Value : PouchLocation.OffHandHip;
-            if (ReferenceEquals(text, _learnedRead) && at == _learnedFor)
+            if (ReferenceEquals(text, _learnedRead) && at == _learnedFor && _learnedStandard == StandardLayout)
             {
                 return;
             }
             _learnedRead = text;
             _learnedFor = at;
-            _learned = ReadEntry(text, at.ToString());
+            _learnedStandard = StandardLayout;
+            _learned = ReadEntry(text, PouchKey(at));
         }
 
         /// <summary>
@@ -175,7 +180,7 @@ namespace RavenfieldVR.Weapons
             {
                 return;
             }
-            string text = WithEntry(VRConfig.LearnedPouchReach.Value, _learnedFor.ToString(), _learned);
+            string text = WithEntry(VRConfig.LearnedPouchReach.Value, PouchKey(_learnedFor), _learned);
             _learnedRead = text; // (read back as it is: not parsed again)
             VRConfig.LearnedPouchReach.Value = text;
             Log.Info($"The pouch learned your reach: now {_learned.x * 100f:0.0} cm out, {_learned.y * 100f:0.0} cm up, {_learned.z * 100f:0.0} cm forward of where it starts.");

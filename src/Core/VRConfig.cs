@@ -383,7 +383,7 @@ namespace RavenfieldVR.Core
                 "A soldier of your squad falling is felt as one soft thud in the free hand, a heavier one when none of the squad is left "
                 + "standing. Off: seen only.");
             LearnPouchReach = cfg.Bind("Weapons", "LearnPouchReach", true,
-                "The pouch and the holsters learn where your hand really goes: a squeeze just outside one followed within a second by one "
+                "The pouch and the holsters learn where your hand really goes: a squeeze just outside one followed within 1.2 seconds by one "
                 + "that takes from it moves it part of the way toward the first, at most 8 cm from where it starts. Kept per pouch place "
                 + "(LearnedPouchReach) and per holster (LearnedHolsterReach); off: they stay where they start.");
             LearnedPouchReach = cfg.Bind("Weapons", "LearnedPouchReach", "",

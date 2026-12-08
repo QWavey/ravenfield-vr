@@ -283,8 +283,9 @@ namespace RavenfieldVR.Weapons
             // A round it has just put in holds it at home until the next shot (the user, 2026-11-14: "aslong as im holding down
             // the trigger button ... the rack thingy of shotguns can move forward and backward ... not be able to move if once
             // cycled, it works after shooting again").
+            // (ActiveAmmo can be null on a sub weapon switch: no chamber to work then, as the guards below (wave 59))
             bool squeeze = VRInput.GetPressed(DigitalAction.Use, off.Side)
-                           || VRInput.GetHeld(DigitalAction.Use, off.Side) && (Ammo.SpentInChamber || !Ammo.Chambered);
+                           || VRInput.GetHeld(DigitalAction.Use, off.Side) && Ammo != null && (Ammo.SpentInChamber || !Ammo.Chambered);
             return IsPump && Manual && Ammo.UsesChamber && off.GrabHeld && squeeze
                    && !VRGameInput.GunInputBlocked
                    // (The palm as it lies on the live gun, two-handed: the steered gun moved the pump's point toward the palm and the

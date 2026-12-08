@@ -421,8 +421,24 @@ namespace RavenfieldVR.Core
             // Taken again on every apply, the same level too: the game's Options.Apply sets the quality level (SetQualityLevel), which
             // writes every one of these values from the level, so what is set now is the game's own. Kept on the same level, a saved
             // shadow distance went back to the VR start's at VR stop (VR start/stop scout, 2026-12-02).
+            // (Only when the game wrote them: its Options.Apply writes none of these, and Save sets the level only outside a match with the
+            // Quality choice changed. Dropped on every apply, a Save in the match took the preset's own values as the game's, and VR stop
+            // or the Game preset left them on; wave 58. Values that differ from the preset's last say the game set its level.)
+            if (_gameQuality != null && _lastApplied != null && StillPreset(_lastApplied))
+            {
+                return;
+            }
             _gameQuality = null; // (taken again by the preset applied next, from the level's settings as they are now)
         }
+
+        /// <summary>The profile a preset last set (null: none since VR start).</summary>
+        private static Profile _lastApplied;
+
+        /// <summary>The quality settings are still what <paramref name="p"/> set (nothing of the game's written over them since).</summary>
+        private static bool StillPreset(Profile p) =>
+            QualitySettings.antiAliasing == p.Msaa && QualitySettings.shadows == p.Shadows && Mathf.Approximately(QualitySettings.shadowDistance, p.ShadowDistance)
+            && QualitySettings.shadowCascades == p.Cascades && QualitySettings.shadowResolution == p.ShadowResolution && Mathf.Approximately(QualitySettings.lodBias, p.LodBias)
+            && QualitySettings.pixelLightCount == p.PixelLights && QualitySettings.masterTextureLimit == p.TextureLimit;
 
         private static void RestoreGameQuality()
         {
@@ -471,6 +487,7 @@ namespace RavenfieldVR.Core
             if (QualitySettings.anisotropicFiltering != p.Anisotropic) QualitySettings.anisotropicFiltering = p.Anisotropic;
             if (QualitySettings.softParticles != p.SoftParticles) QualitySettings.softParticles = p.SoftParticles;
             if (QualitySettings.realtimeReflectionProbes != p.RealtimeReflections) QualitySettings.realtimeReflectionProbes = p.RealtimeReflections;
+            _lastApplied = p;
             FarClipCap = p.FarClip;
             ForceMsaa = p.Msaa > 0;
             AllowHdr = p.Hdr ? (bool?)null : false;

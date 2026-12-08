@@ -394,8 +394,7 @@ namespace RavenfieldVR.Net
             }
             if (_lookingUp != null)
             {
-                Say($"Still looking up {_lookingUp} ..."); // (not Steam's answer that is waited for; wave 58)
-                return;
+                DropLookup(); // (the newest address wins: a hung lookup refused every other one for as long as the resolver took; wave 59)
             }
             if (!_rejoining)
             {
@@ -408,15 +407,22 @@ namespace RavenfieldVR.Net
                 // or dead resolver held the whole game until it gave up; wave 57.)
                 _lookingUp = address;
                 _lookupRejoin = _rejoining; // (a rejoin's lookup stays a rejoin when its answer comes: its tries were counted from 1 again; wave 58)
-                int id = ++_lookupId;
+                int id;
+                lock (LookupLock)
+                {
+                    id = ++_lookupId;
+                }
                 Say($"Looking up {name} ...");
                 System.Threading.ThreadPool.QueueUserWorkItem(_ =>
                 {
                     string found = UdpTransport.LookUp(name);
                     lock (LookupLock)
                     {
-                        _lookedUp = found;
-                        _lookedUpFor = id;
+                        if (id == _lookupId) // (a dropped lookup's late answer took the slot of the current one's, which was then lost; wave 59)
+                        {
+                            _lookedUp = found;
+                            _lookedUpFor = id;
+                        }
                     }
                 });
                 return;
@@ -434,7 +440,11 @@ namespace RavenfieldVR.Net
         /// <summary>No lookup waited for any more: its answer, when it comes, joins nothing (wave 58).</summary>
         private static void DropLookup()
         {
-            _lookupId++;
+            lock (LookupLock)
+            {
+                _lookupId++;
+                _lookedUp = null;
+            }
             _lookingUp = null;
         }
 
@@ -529,8 +539,13 @@ namespace RavenfieldVR.Net
 
         public static void Leave()
         {
+            string wasLookingUp = _lookingUp;
             DropLookup(); // (a name still being looked up: its answer joined it after he left; wave 58)
             ForgetRejoin(); // (left by the player: not joined again)
+            if (wasLookingUp != null && Session == null && !_busy)
+            {
+                Say($"Not joining {wasLookingUp}."); // (the "Looking up" line stayed on as if it still went on; wave 59)
+            }
             if (Session != null || _busy)
             {
                 End("Not in a game.");
