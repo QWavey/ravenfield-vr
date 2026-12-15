@@ -213,7 +213,7 @@ namespace RavenfieldVR.Net
             // (The mod's own version too: the host refuses another one at the door, the list showed it joinable; the user, 2026-11-14:
             // "if one pc has a older version it needs to tell the player it".)
             : !string.IsNullOrEmpty(ModVersion) && ModVersion != PluginInfo.Version ? $"Ravenfield VR {ModVersion} there, {PluginInfo.Version} here: both need the same version"
-            : GameBuild != gameBuild ? $"another build of the game ({GameBuild})"
+            : GameBuild != gameBuild ? $"another build of the game ({NetGameBuild.Text(GameBuild)})"
             : Players >= MaxPlayers ? "full" : null;
     }
 
@@ -221,7 +221,7 @@ namespace RavenfieldVR.Net
     /// Steam's lobbies for the mod's games: one made for a hosted game (public or for friends), all open ones listed, one joined
     /// (from the list, from a friend's invitation or "Join game" in Steam's overlay). The lobby only brings the players together
     /// and tells what is played; the game itself runs over <see cref="SteamTransport"/> to the lobby's owner. Nothing here knows the
-    /// game's build beyond a number put into the lobby and compared: an update of the game changes that number for everyone at
+    /// game's build beyond a number put into the lobby and compared (NetGameBuild): an update of the game changes it for everyone at
     /// once, and the mod keeps working (RavenM refused every build but the one it was made for).
     /// </summary>
     internal sealed class SteamLobbies : IDisposable

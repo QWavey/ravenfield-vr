@@ -1,5 +1,9 @@
 # Handover
 
+## 2026-12-15: game update checked (Tasks 486)
+
+Ravenfield's update of 2026-12-14 (Steam build 27380233) breaks nothing in the mod; the user played 1.20.14 on it that evening without a mod error. 1.20.16 PACKAGED, not installed: 1.20.15 plus a multiplayer check that tells game updates apart (the game's own build number stayed at 20). Both PCs need the same mod version.
+
 ## RUN 2026-12-08 (work-until-limit 75, .claude/wul-ravenfield-*; baseline session 0, weekly 0; focus: invent, improve, bughunt, etc)
 
 **PAUSED by the user at session ~70% (2026-12-08 ~17:35Z: "pause after you did this, dont search for new things").** 1.20.15 PACKAGED (dist/RavenfieldVR-Setup-1.20.15.exe, the VR zip and the flat zip), NOT installed; main pushed. Tasks 485.1-485.26 hold everything of the run. Inventions built today, all untested in the headset: the pouch and the holsters learn the reach, feel the fill, the last-rounds tell, the pouch counts by touch, barrel ticks, the heartbeat in the hand, the palm slap (two players), the steering wheel's knock at full lock, near misses felt, the squad's fallen felt. Telling pulses spread above the Touch floor on Touch only (VRHand.HapticTell). New net message DropSpare (49): both PCs need 1.20.15 for it (an older one ignores it). Parked lists at the end of each 485.x entry. Next: the user's headset test of 1.20.15 (install only when asked, install.ps1 with the game closed); the Berettas' 'not split into two pistols' line in the next play log.

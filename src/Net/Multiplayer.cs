@@ -53,13 +53,14 @@ namespace RavenfieldVR.Net
         internal static void Notice(string status) => Say(status);
         public static bool Busy => _busy;
 
+        /// <summary>This PC's game version, as the players compare it.</summary>
         public static int GameBuild
         {
             get
             {
                 try
                 {
-                    return GameManager.instance != null ? GameManager.instance.buildNumber : 0;
+                    return GameManager.instance != null ? NetGameBuild.Of(GameManager.instance.buildNumber, UnityEngine.Application.buildGUID) : 0;
                 }
                 catch (Exception)
                 {

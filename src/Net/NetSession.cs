@@ -4,11 +4,38 @@ using System.Linq;
 
 namespace RavenfieldVR.Net
 {
+    /// <summary>
+    /// The game's version as the one number the players compare. The game's own build number stayed at 20 over the update of
+    /// 2026-12-14 (Steam build 27380233), so two different games passed as the same one; the id Unity gives every build of the game
+    /// (Application.buildGUID, the same on every PC with that update) is mixed in: the number in the millions, the id below.
+    /// </summary>
+    internal static class NetGameBuild
+    {
+        private const int IdRange = 1000000;
+
+        public static int Of(int number, string buildId)
+        {
+            if (string.IsNullOrEmpty(buildId))
+            {
+                return number;
+            }
+            uint hash = 2166136261u; // (FNV-1a: string.GetHashCode is not the same on every runtime)
+            foreach (char c in buildId)
+            {
+                hash = unchecked((hash ^ c) * 16777619u);
+            }
+            return Math.Max(0, Math.Min(number, int.MaxValue / IdRange - 1)) * IdRange + (int)(hash % IdRange);
+        }
+
+        /// <summary>As the players read it: "20.481516", or the plain number where no id was known.</summary>
+        public static string Text(int build) => build < IdRange ? build.ToString() : $"{build / IdRange}.{build % IdRange:000000}";
+    }
+
     /// <summary>What a player tells the others when joining.</summary>
     internal sealed class NetPlayerInfo
     {
         public string Name = "";
-        /// <summary>The game's own build number: players on different builds of Ravenfield do not play together (their worlds differ).</summary>
+        /// <summary>The game's version (<see cref="NetGameBuild"/>): players on different builds of Ravenfield do not play together (their worlds differ).</summary>
         public int GameBuild;
         public string ModVersion = "";
         public bool Vr;
@@ -304,7 +331,7 @@ namespace RavenfieldVR.Net
                     rejoining = was;
                 }
                 string refuse = protocol != ProtocolVersion ? $"the host plays protocol {ProtocolVersion}, you have {protocol}: both need the same version of the mod"
-                    : info.GameBuild != LocalInfo.GameBuild ? $"the host runs game build {LocalInfo.GameBuild}, you run {info.GameBuild}: update the game on both PCs"
+                    : info.GameBuild != LocalInfo.GameBuild ? $"the host runs game build {NetGameBuild.Text(LocalInfo.GameBuild)}, you run {NetGameBuild.Text(info.GameBuild)}: update the game on both PCs"
                     // (The mod's own version: sent since the start and never looked at. Two versions agree on the wire's format, but not on
                     // the game's rules (a slide caught or not, a round counted or not), and each PC is the judge of its own soldiers; a
                     // shared match on two versions went its own way on each PC with nothing said. 2026-11-11.)

@@ -444,6 +444,13 @@ namespace RavenfieldVR.Tests
             Step(1.0);
             Check(old.Session.State == NetState.Closed && old.Session.CloseReason.Contains("game build 31") && old.Session.CloseReason.Contains("30"), "another game build is refused with both numbers in the reason: " + old.Session.CloseReason);
             seats.Remove(old);
+            // The game's own number the same over an update, only its build id another (build 20 before and after 2026-12-14).
+            int oldGame = NetGameBuild.Of(20, "025e4c373b9f9924fab4d092e7fc4454"), newGame = NetGameBuild.Of(20, "bebc2332eb606df43abad2210f227fac");
+            Check(oldGame != newGame && newGame == NetGameBuild.Of(20, "bebc2332eb606df43abad2210f227fac") && oldGame > 0 && newGame > 0,
+                $"two updates with the same build number are two versions ({NetGameBuild.Text(oldGame)}, {NetGameBuild.Text(newGame)})");
+            Check(NetGameBuild.Text(newGame).StartsWith("20.") && NetGameBuild.Text(newGame).Length == 9 && NetGameBuild.Of(20, "") == 20 && NetGameBuild.Text(20) == "20",
+                "the version is told as the game's number and its id, or the plain number with no id");
+            Check(NetGameBuild.Of(int.MaxValue, "x") > 0 && NetGameBuild.Of(-5, "x") >= 0, "an odd build number does not overflow");
             host.Session.MaxPlayers = 4;
             // Another version of the mod: refused with both versions named.
             Seat older = Client(209, "Older", version: "1.0.0");
