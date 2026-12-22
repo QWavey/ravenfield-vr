@@ -1171,6 +1171,41 @@ namespace RavenfieldVR.Net
             }
             _nextDropId = _nextDropId % 65000 + 1;
             drop.NetId = _nextDropId;
+            WriteDrop(drop, velocity);
+            session.Send(Dropped, Out, true);
+        }
+
+        /// <summary>
+        /// A player come into the match is told the guns this PC's player has put down in it: they were told as they fell, and he found the
+        /// ground empty of them (journeys, 2026-12-22). Not the soldiers' guns: each PC makes its own, gone in a minute and a half.
+        /// </summary>
+        private static void TellOwnDrops(byte to)
+        {
+            NetSession session = _session;
+            Weapons.WeaponDrops drops = Weapons.WeaponSystem.Instance != null ? Weapons.WeaponSystem.Instance.Drops : null;
+            if (session == null || session.State != NetState.Connected || drops == null)
+            {
+                return;
+            }
+            foreach (Weapons.DroppedWeapon drop in drops.All.ToArray())
+            {
+                if (drop.Shown || !drop.PlayerOwned || drop.Go == null || drop.Entry == null)
+                {
+                    continue;
+                }
+                if (drop.NetId <= 0)
+                {
+                    _nextDropId = _nextDropId % 65000 + 1; // (put down while alone: told to nobody, it had no number)
+                    drop.NetId = _nextDropId;
+                }
+                WriteDrop(drop, Vector3.zero);
+                session.SendTo(to, Dropped, Out, true);
+            }
+        }
+
+        /// <summary>A drop as the others are told it, into <see cref="Out"/>.</summary>
+        private static void WriteDrop(Weapons.DroppedWeapon drop, Vector3 velocity)
+        {
             Transform t = drop.Go.transform;
             Out.Reset();
             Out.UShort((ushort)drop.NetId);
@@ -1185,7 +1220,6 @@ namespace RavenfieldVR.Net
             // came to the others with its magazine in and its slide forward; wave 48. Older versions stop reading before these.)
             Out.Byte((byte)((drop.MagOut ? 1 : 0) | (drop.SlideBack ? 2 : 0) | (drop.SlideHome ? 4 : 0) | (drop.EmptyChamber ? 8 : 0)));
             Out.VarInt(Mathf.Max(-1, drop.PartnerLoaded) + 1);
-            session.Send(Dropped, Out, true);
         }
 
         /// <summary>This PC's player took a gun a soldier dropped dying: the others take their copy of it away (each PC made its own).</summary>
@@ -1430,6 +1464,18 @@ namespace RavenfieldVR.Net
                 if (body != null && !body.isKinematic)
                 {
                     body.velocity = velocity;
+                }
+            }
+            if (weapon is ThrowableWeapon && (thrower.Pose == null || !thrower.Pose.Fresh))
+            {
+                // (A player without a headset: his soldier throws as the game's do. A VR player's arms are where he really moved them.)
+                if (weapon.projectileSpeed > 12f)
+                {
+                    a.EmoteThrow();
+                }
+                else
+                {
+                    a.EmoteToss();
                 }
             }
             ThrowsShown++;
@@ -1910,6 +1956,10 @@ namespace RavenfieldVR.Net
                 }
                 r = new Remote { Owner = owner, Id = id };
                 Remotes[key] = r;
+                if (id == 0)
+                {
+                    TellOwnDrops(owner); // (his own soldier, told for the first time: he is in the match now)
+                }
             }
             return r;
         }

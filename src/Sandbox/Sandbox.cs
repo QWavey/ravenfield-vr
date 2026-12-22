@@ -692,6 +692,11 @@ namespace RavenfieldVR.Sandbox
             for (int i = PlacedThings.Count - 1; i >= 0; i--)
             {
                 List<UnityEngine.Object> things = PlacedThings[i];
+                // (A pull whose soldiers are all dead keeps its line: Sweep keeps the soldiers' lines, and the last is the last one still standing.)
+                if (!things.Any(o => o != null && (!(o is Actor actor) || !actor.dead)))
+                {
+                    continue;
+                }
                 PlacedThings.RemoveAt(i);
                 Placed.RemoveAt(i);
                 bool any = false;

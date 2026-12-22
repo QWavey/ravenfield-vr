@@ -205,8 +205,8 @@ namespace RavenfieldVR.Weapons
                 return;
             }
             RefreshSupportKeys();
-            Input.ScriptKey laser = _laserKey;
-            Input.ScriptKey light = _lightKey;
+            Input.ScriptKey laser = _laserKey != null && _laserKey.Alive ? _laserKey : null;
+            Input.ScriptKey light = _lightKey != null && _lightKey.Alive ? _lightKey : null;
             if (laser == null && light == null)
             {
                 return;

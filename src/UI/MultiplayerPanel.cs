@@ -211,6 +211,16 @@ namespace RavenfieldVR.UI
                 string ping = p.Id == session.LocalId ? "you" : p.Ping >= 0 ? (p.Ping < 0.01f ? "<10 ms" : $"{(int)(p.Ping * 100f) * 10} ms") : "..."; // (in the 10 ms steps the row is drawn again by)
                 string shown = Cut(p.Info.Name ?? "", 28); // (a 64-letter name ran under the Kick button)
                 string line = $"{(p.Id == 0 ? "Host   " : "Player ")}{shown}{(p.Info.Vr ? "   VR" : "")}   ({ping})";
+                byte who = p.Id;
+                string mute = NetVoice.Muted.Contains(who) ? "Unmute" : "Mute";
+                Action onMute = () =>
+                {
+                    if (!NetVoice.Muted.Remove(who))
+                    {
+                        NetVoice.Muted.Add(who);
+                    }
+                    Rebuild();
+                };
                 if (session.IsHost && p.Id != session.LocalId)
                 {
                     // The host's Kick, pressed twice (a laser's stray click must not throw a friend out).
@@ -236,7 +246,11 @@ namespace RavenfieldVR.UI
                             _kickArmedAt = Time.unscaledTime;
                             Rebuild(); // (the button reads "Sure?" now)
                         }
-                    });
+                    }, mute, onMute, 130f);
+                }
+                else if (p.Id != session.LocalId)
+                {
+                    ActionRow(line, mute, onMute);
                 }
                 else
                 {

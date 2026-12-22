@@ -1791,6 +1791,7 @@ namespace RavenfieldVR.Setup
                 if (playEntry)
                 {
                     SteamLibraryShortcut.ApplyArt(Log); // (its pictures: written with Steam running, shown after its next start)
+                    _libraryItemOnly = SteamPlayEntry.Unused(SteamPlayEntry.CachePath()) && SteamLibraryShortcut.AnyPresent(); // (as after a change below: the last message named a Play entry this Steam does not have)
                 }
                 return;
             }

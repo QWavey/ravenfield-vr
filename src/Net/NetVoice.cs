@@ -281,6 +281,9 @@ namespace RavenfieldVR.Net
 
         private static readonly Dictionary<byte, float> HeardAt = new Dictionary<byte, float>();
 
+        /// <summary>Players whose voice this PC does not play (the panel's Mute; until they leave).</summary>
+        internal static readonly HashSet<byte> Muted = new HashSet<byte>();
+
         /// <summary>Whether a player's voice came in this last moment (his name tag says so).</summary>
         internal static bool Talking(byte player) => HeardAt.Count > 0 && HeardAt.TryGetValue(player, out float at) && Time.unscaledTime - at < 0.4f;
 
@@ -302,6 +305,10 @@ namespace RavenfieldVR.Net
             {
                 return; // (a late frame from one who left: it made his voice again, never forgotten, for the next to take his number; voice scout)
             }
+            if (Muted.Contains(sender))
+            {
+                return; // (muted by this player: nothing played, no talking tag)
+            }
             HeardAt[sender] = Time.unscaledTime; // (only for voice played: with voice chat off or a broken frame the tag said "talking"; scout)
             if (!Voices.TryGetValue(sender, out Voice v))
             {
@@ -313,6 +320,7 @@ namespace RavenfieldVR.Net
 
         internal static void Forget(byte player)
         {
+            Muted.Remove(player); // (his number may be the next newcomer's)
             if (Voices.TryGetValue(player, out Voice v))
             {
                 v.Destroy();

@@ -4,6 +4,8 @@
 
 The PC was reset; the project lives in Documents/Laptop_Backup_2026-12/projects/3_Games/ravenfield-vr and is linked from Downloads/NewApps. The game is a fresh install (build 27380233) without BepInEx or the mod. Tasks 487 holds the run: per-gun physics table, cartridges, native-feel round 1. Swarm scripts and their results: .claude/swarm (read.py, adopt.py, seen.py list findings; apply.py and sub.py apply exact edits). Nothing of it has been tried in the headset.
 
+1.20.17 is this run. To feel first in the headset: the weight of light and heavy guns (a PPK, an M4, a PKM, a bullpup), a machine gun in the free hand, the last shot's slide, opening a double barrel and a revolver, a butt stroke's sound, a landing from a roof, a jump off a ledge, "More settings" on the panel, the panels' font. For two PCs (both on 1.20.17): a magazine thrown to the friend, joining late with guns on the ground, Mute. If the weight feels wrong: Weapons > "Real gun physics" off gives the old kinds back; a single gun is put right in `MANUAL` of tools/export_checks/gun_physics_table.py.
+
 ## 2026-12-15: game update checked (Tasks 486)
 
 Ravenfield's update of 2026-12-14 (Steam build 27380233) breaks nothing in the mod; the user played 1.20.14 on it that evening without a mod error. 1.20.16 PACKAGED, not installed: 1.20.15 plus a multiplayer check that tells game updates apart (the game's own build number stayed at 20). Both PCs need the same mod version.

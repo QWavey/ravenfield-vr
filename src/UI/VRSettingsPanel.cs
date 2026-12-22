@@ -531,6 +531,8 @@ namespace RavenfieldVR.UI
             MakeButton(row, "Mod keys", 310f, 140f, () =>
             {
                 Close(); // in its place, not half over it
+                UISystem.Instance?.SandboxPanel.Close(); // (one panel at a time, as its own button has it)
+                UISystem.Instance?.MultiplayerPanel.Close();
                 UISystem.Instance?.ModKeys.Open();
             }, out _);
             MakeButton(row, "Multiplayer", 754f, 170f, () =>

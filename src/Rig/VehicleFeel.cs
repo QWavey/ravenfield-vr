@@ -98,11 +98,7 @@ namespace RavenfieldVR.Rig
             Vehicle v = actor != null && !actor.dead && actor.IsSeated() && actor.seat != null ? actor.seat.vehicle : null;
             Smooth(v);
             Readout(rig, actor, v);
-            if (v == null && _sat != null && _sat.dead && actor != null && !actor.dead && rig != null)
-            {
-                Rumble(rig, 0.25f, 60f, 0.9f); // (thrown out of a wreck alive: the hardest blow of the fight was not felt, the hit's own pulse asks for a seat)
-            }
-            _sat = v;
+
             if (v == null || v.dead || v.isTurret || GameManager.IsPaused() || GameContext.GameMenuOpen || rig == null) // (nor in the scoreboard, loadout or squad map: the hum buzzed on; vehicle scout)
             {
                 _of = null;
@@ -190,8 +186,6 @@ namespace RavenfieldVR.Rig
             Rumble(rig, 0.06f + 0.1f * strength, 60f + 60f * strength, 0.25f + 0.6f * strength);
         }
 
-        /// <summary>The vehicle he sat in a frame ago.</summary>
-        private static Vehicle _sat;
 
         /// <summary>The seat's own gun fired by the player (a helicopter's rockets, a tank's cannon): a thump by its kick in the hands.</summary>
         internal static void OnSeatShot(Weapon w)

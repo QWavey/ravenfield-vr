@@ -103,7 +103,7 @@ namespace RavenfieldVR.UI
         {
             VRHand off = _rig.Off; // the free hand's wrist (the gesture's hand)
             Actor actor = GameContext.PlayerActor;
-            bool alive = off.Tracked && actor != null && !actor.dead && !GameContext.GameMenuOpen;
+            bool alive = off.Tracked && actor != null && !actor.dead && !GameContext.GameMenuOpen && !GameManager.gameOver; // (the match's end: the game hides its HUD then, and so does the wrist)
             if (alive)
             {
                 // The ring fills where the display will appear, facing the eyes.

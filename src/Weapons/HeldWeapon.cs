@@ -1068,6 +1068,11 @@ namespace RavenfieldVR.Weapons
 
         internal static void Inertia(WeaponRigData d, Weapon w, out float omega, out float lever)
         {
+            if (d.Action == ActionType.Melee || d.Action == ActionType.Throwable)
+            {
+                omega = 0f; lever = 0f;
+                return;
+            }
             if (Feel(d, w, out GunPhysics.Handling own))
             {
                 omega = own.Omega; lever = own.Lever; // (this gun's own weight and balance; the kinds below with the setting off)
@@ -1143,6 +1148,11 @@ namespace RavenfieldVR.Weapons
         /// </summary>
         internal static void Handling(WeaponRigData d, Weapon w, out float oneHandRecoil, out float sag, out float follow)
         {
+            if (d.Action == ActionType.Melee || d.Action == ActionType.Throwable)
+            {
+                oneHandRecoil = 1f; sag = 0f; follow = 60f; // (a knife or a grenade is in the hand: by its length it drooped and trailed as a submachine gun)
+                return;
+            }
             if (Feel(d, w, out GunPhysics.Handling own))
             {
                 oneHandRecoil = own.OneHand; sag = own.Sag; follow = own.Follow; // (this gun's own; the kinds below with the setting off)

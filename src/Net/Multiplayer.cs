@@ -227,6 +227,10 @@ namespace RavenfieldVR.Net
             _busy = false;
             _request++;
             HostLines = new string[0];
+            if (status == "The host left." || status == "The host ended the game.")
+            {
+                UI.UISystem.Instance?.Notice?.Show(status, 6f);
+            }
             Say(status);
         }
 
@@ -609,7 +613,7 @@ namespace RavenfieldVR.Net
             string name = SteamLobbies.FriendName(from);
             Invitations.Insert(0, new Invitation { From = from, Lobby = lobby, Name = name, At = Time.unscaledTime });
             // (In the headset: the wrist/settings footer's Multiplayer opens the panel, its top row joins.)
-            UI.UISystem.Instance?.Notice?.Show($"{name} invited you to a game. Multiplayer, top row: Join.", 10f);
+            UI.UISystem.Instance?.Notice?.Show($"{name} invited you to a game. Multiplayer, top row: Join.", 20f); // (time to finish what is going on; the panel keeps it for ten minutes)
             Log.Info($"Multiplayer: invitation from {name} into lobby {lobby}.");
             Changed?.Invoke();
         }

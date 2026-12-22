@@ -621,7 +621,7 @@ namespace RavenfieldVR.Weapons
                         continue;
                     }
                     prop.FollowHand();
-                    if (!h.GrabHeld && !StowAtPouch(h, prop))
+                    if (!h.GrabHeld && h.Tracked && !StowAtPouch(h, prop)) // (out of view: the hand keeps it as the gun's grip does, a tracking gap is no let-go)
                     {
                         prop.Drop(h.ThrowVelocity(), h.AngularVelocity);
                     }
@@ -946,15 +946,10 @@ namespace RavenfieldVR.Weapons
                     _overheatLogged = w;
                     Log.InfoOnce("overheated:" + w.name, $"{w.name}: trigger pulled while overheated.");
                 }
-                if (Time.unscaledTime - _overheatBuzzAt > 1f) // (once a second, as the free hand's: per frame it ran on as a constant buzz while the trigger was held)
-                {
-                    _overheatBuzzAt = Time.unscaledTime;
-                    Rig.Dominant.Haptic(0.01f, 250f, 0.25f);
-                }
+                Rig.Dominant.Haptic(0.01f, 250f, 0.25f); // (at each pull of the trigger)
             }
         }
 
-        private float _overheatBuzzAt = -10f;
 
         /// <summary>The support hand's trigger fired the launcher last frame (for the dry-fire click's edge).</summary>
         private bool _supportFireLast;

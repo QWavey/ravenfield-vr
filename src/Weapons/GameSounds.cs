@@ -439,8 +439,19 @@ namespace RavenfieldVR.Weapons
         private const float HeardWithin = 12f;
 
         /// <summary>The clack's pitch on something hard (a gun lower than a grenade).</summary>
-        internal float Pitch = 0.72f;
+        internal float Pitch = GunPitch;
+        private const float GunPitch = 0.72f;
         private float _last = -1f;
+
+        private void Start()
+        {
+            // (A gun by its weight: a pistol knocks brighter than a rifle, a machine gun duller.)
+            Rigidbody body = GetComponent<Rigidbody>();
+            if (body != null && Mathf.Approximately(Pitch, GunPitch))
+            {
+                Pitch = Mathf.Clamp(GunPitch * Mathf.Pow(GunPhysics.RifleMass / Mathf.Max(0.3f, body.mass), 0.2f), 0.6f, 0.98f);
+            }
+        }
 
         private void OnCollisionEnter(Collision c)
         {

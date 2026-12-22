@@ -212,6 +212,7 @@ namespace RavenfieldVR.UI
                     Rebuild(force: true);
                     return;
                 }
+                CanvasManager.ScanNow(); // a HUD the mutator opens on this key is converted before it is drawn, not at the next 1 s scan
                 ScriptKeys.Tap(target.Key, target.Script);
             }, out _);
         }
