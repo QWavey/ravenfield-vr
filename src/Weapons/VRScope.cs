@@ -727,6 +727,7 @@ namespace RavenfieldVR.Weapons
                 _noShadows.enabled = noShadows;
             }
             _lensMaterial.color = new Color(brightness, brightness, brightness, 1f);
+            _reticleMaterial.color = _lensMaterial.color; // (the reticle is part of the picture: it dims with it, not an overlay on the glass)
         }
 
         /// <summary>The eye nearer the sight line through <paramref name="eyePoint"/> (the headset's own eye distance, 64 mm if unknown).</summary>

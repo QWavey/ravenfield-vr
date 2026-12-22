@@ -1256,7 +1256,7 @@ namespace RavenfieldVR.Weapons
                 }
                 int layer = c.gameObject.layer;
                 float along = Vector3.Dot(h.point - ray.origin, onto) / onto2;
-                if (along < 0f || along > 1f || Hitbox.IsHitboxLayer(layer) || layer == VehicleLayer || layer == 18 || !BlocksBlow(c))
+                if (along < 0f || along > 1f || Hitbox.IsHitboxLayer(layer) || layer == VehicleLayer || layer == FirstPersonLayer || !BlocksBlow(c))
                 {
                     continue; // (as the game's cast: hitboxes and vehicles are not walls, layer 18 is nothing to it)
                 }

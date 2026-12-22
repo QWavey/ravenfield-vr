@@ -236,7 +236,7 @@ namespace RavenfieldVR.Weapons
             ScriptKeys.Tap(key.Key, key.Script);
             Flips++;
             off.Haptic(0.03f, 160f, 0.55f);
-            WeaponSystem.Instance?.Sounds?.Play(MechSound.Selector, off.Palm.position, 0.35f); // (its catch: it flipped without a sound)
+            _held.Sounds.Play(MechSound.Selector, off.Palm.position, 0.35f); // the gun's own click, as the selector and the laser's switch (a flip made no sound before)
         }
 
         /// <summary>Autotest: the taps made by the hand since the gun was drawn.</summary>

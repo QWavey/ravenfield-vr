@@ -39,6 +39,9 @@ namespace RavenfieldVR.UI
             public CanvasGroup Group;
             public int GroupFrame = -1000;
             public RigidPose LocalPose; // relative to the rig root
+            /// <summary>Where it was when it was called back in front, and since when it is on its way round (-1: it is not).</summary>
+            public RigidPose GlideFrom;
+            public float GlideSince = -1f;
             public float NextRoleCheck;
             /// <summary>Parts of an open menu kept at no depth inside it every frame (its nested pages, anything set deep).</summary>
             public readonly List<Transform> Flat = new List<Transform>();
@@ -584,7 +587,7 @@ namespace RavenfieldVR.UI
                     {
                         PlaceMenu(t);
                     }
-                    RigidPose world = RigidPose.Of(_rig.Root).Multiply(t.LocalPose);
+                    RigidPose world = RigidPose.Of(_rig.Root).Multiply(t.GlideSince >= 0f ? Glide(t) : t.LocalPose);
                     world.ApplyTo(t.Rect);
                     SetScale(t.Rect, Vector3.one * (VRConfig.MenuWidth.Value / Mathf.Max(1f, t.Size.x)));
                 }
@@ -645,6 +648,28 @@ namespace RavenfieldVR.UI
             t.Placed = true;
         }
 
+        private const float GlideSeconds = 0.35f;
+
+        /// <summary>
+        /// A called-back menu on its way (rig space): round the head at its own distance, not through it. It jumped there in one frame, which
+        /// read as a menu lost and another one opened.
+        /// </summary>
+        private RigidPose Glide(Tracked t)
+        {
+            float k = (Time.unscaledTime - t.GlideSince) / GlideSeconds;
+            if (k >= 1f)
+            {
+                t.GlideSince = -1f;
+                return t.LocalPose;
+            }
+            k = k * k * (3f - 2f * k);
+            Vector3 head = _rig.Root.InverseTransformPoint(_rig.Head.position), from = t.GlideFrom.position - head, to = t.LocalPose.position - head;
+            float turn = Vector3.SignedAngle(new Vector3(from.x, 0f, from.z), new Vector3(to.x, 0f, to.z), Vector3.up);
+            Quaternion part = Quaternion.AngleAxis(turn * k, Vector3.up), rest = Quaternion.AngleAxis(turn * (k - 1f), Vector3.up);
+            // (Both ends carried round to the same heading, so they meet: only distance, height and tilt are left to blend.)
+            return new RigidPose(head + Vector3.Lerp(part * from, rest * to, k), Quaternion.Slerp(part * t.GlideFrom.rotation, rest * t.LocalPose.rotation, k));
+        }
+
         /// <summary>A menu left behind (turned away for two seconds) comes back in front of you.</summary>
         private void KeepMenusInView(Transform head)
         {
@@ -669,6 +694,14 @@ namespace RavenfieldVR.UI
             else if (Time.unscaledTime - _menuAwaySince > 2f)
             {
                 _menuAwaySince = -1f;
+                foreach (Tracked t in _tracked.Values)
+                {
+                    if (t.Role == CanvasRole.Menu && t.Placed && t.Visible)
+                    {
+                        t.GlideFrom = t.LocalPose;
+                        t.GlideSince = Time.unscaledTime;
+                    }
+                }
                 RecenterMenus();
             }
         }

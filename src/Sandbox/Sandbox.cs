@@ -223,7 +223,7 @@ namespace RavenfieldVR.Sandbox
             Quiet = quiet;
             if (!quiet || ActorManager.instance == null)
             {
-                return quiet ? "quiet" : "the match's soldiers come back with the next wave";
+                return quiet ? "The battlefield is quiet: none of the match's soldiers come." : "The match's soldiers come back with the next wave.";
             }
             int taken = 0;
             foreach (Actor a in ActorManager.instance.actors.ToArray())
@@ -238,7 +238,7 @@ namespace RavenfieldVR.Sandbox
                     taken++;
                 }
             }
-            return $"quiet: {taken} soldier(s) taken off the field";
+            return $"Quiet battlefield: {taken} soldier(s) taken off the field.";
         }
 
         /// <summary>Where a spawn goes when the tool points at <paramref name="point"/>: the ground there, or under it when it is a wall.</summary>
@@ -465,7 +465,7 @@ namespace RavenfieldVR.Sandbox
                            || type == VehicleSpawner.VehicleSpawnType.AttackPlane || type == VehicleSpawner.VehicleSpawnType.BomberPlane;
                 if (VehicleSpawner.RollPrefab(team, type, RarityTier.Common, RarityTierFallback.LowerThenHigher, true) == null)
                 {
-                    problem = $"this match has no {type} for that side";
+                    problem = $"this match has no {SandboxPanel.VehicleName(type)} for that side";
                     return null;
                 }
                 Vehicle v = VehicleSpawner.SpawnVehicleAt(at + Vector3.up * (air ? 1.5f : 1f), Quaternion.LookRotation(facing, Vector3.up), team, type,

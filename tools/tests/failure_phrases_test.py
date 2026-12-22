@@ -15,7 +15,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 
 # Files whose capitals are labels or names, not check results: the gun's counter (AmmoState), magazine-line and donor tables,
 # setting descriptions, the squad UI's labels, the fire-mode flash.
-LABEL_FILES = {'src/Weapons/AmmoState.cs', 'src/Weapons/MagLineTable.cs', 'src/Weapons/SoundDonors.cs', 'src/Core/VRConfig.cs',
+LABEL_FILES = {'src/Weapons/AmmoState.cs', 'src/Weapons/MagLineTable.cs', 'src/Weapons/GunPhysicsTable.cs', 'src/Weapons/SoundDonors.cs', 'src/Core/VRConfig.cs',
                'src/UI/SquadPointing.cs', 'src/Weapons/WeaponSystem.cs'}
 # Phrases that are no failure, or a failure the code raises itself with Problem(...) next to it.
 NOT_BY_PATTERN = {

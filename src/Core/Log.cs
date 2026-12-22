@@ -35,20 +35,6 @@ namespace RavenfieldVR.Core
             ExceptionLogged?.Invoke(context, e);
         }
 
-        /// <summary>Where an exception was thrown: its stack's top frame, the method without its arguments.</summary>
-        private static string TopFrame(Exception e)
-        {
-            string trace = e.StackTrace;
-            if (string.IsNullOrEmpty(trace))
-            {
-                return "";
-            }
-            int end = trace.IndexOf('\n');
-            string first = (end >= 0 ? trace.Substring(0, end) : trace).Trim();
-            int paren = first.IndexOf('(');
-            return paren > 0 ? first.Substring(0, paren) : first;
-        }
-
         /// <summary>Logs an exception the first time it is seen in <paramref name="context"/> (same type and message).</summary>
         public static void ExceptionOnce(string context, Exception e)
         {
@@ -57,7 +43,8 @@ namespace RavenfieldVR.Core
             // never emptied; util scout, 2026-11-25. The first one's message is still logged.)
             // (And where it was thrown, its top frame: a second, different fault of the same type in the same guarded step was never said,
             // the log naming the first; error scout, 2026-12-01. The frame is a place, not a per-frame value: the set stays small.)
-            string key = "guard:" + context + ":" + e.GetType().Name + ":" + TopFrame(e);
+            // (The thrower from TargetSite, not the formatted stack trace: that string was built on every repeat of a guard that throws each frame.)
+            string key = "guard:" + context + ":" + e.GetType().Name + ":" + (e.TargetSite != null ? e.TargetSite.DeclaringType?.Name + "." + e.TargetSite.Name : "");
             lock (Once)
             {
                 first = Once.Count < 4096 && Once.Add(key); // (capped: keys with names off the wire grew it for good; log scout)

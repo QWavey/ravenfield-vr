@@ -232,6 +232,7 @@ namespace RavenfieldVR.Weapons
                 {
                     Ammo.MagLoose = false;
                     GameSounds.PlayPart(Data, MechSound.MagIn, SeatPose.position, 0.6f, 0.4f, 0.6f);
+                    Net.NetAvatar.OnMechSound(MechSound.MagIn, SeatPose.position, 0.6f); // (told to the other PCs too: the palm tap home was silent there)
                     off.Haptic(0.04f, 110f, 0.7f);
                     _held.Nudge(SeatPose.TransformDirection(-Data.MagEjectAxis.normalized) * 0.08f);
                 }
@@ -1244,7 +1245,7 @@ namespace RavenfieldVR.Weapons
                 if (prop.RailDepth > latch)
                 {
                     float pushSpeed = Vector3.Dot(off.BodyGestureVelocity() - _sys.Rig.Dominant.BodyGestureVelocity(), SeatPose.TransformDirection(prop.InsertDirLocal));
-                    // (Held below 0.25 m/s once it holds, let through above 0.35: at one line of 0.3 a push near it went through and
+                    // (Held below 0.25 m/s on first contact and below 0.35 m/s once it holds, let through above that: at one line of 0.3 a push near it went through and
                     // was held again frame by frame, the magazine jumping the last 8 mm in and out; scout, 2026-11-11.)
                     if (pushSpeed < (_atDetent ? DetentSpeed + 0.05f : DetentSpeed - 0.05f) && along - prop.RailLength < DetentPush)
                     {

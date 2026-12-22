@@ -76,7 +76,7 @@ namespace RavenfieldVR.UI
             Stretch(MakeText(title, "Ravenfield VR", 40, FontStyle.Bold, TextColor, TextAnchor.MiddleLeft).rectTransform, 34f, 0f);
             if (!advanced)
             {
-                Stretch(MakeText(title, "More: ShowAdvanced in the config file", 18, FontStyle.Normal, MutedText, TextAnchor.MiddleRight).rectTransform, 34f, 34f);
+                Stretch(MakeText(title, "Advanced tabs: ShowAdvanced in the config file", 18, FontStyle.Normal, MutedText, TextAnchor.MiddleRight).rectTransform, 34f, 34f);
             }
             RectTransform tabBar = Row(RowHeight);
             float top = _height + 10f;
@@ -178,6 +178,7 @@ namespace RavenfieldVR.UI
             TogglePair("Long guns on back", VRConfig.ShowLongHolsters, "Arm fatigue", VRConfig.ArmFatigue);
             // (Barrel ticks were on the file only; the heartbeat in the hand is new: wave 54.)
             TogglePair("Barrel ticks", VRConfig.BarrelTicks, "Heartbeat in hand", VRConfig.HeartbeatInHand);
+            TogglePair("Weapon weight", VRConfig.WeaponWeight, "Real gun physics", VRConfig.RealGunPhysics);
             Stepper("Gun pitch", () => $"{VRConfig.GunPitchTrim.Value:+0.#;-0.#;0}°", d => VRConfig.GunPitchTrim.Value = Mathf.Clamp(VRConfig.GunPitchTrim.Value + d * 2.5f, -45f, 45f));
             Stepper("Recoil", () => $"{VRConfig.RecoilStrength.Value * 100f:0}%", d => VRConfig.RecoilStrength.Value = Mathf.Clamp(Mathf.Round((VRConfig.RecoilStrength.Value + d * 0.25f) * 100f) / 100f, 0f, 3f));
         }
@@ -187,15 +188,15 @@ namespace RavenfieldVR.UI
             Choice("Graphics", VRConfig.Graphics, new[] { GraphicsPreset.Low, GraphicsPreset.Medium, GraphicsPreset.High, GraphicsPreset.Ultra, GraphicsPreset.Game },
                 new[] { "Low", "Medium", "High", "Ultra", "Game" });
             Stepper("Render scale", () => $"{VRConfig.RenderScale.Value * 100f:0}%", d => VRConfig.RenderScale.Value = Mathf.Clamp(Mathf.Round((VRConfig.RenderScale.Value + d * 0.1f) * 100f) / 100f, 0.5f, 2f)); // (rounded: added up, 1.2000001 went into the config)
-            Choice("Hold the frame rate (not with Game)", VRConfig.HoldFrameRate, new[] { false, true }, new[] { "Off", "Lower if slow" });
+            Choice("Hold the frame rate (not with Game)", VRConfig.HoldFrameRate, new[] { true, false }, new[] { "Lower if slow", "Off" });
             Greyed(_lastRow, () => VRConfig.Graphics.Value == GraphicsPreset.Game); // (Game has no profile to lower: the row did nothing and looked live; scout)
             Choice("Sharper tank cabin", VRConfig.SharperCabin, new[] { true, false }, new[] { "When there is room", "Off" });
             // (A safety setting: on this page whatever else is hidden.)
-            Choice("Reduce flashing", VRConfig.ReduceFlashing, new[] { false, true }, new[] { "Off", "On" });
+            Choice("Reduce flashing", VRConfig.ReduceFlashing, new[] { true, false }, new[] { "On", "Off" });
             // Voice between the players of a shared match (off by default: the user and his friend talk on Discord), and the microphone.
-            Choice("Voice chat (multiplayer)", VRConfig.VoiceChat, new[] { false, true }, new[] { "Off", "On" });
+            Choice("Voice chat (multiplayer)", VRConfig.VoiceChat, new[] { true, false }, new[] { "On", "Off" });
             Choice("Your name to the enemy team", VRConfig.HideNameFromEnemies, new[] { true, false }, new[] { "Hidden", "Shown" });
-            Choice("Your voice to the enemy team", VRConfig.VoiceToEnemies, new[] { false, true }, new[] { "Off", "On" });
+            Choice("Your voice to the enemy team", VRConfig.VoiceToEnemies, new[] { true, false }, new[] { "On", "Off" });
             Stepper("Microphone", MicrophoneName, d =>
             {
                 string[] devices = Net.NetVoice.Devices(fresh: true);
@@ -241,7 +242,7 @@ namespace RavenfieldVR.UI
             Stepper("Grab reach", () => $"{VRConfig.GrabRadius.Value * 100f:0} cm", d => VRConfig.GrabRadius.Value = Mathf.Clamp(Mathf.Round((VRConfig.GrabRadius.Value + d * 0.01f) * 100f) / 100f, 0.03f, 0.25f));
             Stepper("Throw strength", () => $"{VRConfig.ThrowVelocityMultiplier.Value:0.0}×",
                 d => VRConfig.ThrowVelocityMultiplier.Value = Mathf.Clamp(Mathf.Round((VRConfig.ThrowVelocityMultiplier.Value + d * 0.1f) * 10f) / 10f, 0.5f, 4f));
-            TogglePair("Spawn empty-handed", VRConfig.SpawnEmptyHanded, "Level vehicle horizon", VRConfig.SmoothVehicleHorizon);
+            TogglePair("Spawn empty-handed", VRConfig.SpawnEmptyHanded, "Level vehicle horizon", VRConfig.LevelHorizonInVehicles);
         }
 
         private void BuildGear()
@@ -279,12 +280,12 @@ namespace RavenfieldVR.UI
         private void BuildSpeed()
         {
             // (Read each frame: it comes and goes live. The goggles draw it anyway while they are on.)
-            Choice("The game's colours and bloom", VRConfig.PostProcessing, new[] { false, true }, new[] { "Off", "On" });
-            Choice("Game cameras into 1 px", VRConfig.GameCamerasOnePixel, new[] { false, true }, new[] { "Off", "On" });
-            Choice("Scope lens every other frame", VRConfig.ScopeHalfRate, new[] { false, true }, new[] { "Off", "On" });
-            Choice("Small objects without shadows", VRConfig.SmallObjectsNoShadows, new[] { false, true }, new[] { "Off", "On" });
-            Choice("Tiny distant objects hidden", VRConfig.HideTinyDistantObjects, new[] { false, true }, new[] { "Off", "On" });
-            Choice("Repeated objects instanced", VRConfig.InstanceRepeatedObjects, new[] { false, true }, new[] { "Off", "On" });
+            Choice("The game's colours and bloom", VRConfig.PostProcessing, new[] { true, false }, new[] { "On", "Off" });
+            Choice("Game cameras into 1 px", VRConfig.GameCamerasOnePixel, new[] { true, false }, new[] { "On", "Off" });
+            Choice("Scope lens every other frame", VRConfig.ScopeHalfRate, new[] { true, false }, new[] { "On", "Off" });
+            Choice("Small objects without shadows", VRConfig.SmallObjectsNoShadows, new[] { true, false }, new[] { "On", "Off" });
+            Choice("Tiny distant objects hidden", VRConfig.HideTinyDistantObjects, new[] { true, false }, new[] { "On", "Off" });
+            Choice("Repeated objects instanced", VRConfig.InstanceRepeatedObjects, new[] { true, false }, new[] { "On", "Off" });
             Stepper("Garbage collection slice", () => $"{VRConfig.GcSliceMs.Value:0.0} ms",
                 d => VRConfig.GcSliceMs.Value = Mathf.Clamp(Mathf.Round((VRConfig.GcSliceMs.Value + d * 0.5f) * 2f) / 2f, 0.5f, 3f));
         }
@@ -480,6 +481,12 @@ namespace RavenfieldVR.UI
             vr.pivot = new Vector2(1f, 0.5f);
             vr.anchoredPosition = new Vector2(-98f, 0f);
             vr.sizeDelta = new Vector2(130f, RowHeight);
+            // (A long value shrinks to its place between the buttons: "off (Turning above)" ran over both.)
+            v.horizontalOverflow = HorizontalWrapMode.Wrap;
+            v.verticalOverflow = VerticalWrapMode.Truncate;
+            v.resizeTextForBestFit = true;
+            v.resizeTextMinSize = 12;
+            v.resizeTextMaxSize = 22;
             MakeButton(row, "−", 236f, 56f, () => step(-1), out _);
             AddRefresher(() => v.text = value());
         }

@@ -469,10 +469,14 @@ namespace RavenfieldVR.Weapons
             lying.Palmed = true;
             palm.Add(lying);
             FollowPalm(h, front);
-            sys.Sounds.Play(MechSound.ShellIn, h.Palm.position, 0.3f);
+            TakeSound(sys, lying, h);
             h.Haptic(0.015f, 170f, 0.3f);
             return true;
         }
+
+        /// <summary>A case, round or shell taken up: a shell's own sound, a cartridge's small ring by its size (a 9 mm case sounded like a shotgun's shell).</summary>
+        private static void TakeSound(WeaponSystem sys, Casings.Case c, VRHand hand) =>
+            sys?.Sounds?.Play(c.Shell ? MechSound.ShellIn : MechSound.Casing, hand.Palm.position, 0.3f, pitch: c.Sound != null ? c.Sound.Ring : 1f);
 
         /// <summary>
         /// The palmed rounds behind the one in the fingers: each a round's width further into the hand (toward the palm's middle, across
@@ -659,7 +663,7 @@ namespace RavenfieldVR.Weapons
                 return false;
             }
             Hold(hand, lying);
-            WeaponSystem.Instance?.Sounds?.Play(MechSound.ShellIn, hand.Palm.position, 0.3f);
+            TakeSound(WeaponSystem.Instance, lying, hand);
             hand.Haptic(0.015f, 170f, 0.3f);
             return true;
         }

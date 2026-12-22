@@ -146,7 +146,7 @@ namespace RavenfieldVR.Net
             {
                 if (ReferenceEquals(Session, session))
                 {
-                    End(reason == "left" ? "Not in a game." : "The game ended: " + reason + ".");
+                    End(reason == "left" ? "Not in a game." : reason == "the host ended the game" ? "The host ended the game." : "The game ended: " + reason + ".");
                     // The line to the host lost (not a kick, not his game closed): joined again by itself, three tries 4 s apart. A
                     // dropout of a few seconds ended the game for good, and the joined player had to find it again in the list.
                     if (!session.IsHost && reason != null && (reason.Contains("lost") || reason.Contains("timed out") || _rejoinTries > 0 && reason.Contains("no answer"))
@@ -609,7 +609,7 @@ namespace RavenfieldVR.Net
             string name = SteamLobbies.FriendName(from);
             Invitations.Insert(0, new Invitation { From = from, Lobby = lobby, Name = name, At = Time.unscaledTime });
             // (In the headset: the wrist/settings footer's Multiplayer opens the panel, its top row joins.)
-            UI.UISystem.Instance?.Notice?.Show($"{name} invites you to play. Open Multiplayer (VR settings) and press Join at the top.", 10f);
+            UI.UISystem.Instance?.Notice?.Show($"{name} invited you to a game. Multiplayer, top row: Join.", 10f);
             Log.Info($"Multiplayer: invitation from {name} into lobby {lobby}.");
             Changed?.Invoke();
         }
@@ -657,7 +657,7 @@ namespace RavenfieldVR.Net
             {
                 InvitedFriends.Add(friend);
             }
-            Say(sent ? $"Invitation sent to {name}: his game shows it (his Steam too)." : $"The invitation to {name} could not be sent.");
+            Say(sent ? $"Invitation sent to {name}. It shows in their game and on their Steam." : $"The invitation to {name} could not be sent.");
         }
 
         /// <summary>What the host is choosing, as his game told it (for a player who joined: he follows, he does not choose).</summary>

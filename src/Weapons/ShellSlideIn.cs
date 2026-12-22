@@ -18,15 +18,13 @@ namespace RavenfieldVR.Weapons
         private bool _turns;
 
         /// <summary>
-        /// Stays where it slid to (the last shell loaded, its base in the loading port, as a real tube shows it) until it is pushed on
-        /// (<see cref="PushOn"/>: the next shell going in) or taken (<see cref="Take"/>: the gun feeds it); the user, 2026-11-28: "i dont
-        /// see the shell when putting in, cant we ... push the 2nd one in but the 2nd one inside the gun disappears then".
+        /// Slides the whole way in and goes (1.19.54: a parked copy stood out of the gun and looked stuck). A shell still on its way when the
+        /// next one goes in is pushed on (<see cref="PushOn"/>); one the gun feeds is taken (<see cref="Take"/>).
         /// </summary>
-        private bool _parks;
         private Vector3 _way;
 
-        /// <summary>A drawn copy of <paramref name="shell"/> slid <paramref name="distance"/> on along <paramref name="insertWorld"/> into <paramref name="gun"/>; with <paramref name="park"/> it stays there.</summary>
-        internal static ShellSlideIn Start(GameObject shell, Transform gun, Vector3 insertWorld, float distance, bool park = false, float seconds = Seconds)
+        /// <summary>A drawn copy of <paramref name="shell"/> slid <paramref name="distance"/> on along <paramref name="insertWorld"/> into <paramref name="gun"/>.</summary>
+        internal static ShellSlideIn Start(GameObject shell, Transform gun, Vector3 insertWorld, float distance, float seconds = Seconds)
         {
             if (shell == null || gun == null || distance <= 0.002f)
             {
@@ -35,7 +33,6 @@ namespace RavenfieldVR.Weapons
             ShellSlideIn slide = DrawnCopy(shell, gun);
             slide._way = gun.InverseTransformVector(insertWorld.normalized);
             slide._to = slide._from + slide._way * distance;
-            slide._parks = park;
             slide._seconds = Mathf.Max(seconds, 0.01f);
             return slide != null && slide.gameObject != null && slide.gameObject.activeInHierarchy ? slide : null;
         }
@@ -52,7 +49,6 @@ namespace RavenfieldVR.Weapons
             _t = 0f;
             _seconds = Seconds * 1.5f;
             _turns = false;
-            _parks = false;
         }
 
         /// <summary>A parked shell fed out of the tube (the gun worked): gone at once.</summary>
@@ -130,7 +126,7 @@ namespace RavenfieldVR.Weapons
             {
                 transform.localRotation = Quaternion.Slerp(_fromTurn, _toTurn, eased); // (the same ease as the slide: it settles with it; Tasks 430)
             }
-            if (u >= 1f && !_parks)
+            if (u >= 1f)
             {
                 Destroy(gameObject);
             }

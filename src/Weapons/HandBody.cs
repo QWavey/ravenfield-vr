@@ -348,7 +348,7 @@ namespace RavenfieldVR.Weapons
         {
             if (BodyGrab.IsHeldBone(c.rigidbody))
             {
-                _pressUntil = Time.time + Mathf.Max(0.1f, Time.fixedDeltaTime * 3f);
+                _pressUntil = Time.time + Mathf.Max(0.12f, Time.fixedDeltaTime * 3f);
             }
         }
 

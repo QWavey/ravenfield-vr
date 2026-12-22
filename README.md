@@ -94,7 +94,7 @@ A fresh magazine pushed hard into the base of the seated one knocks the old one 
 
 A slide or bolt eased back part way shows the round in the chamber. The gun is stopped by walls and can rest on a sandbag. A stock in your shoulder takes part of the kick.
 
-Prefer the game's own reloads? Set "Reloading: Assisted" and B plays the normal reload.
+Prefer the game's own reloads? Set `ReloadMode` to `Assisted` (in the `Weapons` section of the config) and B plays the normal reload.
 
 ## Soldiers
 
@@ -169,6 +169,7 @@ Everything is in `Ravenfield/BepInEx/config/com.qwavey.ravenfieldvr.cfg`, and mo
 | `ChamberByHand` | on | A single round into the open chamber by hand |
 | `TwoHandRecoilReduction` | 0.4 | How much a second hand tames recoil |
 | `WeaponWeight` / `ArmFatigue` | on / on | Long guns held one-handed droop and tire the arm |
+| `RealGunPhysics` | on | Each gun hangs, swings and kicks by its real weight and cartridge |
 | `SlowMotionHands` | Normal | Normal: your hands keep your speed. Slowed: they slow with the world |
 | `GrenadePins` | on | Off: every throw is live |
 | `BeltByHand` | on | Off: the belt lays itself when the cover closes |

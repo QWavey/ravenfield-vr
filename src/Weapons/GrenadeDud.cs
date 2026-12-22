@@ -336,7 +336,12 @@ namespace RavenfieldVR.Weapons
 
         private void Expire()
         {
-            if (!Refund(LocalPlayer.actor))
+            Vector3 at = _go != null ? _go.transform.position : Vector3.zero;
+            if (Refund(LocalPlayer.actor))
+            {
+                WeaponSystem.Instance?.Sounds.Play(MechSound.Pouch, at, 0.25f); // (a dud that times out goes back in the pouch with the game's click, quieter than a hand pickup)
+            }
+            else
             {
                 Destroy();
             }

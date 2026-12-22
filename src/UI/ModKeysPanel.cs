@@ -87,12 +87,12 @@ namespace RavenfieldVR.UI
             }
             _height = 24f;
             Label("Mod keys", 36, FontStyle.Bold, UiKit.TextColor, 52f);
-            Label("Keys that weapon and mutator scripts are listening for. Press one to send it to that script.", 19, FontStyle.Normal, UiKit.MutedText, 56f); // (two lines: at 34 the second was cut off)
+            Label("Keys that the weapon and the mutators or mods listen for. Press one to send it to them.", 19, FontStyle.Normal, UiKit.MutedText, 56f); // (two lines: at 34 the second was cut off)
 
             Section(weapon != null ? "This weapon: " + StripTags(weapon.name) : "This weapon");
             if (weaponKeys.Count == 0)
             {
-                Label("No script on this weapon reads a key.", 20, FontStyle.Italic, UiKit.MutedText, 46f);
+                Label("This weapon listens for no key.", 20, FontStyle.Italic, UiKit.MutedText, 46f);
             }
             foreach (ScriptKey k in weaponKeys)
             {
@@ -102,7 +102,7 @@ namespace RavenfieldVR.UI
             Section("Mutators and other mods");
             if (otherKeys.Count == 0)
             {
-                Label("No mutator or mod script reads a key right now.", 20, FontStyle.Italic, UiKit.MutedText, 46f);
+                Label("No mutator or mod listens for a key right now.", 20, FontStyle.Italic, UiKit.MutedText, 46f);
             }
             int shown = 0;
             foreach (ScriptKey k in otherKeys)
@@ -213,7 +213,6 @@ namespace RavenfieldVR.UI
                     return;
                 }
                 ScriptKeys.Tap(target.Key, target.Script);
-                _rig.Hand(VRInput.Dominant).Haptic(0.015f, 180f, 0.35f);
             }, out _);
         }
 

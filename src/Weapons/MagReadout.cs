@@ -74,6 +74,15 @@ namespace RavenfieldVR.Weapons
                 _target = best;
             }
             _alpha = Mathf.MoveTowards(_alpha, best != null ? 1f : 0f, Time.unscaledDeltaTime * (best != null ? 6f : 4f));
+            if (_alpha > 0.001f && _go != null && _go.activeSelf && (_target == null || _target.Go == null))
+            {
+                // Its magazine gone (put away for its age, or with others over the limit): it fades where it was, not cut off in a frame.
+                _color.a = _alpha * 0.95f;
+                _text.color = _color;
+                _plateAlpha = _alpha;
+                _plate.SetAlpha(_alpha);
+                return;
+            }
             if (_alpha <= 0.001f || _target == null || _target.Go == null)
             {
                 if (_go != null && _go.activeSelf)
@@ -112,7 +121,7 @@ namespace RavenfieldVR.Weapons
                 _loggedShown = true;
                 Log.Info($"Magazine readout shown: {label} at {at:F2}, {Vector3.Distance(at, head.position):0.00} m from the eye.");
             }
-            Color c = _target.Rounds > 0 ? new Color(0.95f, 0.96f, 0.9f) : new Color(1f, 0.42f, 0.36f);
+            Color c = _target.Rounds > 0 ? new Color(0.86f, 0.88f, 0.84f) : new Color(1f, 0.42f, 0.36f);
             c.a = _alpha * 0.95f;
             // Each only on a change: set every frame, the text mesh was built again and the plate measured every frame.
             if (c != _color)

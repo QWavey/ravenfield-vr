@@ -58,7 +58,7 @@ namespace RavenfieldVR.UI
             float end = Time.unscaledTime + seconds;
             _until = message == _shown && _until >= 0f ? Mathf.Max(_until, end) : end;
             _shown = message;
-            _text.text = "Ravenfield VR\n" + Wrap(message, 48);
+            _text.text = Wrap(message, 48);
             SetFade(1f);
             _refitFrames = 2; // (laid out only once drawn: fitted this frame and the next)
             _go.SetActive(true);

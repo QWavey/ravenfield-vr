@@ -173,6 +173,13 @@ namespace RavenfieldVR.Weapons
             }
             float travel = slideVec.sqrMagnitude > 0f ? slideVec.magnitude * 1.15f : (d.Handgun ? 0.035f : 0.07f);
             travel = Mathf.Clamp(travel, d.Handgun ? 0.02f : 0.03f, 0.15f);
+            int round = d.Handgun && d.Action == ActionType.SelfLoading ? GunPhysics.RoundOf(d.Key) : -1;
+            if (round >= 0 && travel > Cartridges.All[round].PistolStroke)
+            {
+                // (An animation's slide flies as far as it likes: 6 to 7 cm on the 92s and the FNX-45s, out past the frame and a long pull for the hand.)
+                d.Notes += $"slide stroke {travel * 1000f:0} mm held to its {Cartridges.All[round].Name}'s {Cartridges.All[round].PistolStroke * 1000f:0} mm ";
+                travel = Cartridges.All[round].PistolStroke;
+            }
             Vector3 dir = slideVec.sqrMagnitude > 0f ? slideVec.normalized : -d.AimAxis;
             if (Vector3.Dot(dir, -d.AimAxis) < 0.5f)
             {

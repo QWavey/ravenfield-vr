@@ -28,6 +28,9 @@ namespace RavenfieldVR.Weapons
         /// frame back the motion baselines are re-anchored before anything advances.</summary>
         private bool _wasPaused;
 
+        /// <summary>The 'magazine release does nothing in this mode' line was said for this gun (its message is built only once).</summary>
+        private bool _magReleaseOffSaid;
+
         private bool _racking;
         /// <summary>This stroke's slide is held with the palm on it (else pinched).</summary>
         private bool _rackPalm;
@@ -513,8 +516,9 @@ namespace RavenfieldVR.Weapons
                 DropAlmostSeated(); // (the reload mode switched with one at its latch: it stayed drawn in the well, nothing to take it; scout)
             }
 
-            if (VRInput.GetPressed(DigitalAction.MagRelease, dom.Side) && !Manual)
+            if (VRInput.GetPressed(DigitalAction.MagRelease, dom.Side) && !Manual && !_magReleaseOffSaid)
             {
+                _magReleaseOffSaid = true; // (once: the message's strings were made every frame the button was held)
                 Log.InfoOnce("magrel-off:" + Data.Key, $"Magazine release on {Data.Key}: manual reloading is not active for it (mode {VRConfig.ReloadNow}, action {Data.Action}).");
             }
             if (Manual)
@@ -865,6 +869,11 @@ namespace RavenfieldVR.Weapons
                         if (off.GrabHeld)
                         {
                             off.Haptic(0.08f, 60f, 1f);
+                            _supportOnGuard = false; // (the knock is this let-go's buzz: the next frame's buzz below would cut it short)
+                            if (Data.Cues.ContainsKey(MechSound.HandGrab))
+                            {
+                                _held.Sounds.Play(MechSound.HandGrab, off.Palm.position, 0.4f);
+                            }
                         }
                         _held.SetTwoHanded(false);
                         off.Role = HandRole.Free;

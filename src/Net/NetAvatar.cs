@@ -66,6 +66,8 @@ namespace RavenfieldVR.Net
             /// <summary>The wrists' turns as shown, eased like the palms (the told ones stepped 30 times a second while the palms glided).</summary>
             public Quaternion LeftRotNow = Quaternion.identity, RightRotNow = Quaternion.identity;
             public bool Eased;
+            /// <summary>The frame the places were last eased (BeforeIk may run more than once a frame: the easing is once).</summary>
+            public int EasedFrame = -10;
             public Transform TargetL, TargetR;
 
             /// <summary>The gun model being moved, and where it sat in the soldier's hand before (given back when no pose is told).</summary>
@@ -978,7 +980,9 @@ namespace RavenfieldVR.Net
                 p.TargetL = new GameObject("RavenfieldVR Net Hand L").transform;
                 p.TargetR = new GameObject("RavenfieldVR Net Hand R").transform;
             }
-            float ease = 1f - Mathf.Exp(-25f * Time.deltaTime);
+            bool stepFrame = p.EasedFrame != Time.frameCount;
+            p.EasedFrame = Time.frameCount;
+            float ease = stepFrame ? 1f - Mathf.Exp(-25f * Time.deltaTime) : 0f;
             if (!p.Eased)
             {
                 p.Eased = true;
@@ -996,7 +1000,7 @@ namespace RavenfieldVR.Net
                 float soldierEyes = Vector3.Dot(headBone.position - origin, Vector3.up) + 0.13f; // (the eyes about 13 cm over the head bone)
                 scale = Mathf.Clamp(soldierEyes / p.HeadHeight, 0.7f, 1.3f);
             }
-            p.HeightScale = Mathf.Lerp(p.HeightScale, scale, 1f - Mathf.Exp(-4f * Time.deltaTime));
+            p.HeightScale = Mathf.Lerp(p.HeightScale, scale, stepFrame ? 1f - Mathf.Exp(-4f * Time.deltaTime) : 0f);
             p.LeftNow = Vector3.Lerp(p.LeftNow, Fit(p.Left, p.HeightScale), ease);
             // (OnAnimatorIK may run more than once a frame on a soldier with several IK layers: the frame let go stays let go.)
             if (p.IkOffFrame == Time.frameCount)

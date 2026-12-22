@@ -172,7 +172,7 @@ namespace RavenfieldVR.UI
             List<LanGame> games = LanDiscovery.Games;
             if (games.Count == 0)
             {
-                Label("No game heard on this network yet (a host shows here within a second).", 19, FontStyle.Italic, UiKit.MutedText);
+                Label("No games on this network yet.", 19, FontStyle.Italic, UiKit.MutedText);
             }
             foreach (LanGame g in games)
             {
@@ -208,8 +208,8 @@ namespace RavenfieldVR.UI
             Section(session.State == NetState.Connecting ? "Joining" : session.IsHost ? "Your game" : "The game you are in");
             foreach (NetPlayer p in session.Players.OrderBy(p => p.Id))
             {
-                string ping = p.Id == session.LocalId ? "you" : p.Ping >= 0 ? $"{p.Ping * 1000:0} ms" : "...";
-                string shown = p.Info.Name != null && p.Info.Name.Length > 28 ? p.Info.Name.Substring(0, 27) + "..." : p.Info.Name; // (a 64-letter name ran under the Kick button)
+                string ping = p.Id == session.LocalId ? "you" : p.Ping >= 0 ? (p.Ping < 0.01f ? "<10 ms" : $"{(int)(p.Ping * 100f) * 10} ms") : "..."; // (in the 10 ms steps the row is drawn again by)
+                string shown = Cut(p.Info.Name ?? "", 28); // (a 64-letter name ran under the Kick button)
                 string line = $"{(p.Id == 0 ? "Host   " : "Player ")}{shown}{(p.Info.Vr ? "   VR" : "")}   ({ping})";
                 if (session.IsHost && p.Id != session.LocalId)
                 {
@@ -293,7 +293,6 @@ namespace RavenfieldVR.UI
                 }
             }
             Label("No slow motion and no pause in a shared match: it runs at one speed for everyone.", 19, FontStyle.Italic);
-            Label("Vehicles are shared: whoever sits in the driver's seat drives it for everyone, turrets too.", 19, FontStyle.Italic);
             Gap(8f);
             if (Multiplayer.OverSteam && session.State != NetState.Connecting)
             {

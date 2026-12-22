@@ -31,25 +31,33 @@ namespace RavenfieldVR.Tests
         private static int Main(string[] args)
         {
             Installer.RunningCheck = () => false; // (the setup checks work in folders of their own: this PC's game may be running)
-            InsideTests();
-            VdfTests();
-            BindingsTests();
-            PlayEntryTests();
-            LibraryShortcutTests();
-            LauncherTests();
-            SetupUninstallTests();
-            SetupKeepAndRestoreTests();
-            SetupRetriedUninstallLoaderTests();
-            SetupStoppedUninstallTests();
-            SetupInstallTests();
-            SetupForeignLoaderTests();
-            SetupMovedGameTests();
-            SetupBadPayloadTests();
-            SetupInterruptedInstallTests();
-            GamePathTests();
-            SetupMissingLoaderTests();
-            VersionCompareTests();
-            ModTests(args);
+            // (args[3]: "setup" or "mod" runs that half, so the suite runs them side by side; both without it.)
+            string part = args.Length > 3 ? args[3] : "";
+            if (part != "mod")
+            {
+                InsideTests();
+                VdfTests();
+                BindingsTests();
+                PlayEntryTests();
+                LibraryShortcutTests();
+                LauncherTests();
+                SetupUninstallTests();
+                SetupKeepAndRestoreTests();
+                SetupRetriedUninstallLoaderTests();
+                SetupStoppedUninstallTests();
+                SetupInstallTests();
+                SetupForeignLoaderTests();
+                SetupMovedGameTests();
+                SetupBadPayloadTests();
+                SetupInterruptedInstallTests();
+                GamePathTests();
+                SetupMissingLoaderTests();
+                VersionCompareTests();
+            }
+            if (part != "setup")
+            {
+                ModTests(args);
+            }
             Console.WriteLine($"{_passed} passed, {_failed} failed");
             return _failed == 0 ? 0 : 1;
         }
@@ -82,6 +90,7 @@ namespace RavenfieldVR.Tests
             // In methods of their own: Unity's types are resolved when they are compiled, after the handler is in place.
             System.Reflection.Assembly mod = System.Reflection.Assembly.LoadFrom(args[1]);
             SteeringTests(mod);
+            GunPhysicsTests(mod);
             DeadzoneTests(mod);
             ConfigTests(mod);
             JsonTests(mod);
@@ -212,6 +221,127 @@ namespace RavenfieldVR.Tests
             Check((int)Call(40, 10)[0] == 4 && !(bool)Call(40, 10)[1], "Pouch tell: four full, four taps");
             Check((int)Call(90, 10)[0] == 4 && !(bool)Call(90, 10)[1], "Pouch tell: more than four full, four taps and no part one");
             Check((int)Call(5, 10)[0] == 0 && (bool)Call(5, 10)[1], "Pouch tell: only a part one");
+        }
+
+        /// <summary>
+        /// Every gun by its own weight (GunPhysics, 2026-12-22): the formulas go through the kinds tuned in the headset, a heavier gun kicks
+        /// and swings less, and every row of the generated table is a gun that could exist.
+        /// </summary>
+        private static void GunPhysicsTests(System.Reflection.Assembly mod)
+        {
+            const System.Reflection.BindingFlags S = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
+            Type t = mod.GetType("RavenfieldVR.Weapons.GunPhysics"), dev = mod.GetType("RavenfieldVR.Weapons.MuzzleDevice"), spec = mod.GetType("RavenfieldVR.Weapons.GunSpec");
+            Check(t != null && dev != null && spec != null, "Gun physics: found");
+            if (t == null || dev == null || spec == null)
+            {
+                return;
+            }
+            object none = Enum.Parse(dev, "None"), brake = Enum.Parse(dev, "Brake"), can = Enum.Parse(dev, "Suppressor"), comp = Enum.Parse(dev, "Compensator");
+            System.Reflection.MethodInfo feelM = t.GetMethod("Feel", S), kickM = t.GetMethod("Kick", S), climbM = t.GetMethod("Climb", S), blendM = t.GetMethod("Blend", S), guessM = t.GetMethod("Guess", S), shareM = t.GetMethod("WeightShare", S);
+            Func<float, float, bool, string, float> feel = (mass, balance, pistol, field) =>
+            {
+                object h = feelM.Invoke(null, new object[] { mass, balance, pistol });
+                return (float)h.GetType().GetField(field).GetValue(h);
+            };
+            Func<float, float, bool, object, float> kick = (push, mass, pistol, device) => (float)kickM.Invoke(null, new[] { push, mass, pistol, device });
+            Func<float, float, float, bool> near = (a, b, tolerance) => Math.Abs(a - b) <= tolerance;
+            // The kinds' numbers as tuned: one hand, droop, trail, lag, dip.
+            Check(near(feel(3.9f, 0.11f, false, "OneHand"), 1.9f, 0.01f) && near(feel(3.9f, 0.11f, false, "Sag"), 5f, 0.01f) && near(feel(3.9f, 0.11f, false, "Follow"), 14f, 0.01f)
+                  && near(feel(3.9f, 0.11f, false, "Omega"), 20f, 0.01f) && near(feel(3.9f, 0.11f, false, "Lever"), 0.35f, 0.01f), "Gun physics: an M4-size rifle handles as the rifles did");
+            Check(near(feel(10f, 0.17f, false, "OneHand"), 2.6f, 0.2f) && near(feel(10f, 0.17f, false, "Sag"), 11f, 1.5f) && near(feel(10f, 0.17f, false, "Follow"), 7f, 1.5f)
+                  && near(feel(10f, 0.17f, false, "Omega"), 11f, 2f) && near(feel(10f, 0.17f, false, "Lever"), 0.7f, 0.12f), "Gun physics: a 10 kg machine gun handles as the machine guns did");
+            Check(near(feel(2.6f, 0.05f, false, "OneHand"), 1.5f, 0.1f) && near(feel(2.6f, 0.05f, false, "Sag"), 3f, 0.4f) && near(feel(2.6f, 0.05f, false, "Follow"), 22f, 2.5f)
+                  && near(feel(2.6f, 0.05f, false, "Omega"), 26f, 2.5f), "Gun physics: a submachine gun handles as they did");
+            Check(near(feel(1.15f, 0.03f, true, "OneHand"), 1.15f, 0.01f) && feel(1.15f, 0.03f, true, "Sag") == 0f && feel(1.15f, 0.03f, true, "Omega") == 0f && near(feel(1.15f, 0.03f, true, "Follow"), 60f, 0.01f),
+                  "Gun physics: a 9 mm pistol stays snappy");
+            Check(feel(2.2f, 0.05f, true, "Omega") > 25f && feel(2.2f, 0.05f, true, "Lever") > 0f, "Gun physics: a two-kilogram revolver has a trace of weight");
+            // The kick, against the kinds' floors.
+            Check(near(kick(6.3f, 3.9f, false, none), 0.9f, 0.01f) && near(kick(3.05f, 1.15f, true, none), 1f, 0.01f), "Gun physics: 5.56 in a rifle kicks 0.9, 9 mm in a pistol 1");
+            Check(near(kick(14f, 3.6f, false, none), 1.75f, 0.2f) && near(kick(12.4f, 6f, false, none), 1.3f, 0.15f) && near(kick(6.3f, 9f, false, none), 0.65f, 0.08f),
+                  "Gun physics: 12 gauge, a .308 bolt rifle and a 5.56 machine gun near their kinds' kick");
+            Check(kick(0.9f, 0.9f, true, none) < 0.55f && kick(10f, 2.1f, true, none) > 1.8f, "Gun physics: a .22 taps, a .50 slams");
+            Check(kick(12f, 5f, false, brake) < kick(12f, 5f, false, can) && kick(12f, 5f, false, can) < kick(12f, 5f, false, none), "Gun physics: a brake takes most, a suppressor a little");
+            Func<float, float, float, bool, object, float> climb = (bore, length, balance, pistol, device) => (float)climbM.Invoke(null, new[] { bore, length, balance, pistol, device });
+            Check(near(climb(0.06f, 0.85f, 0.11f, false, none), 1f, 0.01f) && near(climb(0.035f, 0.217f, 0.03f, true, none), 1f, 0.01f), "Gun physics: the usual rifle and pistol climb as their kinds do");
+            Check(climb(0.06f, 1.05f, 0.15f, false, can) < 0.95f && climb(0.06f, 0.85f, 0.11f, false, comp) < 0.85f && climb(0.06f, 0.6f, 0.03f, false, none) > 1.05f,
+                  "Gun physics: weight at the muzzle and a compensator hold it down, a short gun flips more");
+            Func<float, float, float, float> blend = (real, game, sure) => (float)blendM.Invoke(null, new object[] { real, game, sure });
+            Check(blend(1f, 0f, 0.8f) > 0.9f && blend(1f, 9f, 0.8f) < 1.2f && blend(1f, 9f, 0.3f) > blend(1f, 9f, 0.8f), "Gun physics: the real kick leads, less where the gun is unsure");
+            // A gun the table lacks: no step between the kinds, heavier as it is longer.
+            float last = 0f;
+            bool rising = true;
+            for (float l = 0.12f; l <= 1.1f; l += 0.01f)
+            {
+                object[] a = { l, false, false, 0f, 0f };
+                guessM.Invoke(null, a);
+                rising &= (float)a[3] >= last && (last == 0f || (float)a[3] - last < 0.12f);
+                last = (float)a[3];
+            }
+            Check(rising, "Gun physics: a guessed weight grows smoothly with length");
+            object belt = Activator.CreateInstance(spec, 7.5f, 0.6f, 3f, 6.3f, 1f, 0.06f, 0.17f, none, 0.8f, "5.56x45");
+            Func<bool, float, float> share = (magIn, full) => (float)shareM.Invoke(null, new[] { belt, magIn, full });
+            Check(near(share(true, 1f), 1f, 0.001f) && near(share(true, 0f), 8.1f / 10.5f, 0.001f) && near(share(false, 0f), 7.5f / 10.5f, 0.001f), "Gun physics: the gun lightens as the belt goes and with it out");
+            // The table: every row a gun that could exist, and one the hand is not surprised by.
+            var table = (System.Collections.IDictionary)t.GetField("Specs", S).GetValue(null);
+            Func<object, string, float> of = (row, field) => (float)spec.GetField(field).GetValue(row);
+            var bad = new System.Collections.Generic.List<string>();
+            foreach (System.Collections.DictionaryEntry e in table)
+            {
+                float gun = of(e.Value, "Gun"), empty = of(e.Value, "MagEmpty"), full = of(e.Value, "MagFull"), push = of(e.Value, "Impulse"), length = of(e.Value, "Length"),
+                      bore = of(e.Value, "Bore"), balance = of(e.Value, "Balance"), sure = of(e.Value, "Sure");
+                if (!(gun > 0.3f && gun < 26f && empty >= 0f && full >= empty && full < 13f && push >= 0f && push < 90f && length > 0.1f && length < 2.6f && bore > 0.01f && bore < 0.2f
+                      && balance > 0f && balance < 0.4f && sure >= 0f && sure <= 1f))
+                {
+                    bad.Add($"{e.Key}: {gun} kg, mag {empty}/{full}, {push} Ns, {length} m, bore {bore}, balance {balance}");
+                }
+            }
+            foreach (string b in bad)
+            {
+                Console.WriteLine("  " + b);
+            }
+            Check(table.Count > 100 && bad.Count == 0, $"Gun physics: all {table.Count} guns of the table plausible");
+            System.Reflection.MethodInfo shouldered = t.GetMethod("Shouldered", S);
+            Func<string, bool> tube = key => (bool)shouldered.Invoke(null, new object[] { key });
+            Check(tube("SCALPEL#Javelin") && tube("HYDRA#Hydra") && tube("RPG-7#RPG7") && !tube("THUMPER#Thumper") && !tube("PATRIOT GL#AR-15 Nade Launcher/0/8") && !tube("no such gun") && !tube(null),
+                  "Gun physics: a Javelin and an RPG are shoulder launchers, a grenade launcher is not");
+            // The cartridges: each a case that can be turned (its rings go outwards along it), a round longer and heavier than its case, and
+            // every name the table gives one of them.
+            Type list = mod.GetType("RavenfieldVR.Weapons.Cartridges"), cartridge = mod.GetType("RavenfieldVR.Weapons.Cartridge");
+            var all = (Array)list.GetField("All", S).GetValue(null);
+            System.Reflection.MethodInfo index = list.GetMethod("IndexOf", S);
+            int wrong = 0, unnamed = 0, named = 0;
+            for (int i = 0; i < all.Length; i++)
+            {
+                object c = all.GetValue(i);
+                Func<string, float> f = field => (float)cartridge.GetField(field).GetValue(c);
+                bool ok = f("Overall") > f("Case") + 0.002f && f("RoundMass") > f("CaseMass") * 1.3f && f("CaseMass") > 0.0004f && f("Bullet") <= f("Neck") + 0.0001f && f("Neck") <= f("Body") + 0.0001f
+                          && (int)index.Invoke(null, new[] { cartridge.GetField("Name").GetValue(c) }) == i;
+                foreach (string part in new[] { "Outline", "BulletOutline" })
+                {
+                    object[] rings = { null, null };
+                    cartridge.GetMethod(part).Invoke(c, rings);
+                    var z = (float[])rings[0];
+                    var r = (float[])rings[1];
+                    ok &= z.Length == r.Length && z.Length > 3;
+                    for (int k = 1; k < z.Length; k++)
+                    {
+                        ok &= z[k] >= z[k - 1] && r[k] >= 0f && r[k] < 0.012f;
+                    }
+                }
+                if (!ok)
+                {
+                    wrong++;
+                    Console.WriteLine("  cartridge " + cartridge.GetField("Name").GetValue(c));
+                }
+            }
+            foreach (System.Collections.DictionaryEntry e in table)
+            {
+                var round = (string)spec.GetField("Round").GetValue(e.Value);
+                named += round != "" ? 1 : 0;
+                unnamed += round != "" && (int)index.Invoke(null, new object[] { round }) < 0 ? 1 : 0;
+            }
+            Check(wrong == 0, $"Cartridges: all {all.Length} can be drawn");
+            Check(unnamed == 0 && named > 150, $"Cartridges: the {named} guns with a named round name one that exists");
         }
 
         /// <summary>

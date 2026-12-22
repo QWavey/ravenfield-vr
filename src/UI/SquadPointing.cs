@@ -67,6 +67,9 @@ namespace RavenfieldVR.UI
         /// <summary>How far off the pointing line an enemy may be (degrees), or the body's own half width there when wider.</summary>
         private const float EnemyDegrees = 4f;
 
+        /// <summary>The pointing line's y below this reads REGROUP: the label, the game's default text and its regroup flag share it.</summary>
+        internal const float RegroupDown = -0.7f;
+
         private const float Reach = 0.42f;      // eye to palm with the arm held out (a hand at the chest is about 0.3)
         private const float Straight = 32f;     // the hand points along the arm within this (degrees)
 
@@ -126,7 +129,7 @@ namespace RavenfieldVR.UI
             float best = float.MinValue;
             foreach (VRHand h in rig.Hands)
             {
-                if (!h.Tracked || h.Role != HandRole.Free)
+                if (!h.Tracked || h.Role != HandRole.Free || h.Held != null)
                 {
                     continue; // (an empty hand points: a rifle held out at arm's length gave an order; squad scout)
                 }
@@ -294,7 +297,7 @@ namespace RavenfieldVR.UI
                 : !SquadHandSigns.HasSquadmates() ? (SpotsShared && Line.direction.y >= -0.7f && SpotPoint() != null ? "SPOT" : "NO SQUAD")
                 : Objective != null ? ObjectiveOrder(Objective)
                 : vehicle != null ? VehicleOrder(vehicle)
-                : Line.direction.y < -0.7f ? "REGROUP"
+                : Line.direction.y < RegroupDown ? "REGROUP"
                 : LandsSomewhere() ? "GO TO" : "NOTHING THERE";
             // The label is refitted only when its text changed or it came back (and the frame after, once laid out), and its
             // colours are set only when they change: all of it ran every frame the squad button was held (and TextMesh.text's
@@ -620,7 +623,7 @@ namespace RavenfieldVR.UI
             if (SquadPointing.Pointing)
             {
                 // The default line follows the hand (the game set it from where the head looks): down at your feet is REGROUP.
-                SquadPointUi.SetDefaultText(SquadPointing.Line.direction.y < -0.7f ? "REGROUP" : "GO TO");
+                SquadPointUi.SetDefaultText(SquadPointing.Line.direction.y < SquadPointing.RegroupDown ? "REGROUP" : "GO TO");
             }
             if (__instance.canvas != null && __instance.canvas.enabled)
             {
@@ -643,7 +646,7 @@ namespace RavenfieldVR.UI
             if (VRManager.Active && SquadPointUi.instance != null && LocalPlayer.controller != null && SquadPointing.Pointing)
             {
                 // While held: pointing down at your feet reads REGROUP, as looking down does in the flat game.
-                LocalPlayer.controller.readyToIssueRegroupOrder = SquadPointing.Line.direction.y < -0.7f;
+                LocalPlayer.controller.readyToIssueRegroupOrder = SquadPointing.Line.direction.y < SquadPointing.RegroupDown;
             }
         }
     }

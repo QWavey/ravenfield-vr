@@ -180,6 +180,7 @@ namespace RavenfieldVR.Rig
                         if (moved.magnitude > 0.05f && Vector3.Dot(moved.normalized, w.Heading) < 0.7f)
                         {
                             // Moved by something other than its facing: back to where the intro wanted it.
+                            VRRig.Instance?.FadeCut(); // the walker is moved in the view: hidden as Turn hides its own move
                             w.T.SetPositionAndRotation(w.OriginalPosition + moved, w.OriginalRotation);
                             Log.Info($"Intro: '{w.T.name}' does not walk along its facing; left as it was.");
                         }
@@ -397,7 +398,7 @@ namespace RavenfieldVR.Rig
             {
                 return false;
             }
-            float eyeHeight = VRConfig.EyeHeight.Value > 0.3f ? VRConfig.EyeHeight.Value : 1.65f;
+            float eyeHeight = VRConfig.EyeHeight.Value.ClampEye();
             Vector3 p = following.transform.position;
             p.y = _ground + eyeHeight;
             anchor = new RigidPose(p, Quaternion.Euler(0f, following.transform.eulerAngles.y, 0f));

@@ -32,8 +32,9 @@ namespace RavenfieldVR.Weapons
             /// <summary>Its scale as built, how far a hand's reach has eased it out (0-1), and whether it is hidden near the eyes.</summary>
             public float Scale = 1f, Hover;
             public bool NearEyes;
-            /// <summary>Built with its magazine hidden: the gun was put away with the magazine out.</summary>
+            /// <summary>Its magazine hidden: the gun was put away with the magazine out. And the parts it is, found the first time it is.</summary>
             public bool MagOut;
+            public List<WeaponDrops.HiddenPart> Magazine;
             /// <summary>Showcase: it was active when hidden for a render (<see cref="HideForRender"/>).</summary>
             public bool HiddenForRender;
         }
@@ -72,7 +73,7 @@ namespace RavenfieldVR.Weapons
                 // Its magazine as the gun has it: put away with the magazine out, the holster showed it in (the copy is of the prefab).
                 AmmoState ammo = _sys.StateFor(w, create: false);
                 bool magOut = ammo != null && ammo.UsesDetachableMag && !ammo.MagInserted;
-                if (s == null || s.Entry != entry || s.Go == null || s.MagOut != magOut)
+                if (s == null || s.Entry != entry || s.Go == null)
                 {
                     Clear(spot);
                     s = Build(entry, w);
@@ -81,10 +82,22 @@ namespace RavenfieldVR.Weapons
                     {
                         continue;
                     }
+                }
+                if (s.MagOut != magOut)
+                {
+                    // (Its magazine hidden or shown on the copy there is: the whole gun was copied anew each time it was put away, a hitch at the holster.)
                     s.MagOut = magOut;
-                    if (magOut)
+                    if (s.Magazine != null)
                     {
-                        WeaponDrops.HideMagazineOnModel(s.Go, entry);
+                        foreach (WeaponDrops.HiddenPart p in s.Magazine)
+                        {
+                            p.Show(!magOut);
+                        }
+                    }
+                    else if (magOut)
+                    {
+                        s.Magazine = new List<WeaponDrops.HiddenPart>();
+                        WeaponDrops.HideMagazineOnModel(s.Go, entry, s.Magazine);
                     }
                 }
                 // A long one in a slot that is not the long ones' (a mod's rifle or launcher as a sidearm or gear) is not drawn either with long

@@ -1,5 +1,9 @@
 # Handover
 
+## RUN 2026-12-22 (work-until-limit 85 by the clock, 20:46 to 01:01; state in .claude/wul-ravenfield-*)
+
+The PC was reset; the project lives in Documents/Laptop_Backup_2026-12/projects/3_Games/ravenfield-vr and is linked from Downloads/NewApps. The game is a fresh install (build 27380233) without BepInEx or the mod. Tasks 487 holds the run: per-gun physics table, cartridges, native-feel round 1. Swarm scripts and their results: .claude/swarm (read.py, adopt.py, seen.py list findings; apply.py and sub.py apply exact edits). Nothing of it has been tried in the headset.
+
 ## 2026-12-15: game update checked (Tasks 486)
 
 Ravenfield's update of 2026-12-14 (Steam build 27380233) breaks nothing in the mod; the user played 1.20.14 on it that evening without a mod error. 1.20.16 PACKAGED, not installed: 1.20.15 plus a multiplayer check that tells game updates apart (the game's own build number stayed at 20). Both PCs need the same mod version.

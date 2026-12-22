@@ -193,7 +193,7 @@ namespace RavenfieldVR.UI
                              + (gpu < 0 ? "" : "  \u00b7  GPU " + (gpu / 10) + "." + (gpu % 10) + " ms")
                              // Frames late with the GPU well inside the interval: said in words (fewer bots helps, a lower preset hardly).
                              + (gpu >= 0 && FrameBudget.RecentPercent < 85 && FrameBudget.RecentHz > 0
-                                && !GraphicsPresets.RenderScaleHelps(gpu / 10f, 1000f / FrameBudget.RecentHz, false) ? "  \u00b7  CPU-bound" : "")
+                                && !GraphicsPresets.RenderScaleHelps(gpu / 10f, 1000f / FrameBudget.RecentHz, false) ? "  \u00b7  CPU limit" : "")
                              + (vehicleLine != null ? "\n" + vehicleLine : "")
                              + (npcsPaused ? "\nSoldiers paused (sandbox)" : "")
                              + (holdSteps > 0 ? "\nGraphics held down " + holdSteps + " step" + (holdSteps > 1 ? "s" : "") + " for the frame rate" : "");

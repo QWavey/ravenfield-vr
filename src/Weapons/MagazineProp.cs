@@ -49,6 +49,9 @@ namespace RavenfieldVR.Weapons
         /// <summary>Its weapon's analysis (its game sounds: MagazineClatter), when it was made from one.</summary>
         internal WeaponRigData Data;
         public int Rounds;
+        /// <summary>The rounds it holds full (its weight goes by how full it is).</summary>
+        internal int Capacity = 1;
+        private readonly float _usualMass;
         /// <summary>Of <see cref="Rounds"/>, those loaded by hand from the pouch (no one's, without end): never given to a reserve.</summary>
         public int PouchRounds;
         /// <summary>
@@ -686,7 +689,7 @@ namespace RavenfieldVR.Weapons
             {
                 go.AddComponent<MagazineClatter>().Prop = this;
             }
-            _body.mass = kind == PropKind.Rocket ? 2f : machineGun && kind == PropKind.Magazine ? 1.5f : 0.4f;
+            _body.mass = _usualMass = kind == PropKind.Rocket ? 2f : kind == PropKind.Shell ? 0.05f : machineGun && kind == PropKind.Magazine ? 1.5f : 0.4f;
             _body.interpolation = RigidbodyInterpolation.Interpolate;
             RestingBodies.Add(_body); // (no interpolation while it lies still)
             // (Made kinematic below: the swept kind, ContinuousDynamic, is set when it is let go, PropPhysics.MakeDynamic.)
@@ -1054,6 +1057,11 @@ namespace RavenfieldVR.Weapons
             OutOfTheLevel();
             RealTimeFlight.Stop(_body); // (caught in flight and let go before a physics step: its old slow-motion scale went with it)
             PropPhysics.MakeDynamic(_body);
+            if (Kind == PropKind.Magazine)
+            {
+                // By what is in it now: a full box of belt is a brick, the empty one it leaves a tin (GunPhysics).
+                _body.mass = GunPhysics.MagazineMass(WeaponKey, Rounds / (float)Mathf.Max(1, Capacity), _usualMass);
+            }
             _body.velocity = velocity;
             _body.angularVelocity = angularVelocity;
             // In slow motion it flies as in real time until it touches something (it hung by the hand: RealTimeFlight).

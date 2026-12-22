@@ -124,7 +124,7 @@ namespace RavenfieldVR.Net
                 {
                     if (hand != null && hand.Tracked)
                     {
-                        hand.Haptic(0.04f, 110f, 0.5f); // (felt in the hand it reached)
+                        hand.Haptic(0.04f, 110f, 0.5f); // (felt in every tracked hand: the hand it reached is not known here)
                     }
                 }
             }

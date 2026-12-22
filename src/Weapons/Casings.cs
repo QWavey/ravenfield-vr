@@ -14,10 +14,31 @@ namespace RavenfieldVR.Weapons
     /// </summary>
     internal static class Casings
     {
-        private const int Max = 40;
+        private const int Max = 46;
+        /// <summary>Beyond this many the oldest begin to go, so a burst finds room without taking one in plain view.</summary>
+        private const int Roomy = 40;
+        /// <summary>How long a case takes to go: it shrinks away (at once, it blinked out on the ground before the player).</summary>
+        private const float GoSeconds = 0.3f;
         private const float Lifetime = 25f;
 
+        /// <summary>
+        /// What a gun's rounds are by its build; values from <see cref="Named"/> on are its own cartridge (<see cref="Cartridges.All"/>'s place
+        /// after it), where GunPhysicsTable.cs knows what the gun fires. Pistol, Rifle and Heavy are drawn as 9x19, 5.56x45 and 7.62x51.
+        /// </summary>
         private enum Kind { Pistol, Rifle, Heavy, Shell }
+
+        private const int Named = 4;
+
+        /// <summary>The cartridge of <paramref name="kind"/> (not a shell's).</summary>
+        private static ref readonly Cartridge CartridgeOf(Kind kind) => ref Cartridges.All[(int)kind >= Named ? (int)kind - Named
+            : Cartridges.IndexOf(kind == Kind.Pistol ? "9x19" : kind == Kind.Heavy ? "7.62x51" : "5.56x45")];
+
+        /// <summary>The gun's own cartridge where the table knows it, else <paramref name="kind"/>; a shell stays a shell.</summary>
+        private static Kind Own(Kind kind, WeaponRigData d)
+        {
+            int own = kind == Kind.Shell || d == null ? -1 : GunPhysics.RoundOf(d.Key);
+            return own >= 0 ? (Kind)(Named + own) : kind;
+        }
 
         /// <summary>One case object, made once and used again (a shot used to build and later destroy six objects).</summary>
         internal sealed class Case
@@ -29,6 +50,11 @@ namespace RavenfieldVR.Weapons
             public CapsuleCollider Collider;
             public Rigidbody Body;
             public CaseSound Sound;
+            /// <summary>A shotgun's shell, not a cartridge.</summary>
+            public bool Shell;
+            /// <summary>Since when it is going (shrinking away); -1: it is not. And its size.</summary>
+            public float GoingSince = -1f;
+            public Vector3 Size = Vector3.one;
             /// <summary>A live round (it can be loaded into a magazine by hand: HandLoading), not a fired case.</summary>
             public bool Live;
             /// <summary>In a hand (HandLoading): kinematic, its collider off, not put away for its age.</summary>
@@ -57,12 +83,44 @@ namespace RavenfieldVR.Weapons
         /// <summary>Cases put away (switched off), ready for the next shot.</summary>
         private static readonly List<Case> Idle = new List<Case>();
         private static Mesh[] _meshes, _liveMeshes;
-        private static Material _brass, _copper, _hull;
+        private static Material _brass, _copper, _hull, _steel;
         // The renderer copies the list it is given: one shared list per look, not a new one per shot.
-        private static Material[] _caseMats, _liveMats, _shellMats;
+        private static Material[] _caseMats, _liveMats, _shellMats, _steelCaseMats, _steelLiveMats;
         private static PhysicMaterial _bounce;
 
-        private static Material[] MaterialsFor(Kind kind, bool live) => kind == Kind.Shell ? _shellMats : live ? _liveMats : _caseMats;
+        private static Material[] MaterialsFor(Kind kind, bool live) => kind == Kind.Shell ? _shellMats
+            : CartridgeOf(kind).Steel ? live ? _steelLiveMats : _steelCaseMats : live ? _liveMats : _caseMats;
+
+        /// <summary>The kind's mesh, made the first time it is asked for: the empty case, or with its bullet.</summary>
+        private static Mesh MeshOf(Kind kind, bool live)
+        {
+            EnsureAssets();
+            Mesh[] made = live ? _liveMeshes : _meshes;
+            int i = (int)kind;
+            if (made[i] == null)
+            {
+                if (kind == Kind.Shell)
+                {
+                    // 12 gauge: the hull, its mouth a little drawn in, and the brass head.
+                    _meshes[i] = _liveMeshes[i] = Lathe(new[] { 0f, 0f, 0.07f, 0.07f }, new[] { 0f, 0.0105f, 0.0102f, 0.0094f }, 0.016f, null, null);
+                }
+                else
+                {
+                    ref readonly Cartridge c = ref CartridgeOf(kind);
+                    c.Outline(out float[] z, out float[] r);
+                    if (live)
+                    {
+                        c.BulletOutline(out float[] bulletZ, out float[] bulletR);
+                        made[i] = Lathe(z, r, 0f, bulletZ, bulletR);
+                    }
+                    else
+                    {
+                        made[i] = Lathe(z, r, 0f, null, null);
+                    }
+                }
+            }
+            return made[i];
+        }
 
         /// <summary>
         /// A shotgun's own shell for the shells it throws out: the biggest plain mesh of its shell part (the hull, not its
@@ -938,7 +996,9 @@ namespace RavenfieldVR.Weapons
 
         private static Kind KindOf(HeldWeapon held) => KindOf(held.ActiveRig, held.ActiveWeapon);
 
-        private static Kind KindOf(WeaponRig rig, Weapon weapon)
+        private static Kind KindOf(WeaponRig rig, Weapon weapon) => Own(BuildOf(rig, weapon), rig.Data);
+
+        private static Kind BuildOf(WeaponRig rig, Weapon weapon)
         {
             WeaponRigData d = rig.Data;
             Weapon.Configuration c = weapon.configuration;
@@ -957,11 +1017,13 @@ namespace RavenfieldVR.Weapons
             {
                 return Kind.Pistol;
             }
-            return KindOf(d);
+            return BuildOf(d);
         }
 
         /// <summary>The round of a magazine-fed weapon by its analysis alone (no gun drawn: a magazine in a free hand).</summary>
-        private static Kind KindOf(WeaponRigData d)
+        private static Kind KindOf(WeaponRigData d) => Own(BuildOf(d), d);
+
+        private static Kind BuildOf(WeaponRigData d)
         {
             if (d == null)
             {
@@ -1018,9 +1080,12 @@ namespace RavenfieldVR.Weapons
                 position -= placed * Vector3.Scale(own.Drawn.center, own.Scale);
             }
             go.transform.SetPositionAndRotation(position, placed);
-            go.transform.localScale = own != null ? own.Scale : Vector3.one; // (a pooled case may have been another gun's shell)
+            c.Size = own != null ? own.Scale : Vector3.one; // (a pooled case may have been another gun's shell)
+            go.transform.localScale = c.Size;
+            c.GoingSince = -1f;
+            c.Shell = kind == Kind.Shell;
             c.Turn = own != null ? own.Turn : Quaternion.identity;
-            Mesh mesh = own != null ? own.Mesh : live ? _liveMeshes[(int)kind] : _meshes[(int)kind];
+            Mesh mesh = own != null ? own.Mesh : MeshOf(kind, live);
             c.Filter.sharedMesh = mesh;
             c.Renderer.sharedMaterials = own != null ? own.Materials : MaterialsFor(kind, live);
             Bounds b = own != null ? own.Drawn : mesh.bounds;
@@ -1029,7 +1094,8 @@ namespace RavenfieldVR.Weapons
             c.Collider.direction = axis;
             c.Collider.radius = own != null ? Mathf.Max(b.extents[(axis + 1) % 3], b.extents[(axis + 2) % 3]) : Mathf.Max(b.extents.x, 0.003f);
             c.Collider.height = b.size[axis];
-            c.Body.mass = kind == Kind.Shell ? 0.03f : 0.012f;
+            c.Body.mass = kind == Kind.Shell ? 0.03f : Mathf.Max(0.003f, live ? CartridgeOf(kind).RoundMass : CartridgeOf(kind).CaseMass);
+            c.Sound.Ring = kind == Kind.Shell ? 1f : CartridgeOf(kind).Ring;
             c.Body.isKinematic = false;
             c.Collider.enabled = true;
             c.Live = live;
@@ -1123,6 +1189,11 @@ namespace RavenfieldVR.Weapons
             c.Held = true;
             c.Holder = hand;
             c.Palmed = false;
+            if (c.GoingSince >= 0f)
+            {
+                c.GoingSince = -1f; // (caught as it went)
+                c.Go.transform.localScale = c.Size;
+            }
             c.Body.isKinematic = true;
             c.Collider.enabled = false;
             c.Go.layer = MagazineProp.DisplayLayer; // drawn as what else is held: the first-person layer the view always has
@@ -1188,7 +1259,7 @@ namespace RavenfieldVR.Weapons
         {
             EnsureAssets();
             Kind kind = KindOf(d);
-            mesh = _liveMeshes[(int)kind];
+            mesh = MeshOf(kind, true);
             materials = MaterialsFor(kind, true);
         }
 
@@ -1314,6 +1385,16 @@ namespace RavenfieldVR.Weapons
             {
                 _nextFallCheck = now + 0.5f;
             }
+            int over = Alive.Count - Roomy;
+            for (int i = 0; i < Alive.Count && over > 0; i++)
+            {
+                Case c = Alive[i];
+                if (!c.Held)
+                {
+                    c.GoingSince = c.GoingSince >= 0f ? c.GoingSince : now;
+                    over--;
+                }
+            }
             for (int i = Alive.Count - 1; i >= 0; i--)
             {
                 Case c = Alive[i];
@@ -1330,7 +1411,16 @@ namespace RavenfieldVR.Weapons
                     LetGo(c, Vector3.zero, Vector3.zero);
                     continue; // (LetGo moves it to the list's end: index i is another case now, which the clean-up below took instead; casings scout)
                 }
-                if (!c.Held && (now - c.Born > Lifetime || (checkFall && c.Go.transform.position.y < -500f)))
+                if (!c.Held && c.GoingSince < 0f && now - c.Born > Lifetime)
+                {
+                    c.GoingSince = now;
+                }
+                float left = c.Held || c.GoingSince < 0f ? 1f : 1f - (now - c.GoingSince) / GoSeconds;
+                if (left < 1f && left > 0f)
+                {
+                    c.Go.transform.localScale = c.Size * left;
+                }
+                if (left <= 0f || !c.Held && checkFall && c.Go.transform.position.y < -500f)
                 {
                     GiveBack(c);
                     c.Go.SetActive(false);
@@ -1386,7 +1476,7 @@ namespace RavenfieldVR.Weapons
             // The gun's own shell, as the ones it throws out (the port showed the made 12-gauge shell while the gun ejected its
             // own; props scout, 2026-10-24).
             OwnShell own = OwnShellOf(held.ActiveRig, kind, live);
-            Mesh mesh = own != null ? own.Mesh : live ? _liveMeshes[(int)kind] : _meshes[(int)kind];
+            Mesh mesh = own != null ? own.Mesh : MeshOf(kind, live);
             if (mf.sharedMesh != mesh || _chamberLive != live || !ReferenceEquals(_chamberOwn, own))
             {
                 mf.sharedMesh = mesh;
@@ -1462,8 +1552,8 @@ namespace RavenfieldVR.Weapons
             int outward = 0, total = 0;
             for (int k = 0; k < _meshes.Length; k++)
             {
-                CountFacingOut(_meshes[k], ref outward, ref total);
-                if (_liveMeshes[k] != _meshes[k])
+                CountFacingOut(MeshOf((Kind)k, false), ref outward, ref total);
+                if (MeshOf((Kind)k, true) != _meshes[k])
                 {
                     CountFacingOut(_liveMeshes[k], ref outward, ref total);
                 }
@@ -1518,42 +1608,26 @@ namespace RavenfieldVR.Weapons
             Shader s = Shader.Find("Standard") ?? Shader.Find("Legacy Shaders/Diffuse");
             _brass = new Material(s) { name = "RavenfieldVR case brass", color = new Color(0.78f, 0.6f, 0.27f) };
             _copper = new Material(s) { name = "RavenfieldVR bullet", color = new Color(0.66f, 0.38f, 0.22f) };
+            _steel = new Material(s) { name = "RavenfieldVR case steel", color = new Color(0.40f, 0.38f, 0.31f) }; // (lacquered: grey with a green-brown cast)
             _hull = new Material(s) { name = "RavenfieldVR shell hull", color = new Color(0.55f, 0.08f, 0.06f) };
             _caseMats = new[] { _brass };
             _liveMats = new[] { _brass, _copper };
             _shellMats = new[] { _hull, _brass };
+            _steelCaseMats = new[] { _steel };
+            _steelLiveMats = new[] { _steel, _copper };
             if (_brass.HasProperty("_Metallic"))
             {
                 _brass.SetFloat("_Metallic", 0.9f);
                 _brass.SetFloat("_Glossiness", 0.6f);
+                _steel.SetFloat("_Metallic", 0.6f);
+                _steel.SetFloat("_Glossiness", 0.45f);
                 _copper.SetFloat("_Metallic", 0.85f);
                 _copper.SetFloat("_Glossiness", 0.5f);
                 _hull.SetFloat("_Glossiness", 0.35f);
             }
             _bounce = new PhysicMaterial("RavenfieldVR case") { bounciness = 0.35f, dynamicFriction = 0.5f, staticFriction = 0.6f, bounceCombine = PhysicMaterialCombine.Maximum };
-            // Profiles along +Z (z, radius), case head at 0: 9 mm, 5.56 mm, 7.62 mm, 12 gauge.
-            float[][] z =
-            {
-                new[] { 0f, 0f, 0.019f, 0.019f },
-                new[] { 0f, 0f, 0.036f, 0.039f, 0.045f, 0.045f },
-                new[] { 0f, 0f, 0.041f, 0.044f, 0.051f, 0.051f },
-                new[] { 0f, 0f, 0.07f, 0.07f }
-            };
-            float[][] r =
-            {
-                new[] { 0f, 0.0049f, 0.0048f, 0.0042f },
-                new[] { 0f, 0.0048f, 0.0047f, 0.0032f, 0.0029f, 0.0025f },
-                new[] { 0f, 0.0060f, 0.0058f, 0.0040f, 0.0036f, 0.0031f },
-                new[] { 0f, 0.0105f, 0.0102f, 0.0094f }
-            };
-            float[] bullet = { 0.008f, 0.019f, 0.022f, 0f };
-            _meshes = new Mesh[4];
-            _liveMeshes = new Mesh[4];
-            for (int k = 0; k < 4; k++)
-            {
-                _meshes[k] = Lathe(z[k], r[k], k == 3 ? 0.016f : 0f, 0f);
-                _liveMeshes[k] = k == 3 ? _meshes[k] : Lathe(z[k], r[k], 0f, bullet[k]);
-            }
+            _meshes = new Mesh[Named + Cartridges.All.Length];
+            _liveMeshes = new Mesh[Named + Cartridges.All.Length];
         }
 
         /// <summary>
@@ -1567,12 +1641,12 @@ namespace RavenfieldVR.Weapons
             Kind kind = rig == null ? Kind.Shell
                 : rig.Weapon != null && rig.Weapon.configuration != null ? KindOf(rig, rig.Weapon) : KindOf(rig.Data);
             bool shotgunShell = kind == Kind.Shell;
-            Mesh mesh = _liveMeshes[(int)kind];
+            Mesh mesh = MeshOf(kind, true);
             var go = new GameObject(shotgunShell ? "shell" : "round");
             go.transform.SetParent(parent, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var mr = go.AddComponent<MeshRenderer>();
-            mr.sharedMaterials = shotgunShell ? _shellMats : _liveMats;
+            mr.sharedMaterials = MaterialsFor(kind, true);
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             length = mesh.bounds.max.z;
             radius = Mathf.Max(mesh.bounds.extents.x, mesh.bounds.extents.y);
@@ -1581,9 +1655,9 @@ namespace RavenfieldVR.Weapons
 
         /// <summary>
         /// A turned case along +Z. Shells: the brass head (submesh 1) up to <paramref name="head"/>, the hull above (submesh
-        /// 0). Live rounds: a bullet of <paramref name="bullet"/> length on the mouth (submesh 1).
+        /// 0). Live rounds: the bullet's rings (<paramref name="bulletZ"/>, <paramref name="bulletR"/>) from the mouth on (submesh 1).
         /// </summary>
-        private static Mesh Lathe(float[] z, float[] r, float head, float bullet)
+        private static Mesh Lathe(float[] z, float[] r, float head, float[] bulletZ, float[] bulletR)
         {
             const int sides = 10;
             var verts = new List<Vector3>();
@@ -1592,11 +1666,11 @@ namespace RavenfieldVR.Weapons
             var second = new List<int>();
             var zs = new List<float>(z);
             var rs = new List<float>(r);
-            if (bullet > 0f)
+            bool bullet = bulletZ != null;
+            if (bullet)
             {
-                float mouth = zs[zs.Count - 1], mr = rs[rs.Count - 1];
-                zs.Add(mouth + bullet * 0.55f); rs.Add(mr * 0.95f);
-                zs.Add(mouth + bullet); rs.Add(0f);
+                zs.AddRange(bulletZ);
+                rs.AddRange(bulletR);
             }
             for (int i = 0; i < zs.Count; i++)
             {
@@ -1611,7 +1685,7 @@ namespace RavenfieldVR.Weapons
             int caseRings = z.Length;
             for (int i = 0; i < zs.Count - 1; i++)
             {
-                bool other = bullet > 0f ? i >= caseRings - 1 : head > 0f && zs[i + 1] <= head + 1e-4f;
+                bool other = bullet ? i >= caseRings - 1 : head > 0f && zs[i + 1] <= head + 1e-4f;
                 List<int> tris = other ? second : main;
                 for (int k = 0; k < sides; k++)
                 {
@@ -1680,6 +1754,9 @@ namespace RavenfieldVR.Weapons
     {
         private int _tinks;
 
+        /// <summary>The pitch it rings at, by its size (<see cref="Cartridge.Ring"/>).</summary>
+        internal float Ring = 1f;
+
         /// <summary>Thrown again (the case object is used again): it may tink again.</summary>
         public void Rearm() => _tinks = 0; // not "Reset": Unity calls that one itself (in the editor)
 
@@ -1693,7 +1770,7 @@ namespace RavenfieldVR.Weapons
             _tinks++;
             bool soft = IsSoft(c.collider);
             float volume = Mathf.Clamp01(speed / 4f) * (_tinks == 1 ? 0.55f : 0.3f) * (soft ? 0.6f : 1f);
-            WeaponSystem.Instance.Sounds.Play(soft ? MechSound.CasingSoft : MechSound.Casing, transform.position, volume);
+            WeaponSystem.Instance.Sounds.Play(soft ? MechSound.CasingSoft : MechSound.Casing, transform.position, volume, pitch: Ring);
         }
 
         /// <summary>The ground of a map (terrain), or anything whose physics material is named like earth.</summary>

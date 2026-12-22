@@ -72,7 +72,7 @@ namespace RavenfieldVR.UI
                         _hint.normal.textColor = new Color(1f, 1f, 1f, 0.7f);
                     }
                     GUI.Label(new Rect(Screen.width - 420f, Screen.height - 34f, 400f, 24f),
-                              Multiplayer.Active ? "Ravenfield VR multiplayer: in a game (F8)" : "Ravenfield VR multiplayer: F8", _hint);
+                              Multiplayer.Active ? "Multiplayer: in a game (F8)" : "Multiplayer: F8", _hint);
                 }
                 return;
             }

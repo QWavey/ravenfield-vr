@@ -39,7 +39,7 @@ namespace RavenfieldVR.Rig
         /// <summary>When each hand's squeeze on the level began (-1: none): it holds on only after <see cref="TakeHoldAfter"/>, if nothing
         /// else took the hand meanwhile (a gun or magazine in reach, a holster, getting into a vehicle; scout).</summary>
         private static readonly float[] SqueezeAt = { -1f, -1f };
-        private const float TakeHoldAfter = 0.2f;
+        private const float TakeHoldAfter = 0.12f; // (0.2 s let the body drop before the hand held; what else takes a squeeze does within a few frames)
 
         /// <summary>Whether a hand holds on to the level now: the game's movement step is held off (<see cref="ClimbHoldsMovementPatch"/>).</summary>
         internal static bool Climbing => Holding[0] || Holding[1];

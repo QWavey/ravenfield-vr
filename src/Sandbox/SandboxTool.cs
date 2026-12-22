@@ -266,9 +266,9 @@ namespace RavenfieldVR.Sandbox
                 Vehicle v = Sandbox.SpawnVehicle(Sandbox.Vehicle, Sandbox.VehicleFriendly, at, facing, out problem);
                 if (v == null && Net.Multiplayer.Active && !Net.Multiplayer.Hosting && problem == "asked the host to place it")
                 {
-                    return $"{Sandbox.Vehicle}: the host places it for both of you."; // (asked of the host: its copy comes here as his do)
+                    return $"{SandboxPanel.VehicleName(Sandbox.Vehicle)}: the host places it for both of you."; // (asked of the host: its copy comes here as his do)
                 }
-                return v != null ? $"{Sandbox.Vehicle} made." : "No vehicle: " + problem + ".";
+                return v != null ? $"{SandboxPanel.VehicleName(Sandbox.Vehicle)} made." : "No vehicle: " + problem + ".";
             }
             List<Actor> made = Sandbox.SpawnSoldiers(Sandbox.Soldier, at, facing, out problem);
             if (made.Count == 0 && Net.Multiplayer.Active && !Net.Multiplayer.Hosting && problem == "asked the host to make them")
@@ -435,7 +435,7 @@ namespace RavenfieldVR.Sandbox
                 else
                 {
                     Sandbox.SetBehaviour(_pointed, Sandbox.Soldier.Behaviour);
-                    said = "That soldier: " + Sandbox.Soldier.Behaviour + ".";
+                    said = "That soldier: " + SandboxPanel.BehaviourNames[(int)Sandbox.Soldier.Behaviour] + ".";
                 }
             }
             else if (!any)

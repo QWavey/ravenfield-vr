@@ -279,7 +279,7 @@ namespace RavenfieldVR.UI
                     GameManager.gameResultsTracker.PlayerCommandedGrunt();
                 }
             }
-            // The buzz of a sign taken only when an order went out; with none (no squad, nothing to point at) two soft ticks, as a
+            // The buzz of a sign taken only when an order went out; with none (no squad, nothing to point at) one soft tick, as a
             // refused squeeze gives, not the same buzz (signs scout, 2026-12-01).
             if (ordered)
             {

@@ -582,9 +582,9 @@ namespace RavenfieldVR.Weapons
             }
             else if (hand.Model != null)
             {
-                if (hand.Role == HandRole.Body || hand.Role == HandRole.Weapon)
+                if (hand.Role == HandRole.Body || hand.Role == HandRole.Weapon || hand.Role == HandRole.Free)
                 {
-                    placed = hand.Model.WithSnap(placed); // (on a soldier it grabbed, a passed gun in the other hand; a second gun on its own grip)
+                    placed = hand.Model.WithSnap(placed); // (on a soldier it grabbed, a passed gun in the other hand; a second gun on its own grip; an empty hand on a wheel or a lever: the arm stayed where the raw hand was)
                 }
                 Quaternion turn = placed.rotation * RigidPose.Conjugate(tracked.rotation);
                 at = placed.position + turn * (at - tracked.position);

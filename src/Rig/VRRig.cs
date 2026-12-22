@@ -379,6 +379,10 @@ namespace RavenfieldVR.Rig
             }
             // Reading the HUD and small head motions leave the frame where it is; a real turn pulls it along, faster
             // the further it trails, and it never trails by more than 35 degrees.
+            if (SnappedRecently)
+            {
+                _hudRotation = target; // a snap turn is a jump, as the world's is: the HUD jumps with it, it does not sweep round after it
+            }
             float angle = Quaternion.Angle(_hudRotation, target);
             float rate = angle < 3f ? 0f : angle < 15f ? 5f : 14f;
             _hudRotation = Quaternion.Slerp(_hudRotation, target, 1f - Mathf.Exp(-rate * dt));
@@ -1038,7 +1042,7 @@ namespace RavenfieldVR.Rig
             {
                 // Said, not silent (sweep: a press with the headset off the head or out of tracking did nothing, and the panel
                 // still read "auto" with no reason).
-                string why = $"Eye height not saved: your head reads {y:0.00} m above the floor. Stand or sit as you play, then press again.";
+                string why = "Eye height not set: the head is too low to count as standing. Stand or sit as you play, then press again.";
                 Log.Info(why);
                 Log.Guard("Eye height notice", () => VRManager.Instance?.UI?.Notice?.Show(why, 6f));
             }
@@ -1670,7 +1674,7 @@ namespace RavenfieldVR.Rig
 
         private static RigidPose Level(RigidPose p)
         {
-            if (!VRConfig.SmoothVehicleHorizon.Value)
+            if (!VRConfig.LevelHorizonInVehicles.Value)
             {
                 return p;
             }

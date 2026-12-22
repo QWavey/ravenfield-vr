@@ -641,7 +641,9 @@ namespace RavenfieldVR.Launcher
             {
                 case HeadsetCheck.State.Ready:
                     _status.Text = "Headset found. Starting Ravenfield in VR...";
-                    Finish(PlayMode.VR);
+                    _timer.Stop();
+                    // Kept on screen for a moment: closing at once looked like the headset start had failed.
+                    System.Threading.Tasks.Task.Delay(900).ContinueWith(t => { if (IsHandleCreated && !IsDisposed) BeginInvoke(new Action(() => Finish(PlayMode.VR))); });
                     break;
                 case HeadsetCheck.State.NoSteamVR:
                     // Started at once, and again if it is gone 30 s later (closed, or restarted by Steam Link or Virtual Desktop).

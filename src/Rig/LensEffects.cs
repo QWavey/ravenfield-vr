@@ -857,6 +857,9 @@ namespace RavenfieldVR.Rig
             }
         }
 
+        /// <summary>How far out the core at strength <paramref name="p"/> reaches, in the tested eye view's pixels (<see cref="Fireball"/>).</summary>
+        internal static float CoreRadius(float p) => 2.7f * (16f + 26f * p);
+
         /// <summary>
         /// The flash's hot core as a picture for <see cref="Weapons.MuzzleFireball"/>: flash_sim.py's core, fire and ember
         /// terms at strength <paramref name="p"/> and starburst turn <paramref name="phase"/>, toned, <paramref name="size"/>
@@ -868,7 +871,7 @@ namespace RavenfieldVR.Rig
             MakeTables();
             float sCore = 2.5f + 3.5f * p, sFire = 8f + 15f * p, sEmber = 16f + 26f * p;
             float invCore = 1f / (sCore * sCore), invFire = 1f / (sFire * sFire), invEmber = 1f / (sEmber * sEmber);
-            radiusPx = 2.7f * sEmber;
+            radiusPx = CoreRadius(p);
             float px = 2f * radiusPx / size;
             float phaseSteps = phase / (2f * Mathf.PI) * AngleSteps;
             var pixels = new Color32[size * size];

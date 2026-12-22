@@ -336,7 +336,7 @@ namespace RavenfieldVR.Weapons
             {
                 _model.SetActive(false); // kept for the next time this weapon is drawn
             }
-            var key = (rig.Data, kind);
+            var key = (rig.Data, kind, empty);
             if (_kept.TryGetValue(key, out Kept k) && StillDrawable(k.Model) && k.Empty == empty && (k.Loaded || !loadedLook))
             {
                 // Drawn before: the same model again (each switch made a new copy of the magazine's meshes; 255.P3-2).
@@ -372,7 +372,7 @@ namespace RavenfieldVR.Weapons
             _keptOrder.Add(key);
             while (_keptOrder.Count > KeptModels)
             {
-                (WeaponRigData, PropKind) oldest = _keptOrder[0];
+                (WeaponRigData, PropKind, bool) oldest = _keptOrder[0];
                 _keptOrder.RemoveAt(0);
                 if (_kept.TryGetValue(oldest, out Kept o) && o.Model != null && o.Model != _model)
                 {
@@ -396,8 +396,8 @@ namespace RavenfieldVR.Weapons
         }
 
         private const int KeptModels = 6;
-        private readonly Dictionary<(WeaponRigData, PropKind), Kept> _kept = new Dictionary<(WeaponRigData, PropKind), Kept>();
-        private readonly List<(WeaponRigData, PropKind)> _keptOrder = new List<(WeaponRigData, PropKind)>();
+        private readonly Dictionary<(WeaponRigData, PropKind, bool), Kept> _kept = new Dictionary<(WeaponRigData, PropKind, bool), Kept>();
+        private readonly List<(WeaponRigData, PropKind, bool)> _keptOrder = new List<(WeaponRigData, PropKind, bool)>();
 
         /// <summary>A kept model whose meshes and materials are all still there (a weapon's own may go with its scene).</summary>
         private static bool StillDrawable(GameObject model)

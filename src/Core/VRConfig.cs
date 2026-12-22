@@ -77,7 +77,7 @@ namespace RavenfieldVR.Core
         public static ConfigEntry<bool> RoomscaleMovement;
         public static ConfigEntry<float> EyeHeight;
         public static ConfigEntry<bool> SeatedMode;
-        public static ConfigEntry<bool> SmoothVehicleHorizon;
+        public static ConfigEntry<bool> LevelHorizonInVehicles;
         public static ConfigEntry<bool> FallInFirstPerson;
 
         // Controls
@@ -130,6 +130,8 @@ namespace RavenfieldVR.Core
         public static ConfigEntry<float> AimSteadying;
         public static ConfigEntry<bool> WeaponWeight;
         public static ConfigEntry<bool> ArmFatigue;
+        /// <summary>Each gun by its real weight, balance and cartridge (GunPhysics); off: by its kind.</summary>
+        public static ConfigEntry<bool> RealGunPhysics;
         public static ConfigEntry<bool> SkipDrawAnimation;
         public static ConfigEntry<HandsMode> Hands;
         public static ConfigEntry<GloveStyle> Glove;
@@ -234,7 +236,7 @@ namespace RavenfieldVR.Core
             PostProcessing = cfg.Bind("Rendering", "PostProcessing", false,
                 "Copy the game's post-processing stack (colour grading, bloom, AO) onto the VR camera. Costs performance.");
             GogglesTube = cfg.Bind("Rendering", "GogglesTube", 0.5f,
-                new ConfigDescription("How dark the edge of the view is through night vision goggles, as the game's tube picture is on the flat screen. 0: none.", new AcceptableValueRange<float>(0f, 1f)));
+                new ConfigDescription("How dark the edge of the view gets through night vision goggles. 0: none.", new AcceptableValueRange<float>(0f, 1f)));
             BodyShadow = cfg.Bind("Rendering", "BodyShadow", false,
                 "Your own soldier's shadow on foot and in first-person seats. Off: the body is the flat game's, its head at your eyes and its arms and gun in the game's " +
                 "own animation, so with shadows on its shadow fell across your hands and gun and moved on its own in front of you.");
@@ -256,7 +258,7 @@ namespace RavenfieldVR.Core
                 "they hear you while you speak. Off by default (for players on Discord or another voice app); off means neither sent nor heard.");
             HideNameFromEnemies = cfg.Bind("Multiplayer", "HideNameFromEnemies", true,
                 "In a shared match the other team does not see your name (no tag over your head, a soldier's name in their kill feed and " +
-                "scoreboard); your own team still does. Off: everyone sees it. Each player chooses for his own name (the user, 2026-12-01).");
+                "scoreboard); your own team still does. Off: everyone sees it. Each player chooses for his own name.");
             VoiceToEnemies = cfg.Bind("Multiplayer", "VoiceToEnemies", false,
                 "With voice chat on, whether the other team hears you too. Off: only your own team does (in the menu everyone does); your voice comes " +
                 "from your soldier's head, so it told the other side where you were.");
@@ -285,7 +287,7 @@ namespace RavenfieldVR.Core
                     new AcceptableValueRange<float>(0f, 2.5f)));
             SeatedMode = cfg.Bind("Comfort", "SeatedMode", false,
                 "Play seated: disables physical crouch, and takes the calibrated height as a seated one (the body's holsters and pouch are placed for its standing height).");
-            SmoothVehicleHorizon = cfg.Bind("Comfort", "LevelHorizonInVehicles", false,
+            LevelHorizonInVehicles = cfg.Bind("Comfort", "LevelHorizonInVehicles", false,
                 "Keep the horizon level in aircraft/vehicles instead of rolling with the cockpit.");
             FallInFirstPerson = cfg.Bind("Comfort", "FallInFirstPerson", true,
                 "Knocked over, the view stays at your soldier's head as he falls and lies (the horizon kept level), not the game's camera behind him.");
@@ -426,6 +428,8 @@ namespace RavenfieldVR.Core
             ArmFatigue = cfg.Bind("Weapons", "ArmFatigue", true,
                 "With WeaponWeight: a long gun held out in one hand for more than a few seconds tires the arm (it droops further and wavers a "
                 + "little); a second hand, the shoulder or lowering it rests the arm.");
+            RealGunPhysics = cfg.Bind("Weapons", "RealGunPhysics", true,
+                "Every gun handles and kicks by its own real weight, balance and cartridge, lighter as its magazine empties. Off: by the kind of gun.");
             TwoHandRecoilReduction = cfg.Bind("Weapons", "TwoHandRecoilReduction", 0.4f,
                 new ConfigDescription("Fraction of recoil removed while holding the foregrip.", new AcceptableValueRange<float>(0f, 1f)));
             TwoHandedAiming = cfg.Bind("Weapons", "TwoHandedAiming", true, "Gripping the foregrip steers the barrel with both hands.");
@@ -464,7 +468,7 @@ namespace RavenfieldVR.Core
                 + "shadows, LOD bias, grass, pixel lights, last 15% of the render scale, only when the GPU is the cause) and bring them back when there is room again. Off: the preset stays as set. "
                 + "Not with the Game preset (the game's own options).");
             ScopeShadows = cfg.Bind("Weapons", "ScopeShadows", false,
-                "Shadows in the scope lens's magnified picture. Off by default: the lens draws the shadow cascades a second time, about 2.8 ms of the 3.4 ms the lens costs each frame while aiming through it (measured on the RECON LRR, 2026-10-17).");
+                "Shadows in the scope lens's magnified picture. Off by default: the lens draws the shadow cascades a second time, most of what the lens costs each frame while aiming through it.");
             ScopeHalfRate = cfg.Bind("Weapons", "ScopeHalfRate", false,
                 "To try: the magnified scope lens draws its picture every other frame and keeps the last one in between, about half of the "
                 + "0.5 ms a frame it costs while aiming through it. Off until checked in a headset: the lens's picture may lag a fast pan.");
@@ -516,7 +520,7 @@ namespace RavenfieldVR.Core
             EnemyWeaponDrops = cfg.Bind("Weapons", "EnemyWeaponDrops", true,
                 "Fallen soldiers drop their weapon; grip it to pick it up (your weapon from that slot is dropped in exchange).");
             DroppedWeaponLifetime = cfg.Bind("Weapons", "DroppedWeaponLifetime", 90f,
-                new ConfigDescription("Seconds a dropped weapon stays on the ground.", new AcceptableValueRange<float>(1f, 3600f)));
+                new ConfigDescription("Seconds a weapon a fallen soldier dropped stays on the ground (your own go back to a holster after WeaponReturnSeconds).", new AcceptableValueRange<float>(1f, 3600f)));
             MaxDroppedWeapons = cfg.Bind("Weapons", "MaxDroppedWeapons", 16,
                 new ConfigDescription("Most dropped weapons kept at once (oldest disappear first).", new AcceptableValueRange<int>(0, 100)));
             DroppedWeaponAmmo = cfg.Bind("Weapons", "DroppedWeaponAmmo", 0.5f,
@@ -556,7 +560,7 @@ namespace RavenfieldVR.Core
             LensFlash = cfg.Bind("UI", "MuzzleLensFlash", true,
                 "Your muzzle flash flares on the eyes for a moment (see-through, only on shots where the weapon's own flash shows).");
             LensFlashStrength = cfg.Bind("UI", "MuzzleLensFlashStrength", 1.5f,
-                new ConfigDescription("How strong the muzzle lens flash is (1 is the approved simulation's own strength, seen on black; over a lit scene it is faint, so 1.5 by default). The flash limiter's caps hold at any strength.",
+                new ConfigDescription("How strong the muzzle lens flash is (1 is the strength on black; over a lit scene it is faint, so 1.5 by default). The flash limiter's caps hold at any strength.",
                     new AcceptableValueRange<float>(0f, 3f)));
             ReduceFlashing = cfg.Bind("UI", "ReduceFlashing", true,
                 "Photosensitivity safety: never more than three visible flashes a second (a steady glow instead on full auto).");
@@ -567,7 +571,7 @@ namespace RavenfieldVR.Core
             ShowGrabZones = cfg.Bind("Debug", "ShowGrabZones", false, "Draw spheres at mag wells, slides, foregrips, pouches and holsters.");
             DumpWeaponRigs = cfg.Bind("Debug", "DumpWeaponRigs", false, "Log the detected parts of every weapon you equip.");
             UseSandboxPoses = cfg.Bind("Weapons", "UseSandboxPoses", true,
-                "Hold weapons with the hand poses saved in the sandbox (tools/sandbox, Save pose): BepInEx/config/RavenfieldVR/poses.");
+                "Hold weapons with the hand poses saved in BepInEx/config/RavenfieldVR/poses. Off, or none saved: the default hand poses.");
             WeaponSelfTest = cfg.Bind("Debug", "WeaponSelfTest", false,
                 "After content loads, analyse every installed weapon (vanilla and mods) and write BepInEx/RavenfieldVR-weapon-report.txt. Same as launching with -rfvr-selftest.");
 

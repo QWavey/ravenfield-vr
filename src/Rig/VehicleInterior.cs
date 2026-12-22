@@ -957,11 +957,22 @@ namespace RavenfieldVR.Rig
             Seat seat = _wanted ? raw : null;
             if (_root != null && _builtNeutral != VRRig.NeutralVersion && ReferenceEquals(seat, _seat) && _seat != null)
             {
-                // The seat's neutral pose taken again (the player settled, VRRig.SettleInSeat): the cabin built again round it.
-                Seat same = _seat;
-                Clear();
-                _seat = same;
-                Build();
+                // The seat's neutral pose taken again (the player settled, VRRig.SettleInSeat): the cabin moved to it. A small settling, the
+                // usual one, only moves it (the hull's cut has that much room); a larger one builds it again round him, a hitch mid-ride.
+                Quaternion heading = Quaternion.Euler(0f, _rig.NeutralHead.rotation.eulerAngles.y, 0f);
+                if (Vector3.Distance(_rig.NeutralHead.position, _root.transform.localPosition) < 0.06f && Quaternion.Angle(heading, _root.transform.localRotation) < 8f)
+                {
+                    _builtNeutral = VRRig.NeutralVersion;
+                    _root.transform.localPosition = _rig.NeutralHead.position;
+                    _root.transform.localRotation = heading;
+                }
+                else
+                {
+                    Seat same = _seat;
+                    Clear();
+                    _seat = same;
+                    Build();
+                }
             }
             // (By reference: a destroyed seat equals null to Unity, and a cabin whose vehicle was blown up stayed on: its fire button
             // fired the gun on foot; scout, 2026-11-15.)
@@ -2768,8 +2779,8 @@ namespace RavenfieldVR.Rig
             float k = Mathf.Pow(0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * Mathf.PI * 4f), 2f);
             _alarm.enabled = true;
             _alarm.intensity = 3f * k;
-            Emit(_lamp, Color.Lerp(new Color(0.3f, 0.02f, 0.02f), new Color(2.5f, 0.1f, 0.05f), k));
-            Emit(_wall, Color.Lerp(_wallEmit, new Color(0.5f, 0.03f, 0.02f), k));
+            _lamp.SetColor("_EmissionColor", Color.Lerp(new Color(0.3f, 0.02f, 0.02f), new Color(2.5f, 0.1f, 0.05f), k));
+            _wall.SetColor("_EmissionColor", Color.Lerp(_wallEmit, new Color(0.5f, 0.03f, 0.02f), k));
         }
 
         private void Press(int i, Transform t, bool down)

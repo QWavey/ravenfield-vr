@@ -245,6 +245,13 @@ namespace RavenfieldVR.Net
             // To each player near enough to hear it (heard to 70 m: sent to 75, and each voice goes through the host to
             // every player otherwise); in the menu, or with his soldier not here, to him all the same.
             Actor me = LocalPlayer.actor;
+            // (Our side as our soldier last had it: SideOf reads the other players' soldiers only and gave -1 for ours; review. Recorded before
+            // the skips below, so a frame where everyone is far still keeps it.)
+            if (me != null)
+            {
+                _ownSide = me.team;
+            }
+            int mySide = me != null ? me.team : _ownSide;
             foreach (NetPlayer other in session.Players)
             {
                 if (other.Id == session.LocalId)
@@ -260,12 +267,6 @@ namespace RavenfieldVR.Net
                 int hisSide = remote != null && remote.Actor != null ? remote.Actor.team : NetGame.SideOf(other.Id);
                 // (Our side from the session when our soldier is not here (the menu, a respawn): skipped then, the voice reached the other side;
                 // voice scout, 2026-12-04.)
-                // (Our side as our soldier last had it: SideOf reads the other players' soldiers only and gave -1 for ours; review.)
-                if (me != null)
-                {
-                    _ownSide = me.team;
-                }
-                int mySide = me != null ? me.team : _ownSide;
                 if (!VRConfig.VoiceToEnemies.Value && mySide >= 0 && hisSide >= 0 && hisSide != mySide)
                 {
                     continue; // (not to the other side: heard from the soldier's head, it gave away where he was; with the name hidden too)

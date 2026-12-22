@@ -28,7 +28,7 @@ namespace RavenfieldVR.Sandbox
 
         private static readonly string[] TabNames = { "Soldiers", "Weapons", "Vehicles", "World", "Me" };
         private static readonly string[] SideNames = { "Enemy", "Friendly" };
-        private static readonly string[] BehaviourNames = { "Normal", "Neutral", "Stand still", "Frozen", "Follow me" };
+        internal static readonly string[] BehaviourNames = { "Normal", "Neutral", "Stand still", "Frozen", "Follow me" };
         private static readonly string[] WeaponNames = { "Their own", "Random", "None", "Mine" };
         private static readonly string[] HealthNames = { "Normal", "No damage", "One hit" };
         private static readonly int[] Counts = { 1, 2, 4, 8 };
@@ -311,7 +311,7 @@ namespace RavenfieldVR.Sandbox
                       "Here", () => SpawnInFront(true), 190f);
         }
 
-        private static string VehicleName(VehicleSpawner.VehicleSpawnType t)
+        internal static string VehicleName(VehicleSpawner.VehicleSpawnType t)
         {
             switch (t)
             {
@@ -393,7 +393,7 @@ namespace RavenfieldVR.Sandbox
             }
             Sandbox.Armed = kind;
             Close();
-            UISystem.Instance?.Notice?.Show("Sandbox tool: point with the empty hand, pull its trigger. Menu button: the panel.", 5f);
+            UISystem.Instance?.Notice?.Show("Sandbox: the tool is in your empty hand. Point, pull its trigger. Menu button: the sandbox panel.", 5f);
         }
 
         /// <summary>The panel's own spawn, without the tool: three (a vehicle: eight) metres in front of the player, on the ground there.</summary>

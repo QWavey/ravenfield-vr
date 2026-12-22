@@ -943,9 +943,15 @@ namespace RavenfieldVR.Weapons
                     _overheatLogged = w;
                     Log.InfoOnce("overheated:" + w.name, $"{w.name}: trigger pulled while overheated.");
                 }
-                Rig.Dominant.Haptic(0.01f, 250f, 0.25f);
+                if (Time.unscaledTime - _overheatBuzzAt > 1f) // (once a second, as the free hand's: per frame it ran on as a constant buzz while the trigger was held)
+                {
+                    _overheatBuzzAt = Time.unscaledTime;
+                    Rig.Dominant.Haptic(0.01f, 250f, 0.25f);
+                }
             }
         }
+
+        private float _overheatBuzzAt = -10f;
 
         /// <summary>The support hand's trigger fired the launcher last frame (for the dry-fire click's edge).</summary>
         private bool _supportFireLast;
@@ -1137,6 +1143,8 @@ namespace RavenfieldVR.Weapons
                 // A toggled item (night vision) is switched, not drawn into the hand (holster hunt). Itself: the game's SwitchWeapon goes by
                 // the seat's weapons in a seat, so this slot's press drew the car's horn and the item never came on (holster scout, 2026-11-04).
                 item.Toggle();
+                dom.Haptic(0.03f, 80f, 0.4f); // (as on foot: a switch, not a holster click)
+                return;
             }
             else
             {

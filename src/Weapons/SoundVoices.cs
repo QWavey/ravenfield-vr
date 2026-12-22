@@ -109,8 +109,9 @@ namespace RavenfieldVR.Weapons
         /// The game's sound for <paramref name="sound"/> (GameSounds.Pick) at a place. <paramref name="delay"/>: seconds before it sounds
         /// (two clicks of one action played in one frame ran into one; sound hunt, 2026-10-20). <paramref name="weapon"/>: the gun it
         /// belongs to, for its own sound and its kind's; none for a sound of no gun in the hand (a soldier's, a pouch's).
+        /// <paramref name="pitch"/>: on top of the sound's own (a case rings by its size); not for a delayed one.
         /// </summary>
-        public void Play(MechSound sound, Vector3 position, float volume = 1f, float delay = 0f, WeaponRigData weapon = null)
+        public void Play(MechSound sound, Vector3 position, float volume = 1f, float delay = 0f, WeaponRigData weapon = null, float pitch = 1f)
         {
             if (delay > 0f)
             {
@@ -131,7 +132,7 @@ namespace RavenfieldVR.Weapons
             }
             if (GameSounds.Pick(sound, weapon, out GameSlice s))
             {
-                PlayGameClip(s.Clip, s.Start, s.Length, position, volume * s.Gain, s.Pitch * UnityEngine.Random.Range(0.97f, 1.03f));
+                PlayGameClip(s.Clip, s.Start, s.Length, position, volume * s.Gain, pitch * s.Pitch * UnityEngine.Random.Range(0.97f, 1.03f));
             }
         }
 

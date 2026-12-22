@@ -118,11 +118,7 @@ namespace RavenfieldVR.UI
             var rect = (RectTransform)__instance.transform;
             bool rightHalf = rect.parent is RectTransform parent && MenuMouse.OnPanel(parent, out Vector2 share) && share.x > 0.5f;
             rect.pivot = new Vector2(rightHalf ? 1f : 0f, 0f);
-            Vector3 at = rect.position;
-            at.x = laser.HitPoint.x;
-            at.y = laser.HitPoint.y;
-            at.z = laser.HitPoint.z;
-            rect.position = at;
+            rect.position = laser.HitPoint;
         }
     }
 

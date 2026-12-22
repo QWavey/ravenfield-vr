@@ -356,7 +356,7 @@ namespace RavenfieldVR.Weapons
                 {
                     yield return null;
                 }
-                while (InMatch());
+                while (InMatch() || Time.unscaledTime - UI.VRInputModule.LastUsed < 1.5f && VRManager.Active);
             }
             var entries = new List<WeaponManager.WeaponEntry>();
             var taken = new List<WeaponManager.WeaponEntry>(); // the list this pass works from, in the game's order

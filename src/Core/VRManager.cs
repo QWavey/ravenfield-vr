@@ -580,7 +580,8 @@ namespace RavenfieldVR.Core
             {
                 // A test run plays on behind it: nobody wears the test's headset, and SteamVR opening its dashboard by itself stood the
                 // sandbox check at its first wait for eight minutes, twice ("time scale 0, SteamVR's dashboard is open", 2026-11-10).
-                if (!AutoTest.Requested && GameContext.InGame && GameManager.instance != null && !GameManager.IsPaused())
+                // Multiplayer never pauses: NetGame.Update undoes it, so it is not made at all there.
+                if (!AutoTest.Requested && !Net.Multiplayer.Active && GameContext.InGame && GameManager.instance != null && !GameManager.IsPaused())
                 {
                     _speedBeforePause = Time.timeScale;
                     GameManager.PauseGame();
@@ -628,7 +629,8 @@ namespace RavenfieldVR.Core
             _headsetOff = !worn;
             if (!worn)
             {
-                if (!AutoTest.Requested && GameContext.InGame && GameManager.instance != null && !GameManager.IsPaused())
+                // Multiplayer never pauses: NetGame.Update undoes it, so it is not made at all there.
+                if (!AutoTest.Requested && !Net.Multiplayer.Active && GameContext.InGame && GameManager.instance != null && !GameManager.IsPaused())
                 {
                     _speedBeforePause = Time.timeScale;
                     GameManager.PauseGame();

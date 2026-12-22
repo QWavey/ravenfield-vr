@@ -711,7 +711,9 @@ namespace RavenfieldVR.Weapons
             _boxes = ShapeFit.AddColliders(_go, boxes);
             _pieces = boxes;
             _body = _go.AddComponent<Rigidbody>();
-            _body.mass = 2f;
+            // (What it is pushed against moves by it: a machine gun shoves a crate a pistol only nudges. The hand's strength is behind it,
+            // so not under a kilogram nor over eight.)
+            _body.mass = Mathf.Clamp(GunPhysics.LooseMass(rig.Data.Key, true, 1f, 2f), 1f, 8f);
             _body.useGravity = false;
             _body.drag = 0f;
             _body.angularDrag = 0f;

@@ -53,7 +53,7 @@ namespace RavenfieldVR.Rig
             {
                 return;
             }
-            if (point.HasValue && hand.Tracked)
+            if (point.HasValue)
             {
                 // (An owner destroyed while it held the pin, with no clean-up run: it held the hand for good; pins scout, 2026-11-25.)
                 bool ownerGone = Owner[i] is Object unityOwner && unityOwner == null;

@@ -59,12 +59,12 @@ namespace RavenfieldVR.Rig
             Actor me = ActorManager.instance != null ? FpsActorController.instance?.actor : null;
             // (Not a hand that keeps the gun passed to it where it held it (Free, its glove kept on the gun): pushed by the level it
             // came off the gun; scout. Nor after a frame not drawn: the sweep started from where it was before it was hidden.)
-            if (_hand.Role != HandRole.Free || _snapBlend > 0f || KeepGraspOffset || me == null || me.dead || me.IsSeated()
-                || Time.frameCount - _worldPalmFrame > 1)
+            bool held = _hand.Role != HandRole.Free || _snapBlend > 0f || KeepGraspOffset || me == null || me.dead || me.IsSeated();
+            if (held || Time.frameCount - _worldPalmFrame > 1)
             {
                 _worldPalmValid = false;
                 _worldPalmFrame = Time.frameCount;
-                if (_hand.Role != HandRole.Free || _snapBlend > 0f || KeepGraspOffset || me == null || me.dead || me.IsSeated())
+                if (held)
                 {
                     return position;
                 }

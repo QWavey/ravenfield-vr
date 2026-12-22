@@ -32,7 +32,7 @@ namespace RavenfieldVR.UI
                 UISystem.Instance?.MultiplayerPanel.Open();
             });
             Gap(10f);
-            Label("Single player: the game as always. Multiplayer: host a game or join one; it can also be opened later from the VR settings.", 19, FontStyle.Italic, UiKit.MutedText, 60f);
+            Label("Multiplayer can also be opened later from the VR settings.", 19, FontStyle.Italic, UiKit.MutedText, 60f);
         }
 
         private void Big(RectTransform row, string label, float x, System.Action onClick)

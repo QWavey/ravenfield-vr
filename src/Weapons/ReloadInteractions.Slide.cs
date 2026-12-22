@@ -193,7 +193,8 @@ namespace RavenfieldVR.Weapons
                 // bolt that stayed shut under a pull read as broken).
                 if (Vector3.Dot(handGun - _rackStartGun, StrokeDir) > 0.025f)
                 {
-                    turn = 1f;
+                    // Eased up from where the handle is, not jumped to the top in one frame (a pop in the headset).
+                    turn = Mathf.Max(turn, Mathf.MoveTowards(_held.BoltTurn, 1f, Time.unscaledDeltaTime / 0.15f));
                 }
                 if (Mathf.Abs(turn - _held.BoltTurn) > 0.15f)
                 {

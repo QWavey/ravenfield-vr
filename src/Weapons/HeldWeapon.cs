@@ -244,6 +244,7 @@ namespace RavenfieldVR.Weapons
                 HideSeparateThirdPersonModel(rig, weapon, _shadowOnly);
                 // The flat game's casing particles give way to real cases (Casings), here and on its sub weapons.
                 Casings.HideFlat(weapon, _hiddenCasings);
+                _specKnown = GunPhysics.TryGet(rig.Data.Key, out _spec);
                 Handling(rig.Data, weapon, out _oneHandRecoil, out _sagDegrees, out _followRate);
                 FireSelector.ShowLever(weapon);
                 Inertia(rig.Data, weapon, out _inertiaOmega, out _inertiaLever);
@@ -363,6 +364,10 @@ namespace RavenfieldVR.Weapons
                 case ActionType.Melee:
                     return GunCollider.VisibleBounds(rig, out _).size.magnitude > 0.55f ? WeaponClass.LongMelee : WeaponClass.Knife;
             }
+            if (GunPhysics.Shouldered(d.Key))
+            {
+                return WeaponClass.Launcher; // (a Javelin's tube ends near its grip, so it measured as a pistol: ten kilos handled like a pocket gun)
+            }
             if (d.IsPistol)
             {
                 return WeaponClass.Pistol;
@@ -383,6 +388,10 @@ namespace RavenfieldVR.Weapons
         /// </summary>
         internal static bool IsLauncher(WeaponRigData d, Weapon w)
         {
+            if (GunPhysics.Shouldered(d.Key))
+            {
+                return true;
+            }
             if (d.Action != ActionType.SingleShot || w == null || w.configuration == null || w.configuration.ammo > 1
                 || Mathf.Abs(d.LengthFromGrip) <= 0.4f)
             {
@@ -1066,6 +1075,11 @@ namespace RavenfieldVR.Weapons
 
         private static void Inertia(WeaponRigData d, Weapon w, out float omega, out float lever)
         {
+            if (Feel(d, w, out GunPhysics.Handling own))
+            {
+                omega = own.Omega; lever = own.Lever; // (this gun's own weight and balance; the kinds below with the setting off)
+                return;
+            }
             float length = Mathf.Abs(Vector3.Dot(d.MuzzlePoint - d.GripPoint, d.AimAxis));
             if (d.IsPistol)
             {
@@ -1154,7 +1168,7 @@ namespace RavenfieldVR.Weapons
             raw = rawMag > 1.2f ? raw * ((rawMag - 1.2f) / rawMag) : Vector3.zero;
             _handAcc = Vector3.Lerp(_handAcc, raw, 1f - Mathf.Exp(-12f * dt));
             bool supported = Supported || Shouldered;
-            float omega = _inertiaOmega * (supported ? 2.2f : 1f);
+            float omega = _inertiaOmega / Mathf.Sqrt(WeightShare()) * (supported ? 2.2f : 1f);
             // A launcher's weight settles without bobbing: at 0.55 the spring overshot and the tube rocked at about 2 Hz with
             // every small move of the hand (user, 2026-10-16: "rpgs still have alot of shaking").
             bool launcher = _weaponClass == WeaponClass.Launcher;
@@ -1201,6 +1215,11 @@ namespace RavenfieldVR.Weapons
         /// </summary>
         internal static void Handling(WeaponRigData d, Weapon w, out float oneHandRecoil, out float sag, out float follow)
         {
+            if (Feel(d, w, out GunPhysics.Handling own))
+            {
+                oneHandRecoil = own.OneHand; sag = own.Sag; follow = own.Follow; // (this gun's own; the kinds below with the setting off)
+                return;
+            }
             float length = Mathf.Abs(Vector3.Dot(d.MuzzlePoint - d.GripPoint, d.AimAxis));
             if (d.IsPistol)
             {
@@ -1226,6 +1245,79 @@ namespace RavenfieldVR.Weapons
             {
                 oneHandRecoil = 1.9f; sag = 5f; follow = 14f; // rifles, DMRs, snipers
             }
+        }
+
+        /// <summary>
+        /// How this gun handles by its own weight and balance (GunPhysics): the real gun's from the table, for a gun it does not have
+        /// guessed from its length. False with the setting off and for launchers the table has not: those keep their kind's numbers
+        /// (tuned by hand: they shook, 2026-10-16).
+        /// </summary>
+        private static bool Feel(WeaponRigData d, Weapon w, out GunPhysics.Handling feel)
+        {
+            feel = default;
+            if (!GunPhysics.On || d.Action == ActionType.Melee || d.Action == ActionType.Throwable)
+            {
+                return false;
+            }
+            bool known = GunPhysics.TryGet(d.Key, out GunSpec s);
+            if (IsLauncher(d, w))
+            {
+                if (!known)
+                {
+                    return false;
+                }
+                // The kind's tuned numbers, moved a little by what this one weighs against a loaded RPG-7-size tube.
+                float weight = Mathf.Clamp(s.Loaded / 7f, 0.35f, 2.2f);
+                float root = Mathf.Sqrt(weight);
+                feel = new GunPhysics.Handling
+                {
+                    OneHand = 1.6f,
+                    Sag = Mathf.Clamp(8f * root, 5f, 11f),
+                    Follow = Mathf.Clamp(8f / root, 6f, 12f),
+                    Omega = Mathf.Clamp(12f / root, 9f, 17f),
+                    Lever = Mathf.Clamp(0.6f * root, 0.4f, 0.8f)
+                };
+                return true;
+            }
+            float mass, balance;
+            if (known)
+            {
+                mass = s.Loaded;
+                balance = s.Balance;
+            }
+            else
+            {
+                bool shotgun = d.Action == ActionType.ShellFed || d.Action == ActionType.BreakOpen
+                               || d.Action == ActionType.Manual && w != null && w.configuration != null && w.configuration.projectilesPerShot > 1;
+                if (d.IsPistol)
+                {
+                    mass = GunPhysics.PistolMass;
+                    balance = 0.03f;
+                }
+                else
+                {
+                    GunPhysics.Guess(Mathf.Abs(Vector3.Dot(d.MuzzlePoint - d.GripPoint, d.AimAxis)), d.IsMachineGun, shotgun, out mass, out balance);
+                }
+            }
+            feel = GunPhysics.Feel(mass, balance, d.IsPistol);
+            return true;
+        }
+
+        /// <summary>This gun's real figures (<see cref="_specKnown"/>: the table has it).</summary>
+        private readonly GunSpec _spec;
+        private readonly bool _specKnown;
+
+        /// <summary>
+        /// What the gun weighs now against loaded: lighter with its magazine out and as its rounds go (a machine gun's belt is a third
+        /// of it), so it swings quicker, droops less and kicks harder near empty. 1 for a gun with no figures.
+        /// </summary>
+        private float WeightShare()
+        {
+            if (!_specKnown || Ammo == null || !Ammo.UsesDetachableMag)
+            {
+                return 1f;
+            }
+            return GunPhysics.WeightShare(_spec, Ammo.MagInserted, Ammo.MagRounds / (float)Mathf.Max(1, Ammo.Capacity));
         }
 
         // ---------------------------------------------------------------------------------------------
@@ -1991,8 +2083,11 @@ namespace RavenfieldVR.Weapons
             if (_recoilRested)
             {
                 strength = Mathf.Min(strength, VRConfig.RecoilStrength.Value) * RestedKick;
-                if (!fd.SaidRested && (fd.SaidRested = true))
-                Log.InfoOnce("rested:" + fd.Key, $"{fd.Key}: fired laid on something solid, the kick halved ({(fd.BipodFoot.sqrMagnitude > 0f ? "on its bipod" : "under the support hand")}).");
+                if (!fd.SaidRested)
+                {
+                    fd.SaidRested = true;
+                    Log.InfoOnce("rested:" + fd.Key, $"{fd.Key}: fired laid on something solid, the kick halved ({(fd.BipodFoot.sqrMagnitude > 0f ? "on its bipod" : "under the support hand")}).");
+                }
             }
             if (sub == null && !Supported && Braced())
             {
@@ -2001,6 +2096,10 @@ namespace RavenfieldVR.Weapons
                 Log.InfoOnce("braced:" + fd.Key, $"{fd.Key}: fired from a seat with the free hand braced on the vehicle, the kick {BracedKick * 100f:0}%.");
             }
             float kick = ShotKick(c, fd, kind, out float climbShare);
+            if (sub == null && kind != WeaponClass.Launcher)
+            {
+                kick *= Mathf.Pow(WeightShare(), -0.4f); // (the last rounds of a belt from a lighter gun: as GunPhysics.Kick's weight)
+            }
             float random = Mathf.Clamp(c.randomKick, 0f, 5f);
             // Critically damped spring peak = v0 / (omega * e), omega ~ 12 (StepRecoil): ~0.9 m/s per kick unit gives ~2.7 cm
             // back, ~180 deg/s per kick unit ~5.4 degrees of muzzle climb per shot, before the hand factors (a rifle in two
@@ -2009,7 +2108,8 @@ namespace RavenfieldVR.Weapons
             // more flip than push, a heavy rifle's more push than flip.
             _recoilPosVel += new Vector3(0f, 0.1f * kick, -0.9f * kick * Mathf.Max(0.3f, 2f - climbShare)) * strength;
             // A suppressor's weight out at the muzzle holds its flip down a little (c.loud off: the game's suppressed guns).
-            float muzzleWeight = c.loud ? 1f : SuppressedClimb;
+            // (Where the gun's own figures are known, its suppressor's weight is in its climb already: GunPhysics.Climb.)
+            float muzzleWeight = c.loud || sub == null && _specKnown && _spec.Device == MuzzleDevice.Suppressor ? 1f : SuppressedClimb;
             _recoilRotVel += new Vector2(-(180f * kick * climbShare * muzzleWeight + Random.Range(0f, 40f * random)), Random.Range(-25f, 25f) * random) * strength;
             PeakShotImpulse = Mathf.Max(PeakShotImpulse, 180f * kick * climbShare * muzzleWeight * strength);
             _burstClimb = AddBurstClimb(_burstClimb, kick * climbShare * muzzleWeight * strength, Random.Range(-1f, 1f) * random * strength);
@@ -2166,6 +2266,13 @@ namespace RavenfieldVR.Weapons
             {
                 kick *= 1.4f;
             }
+            else if (GunPhysics.TryGet(d.Key, out GunSpec s) && s.Impulse > 0f)
+            {
+                // This gun's real kick, its round's push against its weight: the floors above stand in for guns nothing is known of.
+                bool pistol = kind == WeaponClass.Pistol;
+                climbShare *= GunPhysics.Climb(s.Bore, s.Length, s.Balance, pistol, s.Device);
+                return Mathf.Clamp(GunPhysics.Blend(GunPhysics.Kick(s.Impulse, s.Loaded, pistol, s.Device), Mathf.Max(flat, round), s.Sure), 0.3f, 10f);
+            }
             return Mathf.Clamp(kick, 0.5f, 10f);
         }
 
@@ -2180,7 +2287,8 @@ namespace RavenfieldVR.Weapons
             {
                 return; // (paused with slowed hands the springs stand still: nudges summed and came out as one jolt on unpause; scout)
             }
-            float mass = Rig.Data.Handgun ? 1.3f : Rig.Data.IsMachineGun ? 0.6f : 1f;
+            float mass = _specKnown && _spec.Loaded > 0f ? Mathf.Clamp(Mathf.Pow(GunPhysics.RifleMass / (_spec.Loaded * WeightShare()), 0.45f), 0.5f, 1.5f)
+                : Rig.Data.Handgun ? 1.3f : Rig.Data.IsMachineGun ? 0.6f : 1f;
             Vector3 local = Runtime.RigidPose.Conjugate(GripWorld.rotation) * velocityWorld;
             _recoilPosVel += Vector3.ClampMagnitude(local * mass, 0.5f);
             _recoilRotVel.x += dip * mass;
@@ -2436,7 +2544,7 @@ namespace RavenfieldVR.Weapons
         {
             // Critically damped springs: snappy kick, quick settle. A long gun in one hand comes back down more slowly (and
             // climbs more: the kick is stronger one-handed, see _oneHandRecoil).
-            // Softer than before (260 / 150): the kick stays in view long enough to be seen and felt, and comes back in about
+            // The stiffness by how it is held (RecoveryStiffness): the kick stays in view long enough to be seen and felt, and comes back in about
             // a quarter second.
             // Recovery by how it is held (H3VR's grip-state recovery: none, foregrip, two hands; docs/research/h3vr-gun-feel.md): one
             // hand on a long gun slowest, a pistol in one hand as before, a second hand on it quicker, a stock in the shoulder quicker
@@ -2633,7 +2741,7 @@ namespace RavenfieldVR.Weapons
             {
                 float w = _sagWeight * _sagWeight * (3f - 2f * _sagWeight);
                 Vector3 pitchAxis = gunRot * Vector3.Cross(d.Up, d.AimAxis).normalized;
-                Quaternion target = Quaternion.AngleAxis(_sagDegrees * w * (1f + FatigueSag * Tired), pitchAxis) * gunRot;
+                Quaternion target = Quaternion.AngleAxis(_sagDegrees * Mathf.Sqrt(WeightShare()) * w * (1f + FatigueSag * Tired), pitchAxis) * gunRot;
                 if (Tired > 0.01f)
                 {
                     // A tiring arm wavers: slow, a fraction of a degree, up and down more than aside.

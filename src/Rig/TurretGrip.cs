@@ -288,7 +288,7 @@ namespace RavenfieldVR.Rig
             }
             if (ReloadsByHand(_gun) && _gun.ammo <= 0 && !_gun.reloading)
             {
-                if (!_toldEmpty)
+                if (!_toldEmpty && held == 0)
                 {
                     _toldEmpty = true;
                     UI.UISystem.Instance?.Notice?.Show("Empty: pull the cocking handle on the gun's right side back to reload.", 3f);
@@ -456,27 +456,31 @@ namespace RavenfieldVR.Rig
             }
             for (int i = 0; i < _markers.Count; i++)
             {
-                bool show = i < spots.Count && (!held || empty && i == spots.Count - 1) && NearFreeHand(spots[i], 0.35f);
+                // (Grown by the nearest free hand: nothing at 35 cm, full size at 10 cm, so a hand at the edge grows the glow instead of popping it on and off.)
+                float near = i < spots.Count && (!held || empty && i == spots.Count - 1) ? NearestFreeHand(spots[i]) : float.MaxValue;
+                bool show = near < 0.35f;
                 _markers[i].gameObject.SetActive(show);
                 if (show)
                 {
                     _markers[i].position = spots[i];
+                    _markers[i].localScale = Vector3.one * 0.025f * Mathf.Clamp01((0.35f - near) / 0.25f);
                 }
             }
         }
 
         private static readonly System.Predicate<Transform> GoneMarker = t => t == null;
 
-        private bool NearFreeHand(Vector3 at, float within)
+        private float NearestFreeHand(Vector3 at)
         {
+            float best = float.MaxValue;
             foreach (VRHand hand in _rig.Hands)
             {
-                if (hand != null && hand.Tracked && (hand.Role == HandRole.Free || _holding[(int)hand.Side]) && Vector3.Distance(hand.Palm.position, at) < within)
+                if (hand != null && hand.Tracked && (hand.Role == HandRole.Free || _holding[(int)hand.Side]))
                 {
-                    return true;
+                    best = Mathf.Min(best, Vector3.Distance(hand.Palm.position, at));
                 }
             }
-            return false;
+            return best;
         }
 
         private TextMesh _counter;
@@ -589,8 +593,9 @@ namespace RavenfieldVR.Rig
                 else if (_cockHand == i && _frame != null && _pivotT != null && _gun != null)
                 {
                     Vector3 cock = CockPoint();
-                    Vector3 pull = Vector3.Project(hand.PalmCentre - cock, Muzzle().forward);
-                    at = cock + Vector3.ClampMagnitude(pull, 0.1f);
+                    Vector3 fwd = Muzzle().forward;
+                    float back = Mathf.Clamp(-Vector3.Dot(hand.PalmCentre - cock, fwd), 0f, 0.1f); // (the bolt slides back only: never past its home)
+                    at = cock - fwd * back;
                 }
                 CockpitPin.Set(this, hand, at);
             }

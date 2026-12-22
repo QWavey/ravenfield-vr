@@ -87,13 +87,21 @@ namespace RavenfieldVR.Weapons
                 List<Collider> colliders = ShapeFit.AddColliders(root, pieces);
                 root.AddComponent<LandingSound>();
                 var body = root.AddComponent<Rigidbody>();
-                body.mass = 3f;
+                body.mass = GunPhysics.LooseMass(d.Key, magIn, held.Ammo != null ? held.Ammo.MagRounds / (float)Mathf.Max(1, held.Ammo.Capacity) : 1f, 3f);
                 body.interpolation = RigidbodyInterpolation.Interpolate;
                 RestingBodies.Add(body); // (no interpolation while it lies still)
                 body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
                 body.velocity = velocity;
                 body.angularVelocity = angularVelocity;
                 SetUpBody(body, colliders);
+                if (GunPhysics.TryGet(d.Key, out GunSpec spec))
+                {
+                    // It turns about where the real gun balances (its frame: the grip, the barrel ahead), not the middle of its shape: a
+                    // rifle let go falls muzzle first, a bullpup flat.
+                    Vector3 centre = body.centerOfMass;
+                    centre.z = Mathf.Clamp(spec.Balance, centre.z - 0.15f, centre.z + 0.15f);
+                    body.centerOfMass = centre;
+                }
                 RealTimeFlight.Begin(body); // (the hand's speed is real time: in slow motion a gun let go mid-swing fell straight down off the hand)
                 PropPhysics.IgnorePlayer(colliders);
                 OutOfTheGround(root.transform, colliders, WeaponSystem.Instance != null && WeaponSystem.Instance.Rig != null && WeaponSystem.Instance.Rig.Head != null

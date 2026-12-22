@@ -207,7 +207,7 @@ namespace RavenfieldVR.Rig
                 float fall = s.Fall * Mathf.Max(0f, age - 0.3f) * Mathf.Max(0f, age - 0.3f);
                 float alpha = u < 0.45f ? 1f : 1f - (u - 0.45f) / 0.55f;
                 Color c = s.Color;
-                c.a *= alpha * alpha;
+                c.a *= alpha * alpha * Mathf.Clamp01(age / 0.06f); // (lands over a few frames: on at full strength in one it popped)
                 Color32 c32 = c;
                 float half = s.Size * 0.5f, stretch = 1f + s.Stretch * u;
                 float cos = Mathf.Cos(s.Angle), sin = Mathf.Sin(s.Angle);

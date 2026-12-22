@@ -17,6 +17,7 @@ namespace RavenfieldVR.Rig
         private static Vector3 _lastVelocity;
         private static float _nextBump, _nextHum;
         private static Vector3 _accelAverage;
+        private static float _bumpStrength;
 
         private static Vehicle _smoothedOf;
         private static readonly System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<Rigidbody, RigidbodyInterpolation>> Smoothed =
@@ -153,12 +154,7 @@ namespace RavenfieldVR.Rig
             }
             float jolt = (accel - _accelAverage).magnitude;
             _accelAverage = Vector3.Lerp(_accelAverage, accel, 1f - Mathf.Exp(-dt / 0.3f));
-            if (jolt > 25f && Time.unscaledTime >= _nextBump)
-            {
-                float strength = Mathf.Clamp01((jolt - 25f) / 150f);
-                _nextBump = Time.unscaledTime + 0.12f;
-                Rumble(rig, 0.06f + 0.1f * strength, 60f + 60f * strength, 0.25f + 0.6f * strength);
-            }
+            Bump(rig, jolt);
         }
 
         /// <summary>
@@ -169,11 +165,22 @@ namespace RavenfieldVR.Rig
         {
             VRRig rig = VRRig.Instance;
             Actor actor = GameContext.PlayerActor;
-            if (rig == null || actor == null || actor.dead || actor.seat == null || actor.seat.vehicle != v || jolt <= 25f || Time.unscaledTime < _nextBump || GameContext.GameMenuOpen)
+            if (rig == null || actor == null || actor.dead || actor.seat == null || actor.seat.vehicle != v || GameContext.GameMenuOpen)
             {
                 return;
             }
+            Bump(rig, jolt);
+        }
+
+        /// <summary>A bump by its jolt beyond 25 m/s a second. A stronger one comes through the 0.12 s gap, as a hit does (OnHit).</summary>
+        private static void Bump(VRRig rig, float jolt)
+        {
             float strength = Mathf.Clamp01((jolt - 25f) / 150f);
+            if (jolt <= 25f || (Time.unscaledTime < _nextBump && strength <= _bumpStrength))
+            {
+                return;
+            }
+            _bumpStrength = strength;
             _nextBump = Time.unscaledTime + 0.12f;
             Rumble(rig, 0.06f + 0.1f * strength, 60f + 60f * strength, 0.25f + 0.6f * strength);
         }

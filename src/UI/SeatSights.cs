@@ -14,6 +14,7 @@ namespace RavenfieldVR.UI
     {
         private const float Distance = 80f;
         private const float NearRange = 2.5f;
+        private const int UiLayer = 5; // Unity's UI layer: the overlay camera draws the sights there
 
         private sealed class Sight
         {
@@ -142,7 +143,7 @@ namespace RavenfieldVR.UI
                 foreach (Transform c in t.GetComponentsInChildren<Transform>(true))
                 {
                     sight.Layers.Add(new KeyValuePair<GameObject, int>(c.gameObject, c.gameObject.layer));
-                    c.gameObject.layer = 5;
+                    c.gameObject.layer = UiLayer;
                 }
                 foreach (Renderer sr in t.GetComponentsInChildren<Renderer>(true))
                 {

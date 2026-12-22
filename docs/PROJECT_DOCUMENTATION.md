@@ -1613,3 +1613,21 @@ exact mode, chamber by hand, a trigger reset click. What was built, all in `Held
 
 Offline: `GunFeelTests` in tools/tests/OfflineTests.cs. None of it has been tried in the headset yet. The constants are first
 guesses to tune from the user's feel.
+
+## 23. Every gun by its own weight and cartridge (2026-12-22, Tasks 487)
+
+- **Data**: `tools/export_checks/gun_specs.json` (one entry per exported gun: the real gun, weights, cartridge, length, bore, balance, muzzle
+  device, how sure). `gun_physics_table.py` checks each figure against a cartridge table and ranges per kind, replaces what cannot be, and
+  writes `src/Weapons/GunPhysicsTable.cs`. `--import <journal.jsonl>` takes in a swarm's results first. Never edit the table by hand: use
+  `MANUAL` in the script.
+- **Feel** (`GunPhysics.Feel`): mass and balance to the one-handed kick factor, droop (degrees), trail, lag (the spring's omega) and dip. The
+  curves pass through the tuned kinds: 3.9 kg at 11 cm is the rifle (1.9 / 5 / 14 / 20 / 0.35), 10 kg at 17 cm the machine gun. Pistols
+  trail at 60 and have no lag until they weigh more than a service pistol.
+- **Kick** (`GunPhysics.Kick`, `Blend`): the round's push (bullet and powder gas, N*s) over the gun's weight, less for a brake or a
+  suppressor, blended with the game's own recoil by how sure the gun is known. `Climb`: bore height over the hand, length, balance, device.
+- **Rounds left** (`WeightShare`): the gun lightens as the magazine empties and with it out; a belt gun most.
+- **Launchers**: kick by the user's wish, not by figures. `Shouldered` (no cartridge, over 5.5 kg) makes a Javelin a launcher.
+- **Cartridges** (`Cartridges.cs`): case outline, bullet, masses, steel or brass. `Casings.Kind` values from `Named` on are a cartridge's
+  place in the list; `MeshOf` turns each once, when first needed. A gun's own round or shell model still goes before it.
+- Offline: `GunPhysicsTests`. The setting `Weapons/RealGunPhysics` off gives the kinds' numbers back.
+

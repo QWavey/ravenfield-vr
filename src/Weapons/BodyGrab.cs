@@ -108,6 +108,8 @@ namespace RavenfieldVR.Weapons
         /// back of the neck: "neck snapping doesn't work", user, 2026-10-25).
         /// </summary>
         private const float NeckReach = 0.3f;
+        /// <summary>The head this far from the fist lets a neck hold go (m): wider than the reach, so a hold does not drop on a wobble.</summary>
+        private const float NeckLetGo = 0.45f;
         /// <summary>How far behind: the way the soldier looks within this of the way from the player to him (degrees; behind his shoulders).</summary>
         private const float BehindDegrees = 90f;
         /// <summary>The wrist turned this far from where it took hold (degrees): the neck breaks (70 was near the end of a wrist's roll).</summary>
@@ -525,7 +527,7 @@ namespace RavenfieldVR.Weapons
                     TakeNeck(i, hand, best);
                     return;
                 }
-                if (!best.dead && !best.ragdoll.IsRagdoll() && (HeadOf(best) - palm).sqrMagnitude < 0.45f * 0.45f && !Log.Logged("neck-missed"))
+                if (!best.dead && !best.ragdoll.IsRagdoll() && (HeadOf(best) - palm).sqrMagnitude < NeckLetGo * NeckLetGo && !Log.Logged("neck-missed"))
                 {
                     Log.InfoOnce("neck-missed", $"No neck hold on {best.name}: {BehindAngle(best, player):0} degrees from behind him (under {BehindDegrees:0} needed), "
                                                 + $"the head {(HeadOf(best) - palm).magnitude * 100f:0} cm from the fist (under {NeckReach * 100f:0}), {(best.team == player.team ? "a friend" : "an enemy")}"
@@ -824,7 +826,7 @@ namespace RavenfieldVR.Weapons
         private void FollowNeck(int i, VRHand hand, Hold hold, Actor player, bool canHold)
         {
             Actor a = hold.Actor;
-            if (a == null || !canHold || !hand.GrabHeld || (HeadOf(a) - hand.PalmCentre).sqrMagnitude > 0.45f * 0.45f)
+            if (a == null || !canHold || !hand.GrabHeld || (HeadOf(a) - hand.PalmCentre).sqrMagnitude > NeckLetGo * NeckLetGo)
             {
                 Release(i, hand, thrown: false); // let go (or pulled away): his AI back
                 return;

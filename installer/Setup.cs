@@ -124,7 +124,7 @@ namespace RavenfieldVR.Setup
                     bool option = !Flag("--no-steam-option"), entry = !Flag("--no-steam-play-entry");
                     if ((option || entry) && SteamLaunchOption.SteamRunning())
                     {
-                        write("Steam is running: Steam's Play options not changed (close Steam or use the setup window).");
+                        write("Steam is running: Steam's launch option and Play menu entry were not changed (close Steam or use the setup window).");
                         SteamLibraryShortcut.ApplyArt(write); // (the library pictures need no closed Steam)
                     }
                     else
@@ -1782,7 +1782,7 @@ namespace RavenfieldVR.Setup
             {
                 string what = add ? "set up" : "take back out";
                 DialogResult answer = MessageBox.Show(this,
-                    "Steam has to close for a moment to " + what + " Ravenfield's Play options (Steam writes them back when it exits).\n\n" +
+                    "Steam has to close for a moment to " + what + " Ravenfield's launch option and Play menu entry (Steam writes them back when it exits).\n\n" +
                     "Close Steam now? It is started again right after.\n\n" +
                     (add ? "No: " + (launchOption ? "the launch option is copied to the clipboard instead. Paste it in Steam > Ravenfield > Properties > Launch Options. " : "") +
                            (playEntry ? "The \"" + SteamPlayEntry.Description + "\" entry needs Steam closed: run Setup again when Steam is not running." : "")
@@ -1798,7 +1798,7 @@ namespace RavenfieldVR.Setup
                 Log("Closing Steam…");
                 if (!await Task.Run(() => SteamLaunchOption.ShutdownSteam(TimeSpan.FromSeconds(30))))
                 {
-                    Log("Steam did not close in time; its Play options were not changed.");
+                    Log("Steam did not close in time; its launch option and Play menu entry were not changed.");
                     _steamUnchanged = true;
                     CopyOption();
                     return;
@@ -1849,7 +1849,7 @@ namespace RavenfieldVR.Setup
                 }
                 catch (Exception e)
                 {
-                    Log("Could not change Steam's Play list: " + e.Message);
+                    Log("Could not change Steam's Play menu: " + e.Message);
                     failed = true;
                 }
                 try

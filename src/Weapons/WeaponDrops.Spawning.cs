@@ -664,7 +664,7 @@ namespace RavenfieldVR.Weapons
         /// The magazine hidden on a copy of a weapon type's world model (<see cref="ModelFor"/>: a drop's, a holster's): its parts found
         /// from an analysis already made (never one run here). The number hidden; -1 when it cannot be told (no analysis, no model).
         /// </summary>
-        internal static int HideMagazineOnModel(GameObject model, WeaponManager.WeaponEntry entry)
+        internal static int HideMagazineOnModel(GameObject model, WeaponManager.WeaponEntry entry, List<HiddenPart> parts = null)
         {
             Weapon prefab = entry?.prefab != null ? entry.prefab.GetComponent<Weapon>() : null;
             Transform tpAsset = prefab != null ? prefab.thirdPersonTransform : null;
@@ -680,7 +680,31 @@ namespace RavenfieldVR.Weapons
             }
             var paths = new List<int[]> { d.MagazinePath };
             paths.AddRange(d.MagazinePartPaths);
-            return HideInWorldModel(model.transform.GetChild(0), tpPath, paths); // (the template's third-person model)
+            return HideInWorldModel(model.transform.GetChild(0), tpPath, paths, parts); // (the template's third-person model)
+        }
+
+        /// <summary>A part hidden on a copy of a gun's model, as it was: shown again without copying the whole gun anew.</summary>
+        internal sealed class HiddenPart
+        {
+            public Transform Part;
+            public Vector3 Scale;
+            public readonly List<Renderer> Drawn = new List<Renderer>();
+
+            public void Show(bool on)
+            {
+                if (Part == null)
+                {
+                    return;
+                }
+                Part.localScale = on ? Scale : Vector3.one * 1e-4f;
+                foreach (Renderer r in Drawn)
+                {
+                    if (r != null)
+                    {
+                        r.enabled = on;
+                    }
+                }
+            }
         }
 
         /// <summary>
@@ -690,7 +714,7 @@ namespace RavenfieldVR.Weapons
         /// hidden part would leave an invisible collider beside the gun; Task 268). A part outside the third-person model is never
         /// drawn in a copy. Returns how many were hidden.
         /// </summary>
-        private static int HideInWorldModel(Transform model, int[] tpPath, IEnumerable<int[]> paths)
+        private static int HideInWorldModel(Transform model, int[] tpPath, IEnumerable<int[]> paths, List<HiddenPart> parts = null)
         {
             Vector3 tiny = Vector3.one * 1e-4f;
             int hidden = 0;
@@ -714,10 +738,19 @@ namespace RavenfieldVR.Weapons
                 Transform part = WeaponRig.Resolve(model, rest);
                 if (part != null)
                 {
+                    HiddenPart was = parts != null ? new HiddenPart { Part = part, Scale = part.localScale } : null;
                     part.localScale = tiny;
                     foreach (Renderer r in part.GetComponentsInChildren<Renderer>(true))
                     {
+                        if (was != null && r.enabled)
+                        {
+                            was.Drawn.Add(r);
+                        }
                         r.enabled = false;
+                    }
+                    if (was != null)
+                    {
+                        parts.Add(was);
                     }
                     hidden++;
                 }
@@ -814,7 +847,8 @@ namespace RavenfieldVR.Weapons
                 _lastColliderMs = (float)parts.Elapsed.TotalMilliseconds;
                 root.AddComponent<LandingSound>();
                 var body = root.AddComponent<Rigidbody>();
-                body.mass = 3f;
+                Weapon kind = entry.prefab != null ? entry.prefab.GetComponent<Weapon>() : null;
+                body.mass = kind != null ? GunPhysics.LooseMass(WeaponAnalyzer.KeyOf(kind, entry), true, 1f, 3f) : 3f;
                 body.interpolation = RigidbodyInterpolation.Interpolate;
                 RestingBodies.Add(body); // (no interpolation while it lies still)
                 body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;

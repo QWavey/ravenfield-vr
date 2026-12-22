@@ -16,6 +16,8 @@ namespace RavenfieldVR.Weapons
     internal sealed class MuzzleFireball
     {
         private const int Pool = 6, Size = 64;
+        /// <summary>The steady glow's one picture: its tint and size carry the strength (a picture per tenth stepped both as it faded).</summary>
+        private const float GlowPicture = 0.4f;
         private static readonly int TintColorId = Shader.PropertyToID("_TintColor");
 
         private sealed class Ball
@@ -152,13 +154,13 @@ namespace RavenfieldVR.Weapons
                 _glow.Born = -1f;
                 return;
             }
-            KeyValuePair<Texture2D, float> t = TextureFor(power, 0f);
+            KeyValuePair<Texture2D, float> t = TextureFor(GlowPicture, 0f);
             if (_glow.Material.mainTexture != t.Key)
             {
                 _glow.Material.mainTexture = t.Key;
             }
-            _glow.RadiusPx = t.Value;
-            _glow.Strength = PictureTenths(power) / 10f;
+            _glow.RadiusPx = t.Value * LensEffects.CoreRadius(power) / LensEffects.CoreRadius(GlowPicture);
+            _glow.Strength = GlowPicture;
             _glow.Muzzle = muzzle;
             _glow.Ahead = ahead;
             _glow.Power = power;

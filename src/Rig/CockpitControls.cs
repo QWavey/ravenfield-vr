@@ -474,7 +474,7 @@ namespace RavenfieldVR.Rig
 
         /// <summary>After the game's own wheel animation: the rim sits exactly where the hands turned it.</summary>
         private GameObject _leverHint;
-        private Material _leverHintMaterial;
+
         private bool _leverNear;
 
         /// <summary>
@@ -564,7 +564,7 @@ namespace RavenfieldVR.Rig
             }
             hint.transform.position = at;
             float k = Mathf.Clamp01(1f - distance / 0.3f);
-            hint.GetComponent<Renderer>().sharedMaterial.color = new Color(0.55f, 0.85f, 1f, 0.15f + 0.5f * k);
+            hint.GetComponent<Renderer>().sharedMaterial.color = new Color(0.55f, 0.85f, 1f, 0.55f * Mathf.Sqrt(k));
             bool reached = distance < reach;
             if (reached && !wasNear && hand != null)
             {
@@ -592,41 +592,7 @@ namespace RavenfieldVR.Rig
                     }
                 }
             }
-            bool show = nearest < 0.3f;
-            if (!show)
-            {
-                if (_leverHint != null && _leverHint.activeSelf)
-                {
-                    _leverHint.SetActive(false);
-                }
-                _leverNear = false;
-                return;
-            }
-            if (_leverHint == null)
-            {
-                _leverHint = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                _leverHint.name = "RavenfieldVR Throttle Lever";
-                Object.Destroy(_leverHint.GetComponent<Collider>());
-                Object.DontDestroyOnLoad(_leverHint);
-                _leverHintMaterial = new Material(Shader.Find("Sprites/Default")) { renderQueue = 3100 };
-                var r = _leverHint.GetComponent<Renderer>();
-                r.sharedMaterial = _leverHintMaterial;
-                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                _leverHint.transform.localScale = Vector3.one * 0.035f;
-            }
-            if (!_leverHint.activeSelf)
-            {
-                _leverHint.SetActive(true);
-            }
-            _leverHint.transform.position = _throttle.position;
-            float k = Mathf.Clamp01(1f - nearest / 0.3f);
-            _leverHintMaterial.color = new Color(0.55f, 0.85f, 1f, 0.15f + 0.55f * k);
-            bool reached = nearest < 0.16f; // (the lever's own reach)
-            if (reached && !_leverNear && near != null)
-            {
-                near.Haptic(0.015f, 180f, 0.3f);
-            }
-            _leverNear = reached;
+            _leverNear = Hint(ref _leverHint, _throttle != null ? _throttle.position : Vector3.zero, nearest, 0.16f, _leverNear, near); // (0.16: the lever's own reach)
         }
 
         /// <summary>The hint's object, with the rig.</summary>
@@ -640,15 +606,7 @@ namespace RavenfieldVR.Rig
                 VehicleInput.Trim = null;
             });
             CockpitPin.ClearAll(this, _rig.Hands); // (its pins let go: a pin left owned by a dead system kept the hand from later ones; scout)
-            if (_leverHint != null)
-            {
-                Object.Destroy(_leverHint);
-            }
-            if (_leverHintMaterial != null)
-            {
-                Object.Destroy(_leverHintMaterial);
-            }
-            foreach (GameObject g in new[] { _stickHint, _rimHint })
+            foreach (GameObject g in new[] { _stickHint, _rimHint, _leverHint })
             {
                 if (g != null)
                 {
