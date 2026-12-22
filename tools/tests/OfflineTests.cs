@@ -4244,10 +4244,26 @@ namespace RavenfieldVR.Tests
             {
             }
 
-            string real = SteamPlayEntry.CachePath();
-            if (!System.IO.File.Exists(real))
+            // An empty appinfo.vdf (a Steam that keeps its app info in appcache\appinfo\, 2026-12-22): no entry, no failure, the file left as it is.
+            string empty = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "rfvr-test-appinfo-empty-" + Guid.NewGuid().ToString("N") + ".vdf");
+            System.IO.File.WriteAllBytes(empty, new byte[0]);
+            try
             {
-                Console.WriteLine("skip Play entry: no appinfo.vdf at " + real);
+                var said = new List<string>();
+                Check(SteamPlayEntry.Unused(empty) && SteamPlayEntry.IsPresent(empty) == null, "Play entry: an empty app cache holds no entry and is no error");
+                Check(!SteamPlayEntry.Change(empty, true, said.Add) && said.Count == 1 && said[0].Contains("library"), "Play entry: adding to an empty app cache points at the library item");
+                Check(!SteamPlayEntry.Change(empty, false, said.Add) && said.Count == 1, "Play entry: removing from an empty app cache is quiet");
+                Check(new System.IO.FileInfo(empty).Length == 0 && !System.IO.File.Exists(empty + ".rfvr-tmp"), "Play entry: an empty app cache is left as it was");
+            }
+            finally
+            {
+                System.IO.File.Delete(empty);
+            }
+
+            string real = SteamPlayEntry.CachePath();
+            if (!System.IO.File.Exists(real) || SteamPlayEntry.Unused(real))
+            {
+                Console.WriteLine("skip Play entry: no filled appinfo.vdf at " + real);
                 return;
             }
             string copy = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "rfvr-test-appinfo-" + Guid.NewGuid().ToString("N") + ".vdf");

@@ -57,9 +57,20 @@ namespace RavenfieldVR.Setup
             }
         }
 
+        /// <summary>
+        /// Whether this Steam keeps its app info elsewhere: a Steam installed in December 2026 leaves appinfo.vdf empty and writes
+        /// appcache\appinfo\appinfo_NN.vdf instead, in a format this setup does not write. The library item of its own is what is left then.
+        /// (Read as a broken cache, it closed Steam for nothing and every Setup run ended with "start the launcher by hand".)
+        /// </summary>
+        public static bool Unused(string file) => File.Exists(file) && new FileInfo(file).Length == 0;
+
         /// <summary>Whether the cache holds the entry; null when Ravenfield's app info is not in it.</summary>
         public static bool? IsPresent(string file)
         {
+            if (Unused(file))
+            {
+                return null;
+            }
             var info = AppInfoFile.Load(file);
             KvNode launch = info.LaunchBlock(AppId, out _, out _);
             return launch == null ? (bool?)null : Ours(launch).Any();
@@ -71,6 +82,14 @@ namespace RavenfieldVR.Setup
             if (!File.Exists(file))
             {
                 log("Steam's app cache was not found (" + file + "); the Ravenfield VR entry was not " + (add ? "added." : "removed."));
+                return false;
+            }
+            if (Unused(file))
+            {
+                if (add)
+                {
+                    log("This Steam has no Play list the setup can add to; \"" + Description + "\" is an item of its own in the Steam library instead.");
+                }
                 return false;
             }
             if (string.Equals(Path.GetFullPath(file), Path.GetFullPath(CachePath()), StringComparison.OrdinalIgnoreCase) && SteamLaunchOption.SteamRunning())

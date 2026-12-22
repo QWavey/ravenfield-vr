@@ -1578,6 +1578,8 @@ namespace RavenfieldVR.Setup
                 {
                     Log(_steamUnchanged
                         ? "Done. Start Ravenfield with RavenfieldVR-Launcher.exe in the game folder, or with SteamVR running."
+                        : _libraryItemOnly
+                        ? "Done. Start \"" + SteamPlayEntry.Description + "\" from your Steam library."
                         : _steamLaunch.Checked
                         ? "Done. Press Play on Ravenfield in Steam and pick " + (_steamPlay.Checked ? "\"" + SteamPlayEntry.Description + "\", or Ravenfield for VR or flat." : "VR or flat.")
                         : _steamPlay.Checked
@@ -1731,9 +1733,13 @@ namespace RavenfieldVR.Setup
         /// <summary>Steam was left as it was (not closed when asked): the last message does not tell the player to use its Play entry.</summary>
         private bool _steamUnchanged;
 
+        /// <summary>Steam has no Play list to add to (see <see cref="SteamPlayEntry.Unused"/>) and the library item is there: the last message names that.</summary>
+        private bool _libraryItemOnly;
+
         private async Task SetSteamOptions(string game, bool add, bool launchOption, bool playEntry)
         {
             _steamUnchanged = false;
+            _libraryItemOnly = false;
             string launcher = Path.Combine(game, Installer.LauncherName);
             string option = SteamLaunchOption.OptionFor(launcher);
             bool restart = false;
@@ -1825,13 +1831,15 @@ namespace RavenfieldVR.Setup
             }
             if (playEntry)
             {
+                bool noPlayList = add && SteamPlayEntry.Unused(SteamPlayEntry.CachePath());
                 try
                 {
                     await Task.Run(() =>
                     {
                         if (add)
                         {
-                            failed |= !SteamPlayEntry.Ensure(SteamPlayEntry.CachePath(), Log);
+                            bool there = SteamPlayEntry.Ensure(SteamPlayEntry.CachePath(), Log);
+                            failed |= !there && !noPlayList;
                         }
                         else
                         {
@@ -1863,6 +1871,8 @@ namespace RavenfieldVR.Setup
                 {
                     Log("Could not change the Steam library: " + e.Message);
                 }
+                _libraryItemOnly = noPlayList && SteamLibraryShortcut.AnyPresent();
+                failed |= noPlayList && !_libraryItemOnly;
             }
             _steamUnchanged = failed; // (the last line tells of no Play entry that is not there)
             if (restart)
