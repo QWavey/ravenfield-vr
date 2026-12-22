@@ -10,20 +10,24 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
 failed = passed = 0
+lock = threading.Lock()
 
 
 def check(ok, what):
     global failed, passed
-    if ok:
-        passed += 1
-    else:
-        failed += 1
-        print('FAIL', what)
+    with lock:
+        if ok:
+            passed += 1
+        else:
+            failed += 1
+            print('FAIL', what)
 
 
 def make(base, launch_option):
@@ -60,7 +64,7 @@ def exists(game, rel):
     return os.path.exists(os.path.join(game, rel))
 
 
-for in_use in (True, False):
+def launcher_case(in_use):
     base = tempfile.mkdtemp(prefix='rfvr-uninstall-')
     try:
         game, steam = make(base, in_use)
@@ -76,7 +80,6 @@ for in_use in (True, False):
               "another plugin's config and BepInEx it did not install kept")
     finally:
         shutil.rmtree(base, ignore_errors=True)
-
 
 
 def make_with_bepinex(base, patcher):
@@ -104,37 +107,49 @@ def read(game, rel):
         return f.read()
 
 
-# BepInEx it installed, with another mod's preloader patcher: kept with -RemoveConfig (as the setup keeps it), its loader too.
-base = tempfile.mkdtemp(prefix='rfvr-uninstall-')
-try:
-    game, steam = make_with_bepinex(base, patcher=True)
-    code, out = run(game, steam, '-RemoveConfig')
-    check(code == 0 and exists(game, 'BepInEx/patchers/other.patcher.dll') and exists(game, 'BepInEx/core/BepInEx.dll'),
-          f'-RemoveConfig with another mod\'s patcher: BepInEx kept ({out.strip()[-200:]})')
-    check(exists(game, 'winhttp.dll') and read(game, 'winhttp.dll') == 'bepinex loader', 'BepInEx kept: its own loader kept, not the backed-up original')
-finally:
-    shutil.rmtree(base, ignore_errors=True)
+def patcher_case():
+    # BepInEx it installed, with another mod's preloader patcher: kept with -RemoveConfig (as the setup keeps it), its loader too.
+    base = tempfile.mkdtemp(prefix='rfvr-uninstall-')
+    try:
+        game, steam = make_with_bepinex(base, patcher=True)
+        code, out = run(game, steam, '-RemoveConfig')
+        check(code == 0 and exists(game, 'BepInEx/patchers/other.patcher.dll') and exists(game, 'BepInEx/core/BepInEx.dll'),
+              f'-RemoveConfig with another mod\'s patcher: BepInEx kept ({out.strip()[-200:]})')
+        check(exists(game, 'winhttp.dll') and read(game, 'winhttp.dll') == 'bepinex loader', 'BepInEx kept: its own loader kept, not the backed-up original')
+    finally:
+        shutil.rmtree(base, ignore_errors=True)
 
-# No patcher, -RemoveConfig: BepInEx goes, and the loader file it replaced is put back and left there.
-base = tempfile.mkdtemp(prefix='rfvr-uninstall-')
-try:
-    game, steam = make_with_bepinex(base, patcher=False)
-    code, out = run(game, steam, '-RemoveConfig')
-    check(code == 0 and not exists(game, 'BepInEx'), f'-RemoveConfig, nothing else on BepInEx: BepInEx removed ({out.strip()[-200:]})')
-    check(exists(game, 'winhttp.dll') and read(game, 'winhttp.dll') == 'original', "the other tool's winhttp.dll put back and not deleted with BepInEx")
-    check(not exists(game, 'RavenfieldVR-backup'), 'the backup copy put back and its emptied folders removed')
-finally:
-    shutil.rmtree(base, ignore_errors=True)
 
-# No patcher, settings kept: BepInEx stays with its own loader.
-base = tempfile.mkdtemp(prefix='rfvr-uninstall-')
-try:
-    game, steam = make_with_bepinex(base, patcher=False)
-    code, out = run(game, steam)
-    check(code == 0 and exists(game, 'BepInEx/core/BepInEx.dll') and read(game, 'winhttp.dll') == 'bepinex loader',
-          f'settings kept: BepInEx and its own loader stay ({out.strip()[-200:]})')
-finally:
-    shutil.rmtree(base, ignore_errors=True)
+def nothing_else_case():
+    # No patcher, -RemoveConfig: BepInEx goes, and the loader file it replaced is put back and left there.
+    base = tempfile.mkdtemp(prefix='rfvr-uninstall-')
+    try:
+        game, steam = make_with_bepinex(base, patcher=False)
+        code, out = run(game, steam, '-RemoveConfig')
+        check(code == 0 and not exists(game, 'BepInEx'), f'-RemoveConfig, nothing else on BepInEx: BepInEx removed ({out.strip()[-200:]})')
+        check(exists(game, 'winhttp.dll') and read(game, 'winhttp.dll') == 'original', "the other tool's winhttp.dll put back and not deleted with BepInEx")
+        check(not exists(game, 'RavenfieldVR-backup'), 'the backup copy put back and its emptied folders removed')
+    finally:
+        shutil.rmtree(base, ignore_errors=True)
+
+
+def settings_kept_case():
+    # No patcher, settings kept: BepInEx stays with its own loader.
+    base = tempfile.mkdtemp(prefix='rfvr-uninstall-')
+    try:
+        game, steam = make_with_bepinex(base, patcher=False)
+        code, out = run(game, steam)
+        check(code == 0 and exists(game, 'BepInEx/core/BepInEx.dll') and read(game, 'winhttp.dll') == 'bepinex loader',
+              f'settings kept: BepInEx and its own loader stay ({out.strip()[-200:]})')
+    finally:
+        shutil.rmtree(base, ignore_errors=True)
+
+
+# Each case has a folder of its own and most of its time is PowerShell starting: side by side (one after another they took 55 s).
+with ThreadPoolExecutor(5) as pool:
+    for case in [pool.submit(launcher_case, True), pool.submit(launcher_case, False), pool.submit(patcher_case),
+                 pool.submit(nothing_else_case), pool.submit(settings_kept_case)]:
+        case.result()
 
 print(f'{passed} passed, {failed} failed')
 sys.exit(1 if failed else 0)
