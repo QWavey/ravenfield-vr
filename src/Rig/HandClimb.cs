@@ -56,6 +56,11 @@ namespace RavenfieldVR.Rig
             {
                 Carry = Vector3.zero; // (a fling's slide ends with a death or a seat: it slid the body on for a second; climb scout)
             }
+            if (can && Climbing && SteelInput.GetButtonDown(SteelInput.KeyBinds.Jump))
+            {
+                JumpOff(rig, player);
+                return;
+            }
             for (int i = 0; i < 2; i++)
             {
                 VRHand hand = rig != null ? rig.Hands[i] : null;
@@ -227,6 +232,28 @@ namespace RavenfieldVR.Rig
             {
                 _pullVelocity = Vector3.zero;
             }
+        }
+
+        /// <summary>
+        /// Jump pressed while hanging: both hands let go and he pushes off, up as a jump from the ground and a little the way he looks. The
+        /// game's own jump needs ground, and the press was lost without a word (journeys, 2026-12-22).
+        /// </summary>
+        private static void JumpOff(VRRig rig, FpsActorController player)
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                VRHand hand = rig.Hands[i];
+                SqueezeAt[i] = -1f; // (still closed, they do not take hold again until opened)
+                if (hand == null || !Holding[i])
+                {
+                    continue;
+                }
+                LetGo(i, hand, player, false);
+                hand.Haptic(0.05f, 90f, 0.6f);
+            }
+            Vector3 ahead = rig.Head != null ? Vector3.ProjectOnPlane(rig.Head.forward, Vector3.up).normalized : Vector3.zero;
+            MoveVelocity(player.controller) = new Vector3(0f, player.controller.m_JumpSpeed, 0f);
+            Carry = ahead * 1.5f;
         }
 
         /// <summary>The sideways part of a let-go swing (game m/s), moved each physics step and fading (<see cref="ClimbHoldsMovementPatch"/>).</summary>

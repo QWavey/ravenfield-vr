@@ -19,7 +19,42 @@ namespace RavenfieldVR.Net
         /// A loaded magazine let go by this player's hand: given to the friend whose hand it is at, if one is there with a gun it fits.
         /// True: it is his now (the caller takes it out of the world).
         /// </summary>
-        internal static bool TryGive(Weapons.MagazineProp mag)
+        internal static bool TryGive(Weapons.MagazineProp mag) => TryGive(mag, Reach, false);
+
+        /// <summary>A magazine thrown to him counts as caught within this of his palms or the middle of his chest (m).</summary>
+        private const float CatchReach = 0.35f;
+        private static readonly System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<Weapons.MagazineProp, float>> Thrown =
+            new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<Weapons.MagazineProp, float>>();
+
+        /// <summary>
+        /// A magazine thrown by this player's hand: looked after for two seconds, and his friend's when it flies within his reach. Only one let
+        /// go at his very hand was given; one tossed to him flew past and lay on this PC's ground, unseen on his (journeys, 2026-12-22).
+        /// </summary>
+        internal static void Watch(Weapons.MagazineProp mag)
+        {
+            Thrown.Add(new System.Collections.Generic.KeyValuePair<Weapons.MagazineProp, float>(mag, Time.time + 2f));
+        }
+
+        /// <summary>Once a frame in a shared match.</summary>
+        internal static void UpdateThrown()
+        {
+            for (int i = Thrown.Count - 1; i >= 0; i--)
+            {
+                Weapons.MagazineProp mag = Thrown[i].Key;
+                bool over = mag == null || mag.Go == null || !mag.IsDropped || Time.time > Thrown[i].Value;
+                if (!over && TryGive(mag, CatchReach, true))
+                {
+                    mag.Destroy("caught by a friend");
+                    over = true;
+                }
+                if (over)
+                {
+                    Thrown.RemoveAt(i);
+                }
+            }
+        }
+
+        private static bool TryGive(Weapons.MagazineProp mag, float reach, bool chest)
         {
             NetSession session = NetGame.SessionNow;
             if (mag == null || mag.Go == null || mag.Rounds <= mag.PouchRounds || session == null || session.State != NetState.Connected || session.PlayerCount < 2
@@ -42,7 +77,8 @@ namespace RavenfieldVR.Net
                     continue; // (a player still in the game, alive, with his hands told and the same gun in them: to one who had left, the send went nowhere and the magazine was gone; handover scout)
                 }
                 Vector3 origin = a.Position();
-                if ((origin + p.LeftNow - at).sqrMagnitude > Reach * Reach && (origin + p.RightNow - at).sqrMagnitude > Reach * Reach)
+                if ((origin + p.LeftNow - at).sqrMagnitude > reach * reach && (origin + p.RightNow - at).sqrMagnitude > reach * reach
+                    && !(chest && (origin + Vector3.up * 1.2f - at).sqrMagnitude < reach * reach))
                 {
                     continue;
                 }
@@ -118,6 +154,7 @@ namespace RavenfieldVR.Net
             NetPlayer from = NetGame.SessionNow?.Player(sender);
             string name = from != null && from.Info != null && !string.IsNullOrEmpty(from.Info.Name) ? from.Info.Name : "Your friend";
             UI.UISystem.Instance?.Notice?.Show(back ? $"{name} had no room for it: {took} rounds back in your reserve." : $"{name} handed you a magazine (+{took} rounds).", 3f);
+            Weapons.WeaponSystem.Instance?.Sounds?.Play(Weapons.MechSound.MagIn, me.Position(), 0.6f); // (the catch heard: the game's own magazine sound, at him)
             if (VRManager.Active && Rig.VRRig.Instance != null)
             {
                 foreach (Rig.VRHand hand in Rig.VRRig.Instance.Hands)

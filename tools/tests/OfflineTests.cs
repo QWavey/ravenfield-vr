@@ -92,6 +92,7 @@ namespace RavenfieldVR.Tests
             SteeringTests(mod);
             GunPhysicsTests(mod);
             WeightSpringTests(mod);
+            LandingFeelTests(mod);
             DeadzoneTests(mod);
             ConfigTests(mod);
             JsonTests(mod);
@@ -347,6 +348,21 @@ namespace RavenfieldVR.Tests
             }
             Check(wrong == 0, $"Cartridges: all {all.Length} can be drawn");
             Check(unnamed == 0 && named > 150, $"Cartridges: the {named} guns with a named round name one that exists");
+        }
+
+        /// <summary>A landing is felt from a jump on, harder and lower the faster it is, never beyond what a hand gets.</summary>
+        private static void LandingFeelTests(System.Reflection.Assembly mod)
+        {
+            System.Reflection.MethodInfo pulse = mod.GetType("RavenfieldVR.Rig.LandingFeel")?.GetMethod("Pulse", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+            Check(pulse != null, "Landing: found");
+            if (pulse == null)
+            {
+                return;
+            }
+            Func<float, UnityEngine.Vector3> at = speed => (UnityEngine.Vector3)pulse.Invoke(null, new object[] { speed });
+            UnityEngine.Vector3 step = at(1.5f), jump = at(5f), roof = at(9f), far = at(40f);
+            Check(step.z == 0f && at(float.NaN).z == 0f && jump.z > 0.2f && roof.z > jump.z && far.z >= roof.z && far.z <= 1f && far.x < 0.15f && roof.y < jump.y,
+                  "Landing: a step is not felt, a jump lightly, a roof hard");
         }
 
         /// <summary>A held gun's lag (WeightSpring): still in a steady hand, behind a quick one, back within a second, the same at 45 and 120 Hz.</summary>

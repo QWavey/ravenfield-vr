@@ -173,6 +173,7 @@ namespace RavenfieldVR.Input
             if (VRInput.GetPressed(DigitalAction.Scoreboard))
             {
                 _scoreboardWithMap = !_scoreboardWithMap;
+                VRInput.Haptic(VRInput.FreeHand, 0.03f, _scoreboardWithMap ? 180f : 90f, _scoreboardWithMap ? 0.5f : 0.3f); // (on the wrist it comes up at: firm for on, soft for off)
             }
             // Held as the peek (the game's own SteamVR binding does the same): the Scoreboard key opens it focused, which frees
             // the cursor, which counts as a menu here, which let the key go, which closed it: the whole wrist view (map,
@@ -507,6 +508,7 @@ namespace RavenfieldVR.Input
                 // The trigger that got out may be the gun hand's: still pulled on foot it fired the gun as it came up (vehicles scout, 2026-11-05).
                 _fireHeldThroughSwap = true;
                 _useHeldThroughSwap = true; // (and as Use on foot: let go first; scout)
+                hand?.Haptic(0.05f, 120f, 0.6f); // (the leave confirmed in the hand, as the entry is)
                 return true; // stays held: the game sees one press, and nothing more on foot until the trigger is let go
             }
             int tick = Mathf.FloorToInt(t * 5f);
@@ -886,7 +888,11 @@ namespace RavenfieldVR.Input
             // controls (vehicles scout, 2026-11-06). Let go and click.
             Rig.VRRig seatRig = Rig.VRRig.Instance;
             bool steering = seatRig != null && seatRig.Hands != null && (seatRig.Hands[0]?.Role == Rig.HandRole.Cockpit || seatRig.Hands[1]?.Role == Rig.HandRole.Cockpit);
-            if (VRInput.GetPressed(DigitalAction.Sprint) && !steering)
+            if (VRInput.GetPressed(DigitalAction.Sprint) && steering && actor.seat != null && actor.seat.IsDriverSeat() && actor.seat.vehicle != null && actor.seat.vehicle.Velocity().sqrMagnitude > 3f * 3f)
+            {
+                UI.UISystem.Instance?.Notice?.Show("Let go of the controls (or slow down) to change seats.", 2f);
+            }
+            else if (VRInput.GetPressed(DigitalAction.Sprint) && !steering)
             {
                 int next = NextSeatIndex(actor.seat);
                 if (next >= 0)
@@ -899,7 +905,8 @@ namespace RavenfieldVR.Input
                 Set(KeyBinds.Countermeasures, true);
             }
             // B reloads a mounted gun (a car's LMG, a turret), as R does on the keyboard.
-            if (VRInput.GetPressed(DigitalAction.MagRelease, VRInput.GunHand))
+            // (With manual reloading a gun taken by its handles waits for its cocking handle: said, where the button did nothing.)
+            if (VRInput.GetPressed(DigitalAction.MagRelease, VRInput.GunHand) && !Rig.TurretGrip.TellHandle())
             {
                 Set(KeyBinds.Reload, true);
             }
@@ -1026,12 +1033,14 @@ namespace RavenfieldVR.Input
                     ProneToggled = !ProneToggled;
                     CrouchToggled = false;
                     SprintActive = false;
+                    VRInput.Haptic(VRInput.FreeHand, 0.04f, 90f, 0.6f);
                 }
                 if (y > -0.4f)
                 {
                     _downLatch = false;
                     if (!_proneTriggeredThisHold)
                     {
+                        VRInput.Haptic(VRInput.FreeHand, 0.03f, 160f, 0.35f);
                         if (ProneToggled)
                         {
                             ProneToggled = false;

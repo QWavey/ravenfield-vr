@@ -53,13 +53,21 @@ namespace RavenfieldVR.Rig
 
         private static HandShape _glove, _procedural;
         private static bool _gloveTried;
+        private static bool _styleRead, _tactical;
 
         /// <summary>The glove chosen in the settings; the procedural one when the model cannot be loaded.</summary>
         public static HandShape Current
         {
             get
             {
-                if (VRConfig.Glove == null || VRConfig.Glove.Value == GloveStyle.Tactical)
+                // The style is read once per session: the panel's Glove choice says (restart), and a change made in the match must not
+                // swap the palm's geometry (PalmSurfaceFromGrip, IndexFinger) under the glove still drawn.
+                if (!_styleRead)
+                {
+                    _styleRead = true;
+                    _tactical = VRConfig.Glove == null || VRConfig.Glove.Value == GloveStyle.Tactical;
+                }
+                if (_tactical)
                 {
                     if (!_gloveTried)
                     {

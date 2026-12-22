@@ -18,6 +18,7 @@ World here: metres, +Y up, the figures face -Z (their right is +X)."""
 import json
 import math
 import os
+import re
 import sys
 
 import numpy as np
@@ -684,9 +685,10 @@ def check(repo):
     return bad_after + len(over)
 
 
-def check_all(repo):
+def check_all(repo, part=0, parts=1):
     """Every exported weapon at every place it can hang, on the game's soldier: what rises over the head, sinks under the feet or
-    hangs off its anchor (its box's nearest point over 25 cm from the spot or bone). Returns the number of problems."""
+    hangs off its anchor (its box's nearest point over 25 cm from the spot or bone). Returns the number of problems. With parts: every
+    parts-th weapon from the part-th on, so the suite looks at all of them in several processes side by side."""
     data = os.path.join(repo, 'reports', 'sandbox', 'data', 'weapons')
     scene = BodyScene(data)
     sol = scene.soldier
@@ -718,7 +720,8 @@ def check_all(repo):
         if bad:
             problems.append(f'{name} {where}: ' + ', '.join(bad))
 
-    for wid in sorted(os.listdir(data)):
+    mine = sorted(os.listdir(data))[part::parts]
+    for wid in mine:
         w = scene.weapon_of(wid)
         if w is None:
             continue
@@ -742,7 +745,7 @@ def check_all(repo):
             judge(w.name, "carried on another player's " + ('back' if on_back else 'thigh'), box, m, chest if on_back else thigh)
     for p in problems:
         print(p)
-    print(f'{len(problems)} placement problems over {len(os.listdir(data))} weapons')
+    print(f'{len(problems)} placement problems over {len(mine)} weapons')
     return len(problems)
 
 
@@ -750,7 +753,9 @@ if __name__ == '__main__':
     here = os.path.dirname(os.path.abspath(__file__))
     repo_root = os.path.abspath(os.path.join(here, '..', '..', '..'))
     if '--check-all' in sys.argv:
-        sys.exit(1 if check_all(repo_root) else 0)
+        at = [a for a in sys.argv if re.fullmatch(r'\d+/\d+', a)]  # ("2/4": the second quarter)
+        k, n = map(int, at[0].split('/')) if at else (1, 1)
+        sys.exit(1 if check_all(repo_root, k - 1, n) else 0)
     if '--check' in sys.argv:
         sys.exit(1 if check(repo_root) else 0)
     from PyQt6.QtWidgets import QApplication

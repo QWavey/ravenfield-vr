@@ -42,7 +42,7 @@ $haveExport = Test-Path (Join-Path $Root 'reports/sandbox/data/weapons')
 if ($haveExport) {
     # Weapon placement on the body: every exported weapon at every holster spot and carried by another player, on the game's soldier,
     # none over the head, in the ground or off the body (tools/sandbox/app/bodyview.py; skipped without the sandbox's weapon export).
-    Start-Check 'bodyview' $python @((Join-Path $Root 'tools/sandbox/app/bodyview.py'), '--check-all') -Last
+    foreach ($quarter in 1..4) { Start-Check "bodyview_$quarter" $python @((Join-Path $Root 'tools/sandbox/app/bodyview.py'), '--check-all', "$quarter/4") -Last }
 }
 Start-PyCheck 'uninstall_ps1_test'       # uninstall.ps1 on a made-up install in a temporary folder
 Start-PyCheck 'install_ps1_test'         # install.ps1 upgrading a made-up earlier install (skipped without dist/RavenfieldVR)

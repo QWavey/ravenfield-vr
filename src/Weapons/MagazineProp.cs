@@ -1019,9 +1019,11 @@ namespace RavenfieldVR.Weapons
             // Let go by the hand at another PC's player's hand, with a gun it fits in his: his now (invention 3, 2026-11-14).
             if (HeldBy != null && !LostByHand && !OnRail && !RailOutOnly && Net.Multiplayer.Active && Net.NetHandover.TryGive(this))
             {
+                HeldBy?.Haptic(0.03f, 150f, 0.4f); // (the let-go felt in the giving hand, as any let-go of a magazine; it is gone from it at once)
                 Destroy("handed over");
                 return;
             }
+            bool thrownByHand = HeldBy != null && !LostByHand && Net.Multiplayer.Active && velocity.sqrMagnitude > 1.5f * 1.5f;
             LostByHand = false;
             _fresh = false; // caught or picked up again later, it eases into the hand (it jumped up to 13 cm in one frame; review, 2026-10-20)
             if (_sectionEasing)
@@ -1091,6 +1093,10 @@ namespace RavenfieldVR.Weapons
             foreach (Collider c in _colliders)
             {
                 GunCollider.Current?.OnPropDropped(c);
+            }
+            if (thrownByHand && Rounds > 0)
+            {
+                Net.NetHandover.Watch(this); // (his friend's when it flies to him)
             }
         }
 

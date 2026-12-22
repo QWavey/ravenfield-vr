@@ -63,7 +63,7 @@ namespace RavenfieldVR.Weapons
                 bool canGrab = hand.Role == HandRole.Free || hand == rig.Dominant && (hand.Role == HandRole.Weapon || hand.Role == HandRole.Throwable);
                 DroppedWeapon near = canGrab ? Nearest(hand.Palm.position) : null;
                 int i = (int)hand.Side;
-                if (near != null && !_hovering[i])
+                if (near != null && !_hovering[i] && Time.time - near.DropTime > 0.6f)
                 {
                     hand.Haptic(0.01f, 160f, 0.2f); // "you can grab this"
                 }

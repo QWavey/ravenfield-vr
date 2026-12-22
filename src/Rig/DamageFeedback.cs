@@ -19,6 +19,7 @@ namespace RavenfieldVR.Rig
         private const float Distance = 0.26f;
 
         private float _lowHealth;
+        private float _lastHp = -1f; // (last frame's health of a living body; -1 when dead or not yet read: a respawn is not a heal)
         private float _vignetteAt = -10f, _directionAt = -10f;
         /// <summary>The grey veil that drains the colour from the view at low health (Tasks 209 G).</summary>
         private readonly GameObject _veil;
@@ -119,6 +120,17 @@ namespace RavenfieldVR.Rig
             }
             Actor actor = Util.GameContext.PlayerActor;
             float healthShare = actor != null && !actor.dead && actor.maxHealth > 0f ? actor.health / actor.maxHealth : 1f;
+            // A heal (a medipack's pulse, a teammate's kit: 30 at a time) felt once in the free hand, soft and short, as the hit is felt in both.
+            if (actor != null && !actor.dead && _lastHp >= 0f && actor.health > _lastHp + 5f && !Util.GameContext.GameMenuOpen)
+            {
+                VRRig healRig = VRRig.Instance;
+                VRHand healFree = healRig != null ? healRig.Off : null;
+                if (healFree != null && healFree.Tracked)
+                {
+                    healFree.Haptic(0.05f, 80f, 0.25f);
+                }
+            }
+            _lastHp = actor != null && !actor.dead ? actor.health : -1f;
             if (TestHealthShare >= 0f)
             {
                 healthShare = TestHealthShare;

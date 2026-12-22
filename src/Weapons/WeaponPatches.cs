@@ -66,6 +66,28 @@ namespace RavenfieldVR.Weapons
     }
 
     /// <summary>
+    /// The game draws the last weapon by itself as a swimmer's chest leaves the water. In VR a gun is drawn by the hand: it came up in a
+    /// hand that had not reached for anything (journeys, 2026-12-22). Only with weapons held by the grip and drawn from holsters.
+    /// </summary>
+    [HarmonyPatch(typeof(Actor), nameof(Actor.SwitchWeapon))]
+    internal static class SurfacedEmptyHandedPatch
+    {
+        /// <summary>The player's chest was under water when it was last looked at (WeaponSystem, once a frame).</summary>
+        internal static bool WasUnder;
+
+        private static bool Prefix(Actor __instance)
+        {
+            if (!WasUnder || !VRManager.Active || __instance.immersedInWater || __instance.aiControlled || !ReferenceEquals(__instance, LocalPlayer.actor)
+                || !VRConfig.HolsterSwitching.Value || !VRConfig.GripToHoldWeapon.Value)
+            {
+                return true;
+            }
+            WasUnder = false;
+            return false;
+        }
+    }
+
+    /// <summary>
     /// The game's laser sight, switched on for good (forceOn), reads its weapon's user without checking there is one: on a
     /// weapon without a user (a copy being measured, a weapon put down) it threw every frame (an MK18 RIII's). Such a
     /// laser stays off; so does one whose mod left out its beam or dot.

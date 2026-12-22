@@ -65,6 +65,9 @@ namespace RavenfieldVR.Rig
         /// <summary>This gun is aimed by its handles (held or not): TurretAim gives it no head aim.</summary>
         internal static bool Governs(Weapon turret) => Instance != null && Instance._gun != null && turret == Instance._gun;
 
+        /// <summary>The mounted gun the hands hold by its handles (null: none held); its heat is felt as a held gun's.</summary>
+        internal static Weapon HeldGun => Instance != null && Instance.Held ? Instance._gun : null;
+
         /// <summary>Where the held gun is wanted to point (world), or null: not held, it stays as it is.</summary>
         internal static Vector3? Direction(Weapon turret)
         {
@@ -533,7 +536,7 @@ namespace RavenfieldVR.Rig
             }
             _nextCount = Time.unscaledTime + 0.15f;
             string text = _gun.reloading ? "RELOADING"
-                        : _gun.ammo <= 0 && ReloadsByHand(_gun) ? "RELOAD"
+                        : _gun.ammo <= 0 && ReloadsByHand(_gun) && (_gun.HasSpareAmmo() || _gun.HasInfiniteSpareAmmo()) ? "RELOAD"
                         : $"{_gun.ammo}  |  {(_gun.HasInfiniteSpareAmmo() ? "\u221E" : _gun.spareAmmo.ToString())}";
             if (_counter.text != text)
             {
@@ -698,13 +701,33 @@ namespace RavenfieldVR.Rig
         internal static bool ReloadsByHand(Weapon gun) =>
             Governs(gun) && VRConfig.ReloadNow == ReloadMode.Manual && gun.configuration != null && gun.configuration.ammo > 0;
 
+        /// <summary>The reload button on a gun that is reloaded by its cocking handle: how it is done, said. False on any other.</summary>
+        internal static bool TellHandle()
+        {
+            Weapon gun = Instance != null ? Instance._gun : null;
+            if (gun == null || !ReloadsByHand(gun))
+            {
+                return false;
+            }
+            if (!gun.reloading && gun.ammo < gun.configuration.ammo)
+            {
+                UI.UISystem.Instance?.Notice?.Show("Pull the cocking handle on the gun's right side back to reload.", 3f);
+            }
+            return true;
+        }
+
         /// <summary>The game's own reload of a gun reloaded by hand waits for the hand (not its automatic one, nor the reload key).</summary>
         internal static bool HoldsReload(Weapon gun) => ReloadsByHand(gun) && !_reloadAllowed;
 
         private static void ReloadNow(Weapon gun)
         {
-            if (gun.reloading || gun.ammo >= gun.configuration.ammo || !gun.HasSpareAmmo() && !gun.HasInfiniteSpareAmmo())
+            if (gun.reloading || gun.ammo >= gun.configuration.ammo)
             {
+                return;
+            }
+            if (!gun.HasSpareAmmo() && !gun.HasInfiniteSpareAmmo())
+            {
+                UI.UISystem.Instance?.Notice?.Show("No spare ammunition for this gun.", 3f);
                 return;
             }
             _reloadAllowed = true;

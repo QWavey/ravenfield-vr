@@ -861,7 +861,7 @@ namespace RavenfieldVR.Rig
         {
             if (Mode == RigMode.Anchored)
             {
-                _seatYawOffset += degrees;
+                _seatYawOffset = Mathf.Repeat(_seatYawOffset + degrees + 180f, 360f) - 180f; // (wrapped: a float summed over a long seat's turns grew coarse, as TurnedTotal did)
             }
             else
             {

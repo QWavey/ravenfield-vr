@@ -125,6 +125,9 @@ namespace RavenfieldVR.Weapons
         public void Update()
         {
             Zones.Update();
+            Actor swimmer = GameContext.PlayerActor;
+            SurfacedEmptyHandedPatch.WasUnder = swimmer != null && !swimmer.dead && swimmer.immersedInWater;
+            Net.NetHandover.UpdateThrown();
             MagazineProp.Cull();
             Casings.Cull();
             GrenadeDud.Cull();
@@ -934,7 +937,7 @@ namespace RavenfieldVR.Weapons
         /// </summary>
         private void SayOverheated()
         {
-            Weapon w = Held?.ActiveWeapon; // (an under-barrel gun's heat is its own)
+            Weapon w = Held?.ActiveWeapon ?? RavenfieldVR.Rig.TurretGrip.HeldGun; // (an under-barrel gun's heat is its own; a mounted gun held by its handles is the turret's)
             if (w != null && w.isOverheating && VRInput.GetPressed(DigitalAction.Fire, VRInput.GunHand) && !VRGameInput.GunInputBlocked)
             {
                 FlashMessage("OVERHEATED");
@@ -1225,6 +1228,11 @@ namespace RavenfieldVR.Weapons
             {
                 _hoveredHolster[i] = -1; // a hand holding a magazine has no room for a weapon
                 _blockedHolster[i] = -1;
+                // (A squeeze at a full holster with a magazine in the hand: nothing drawn, but a dull tick, not silence.)
+                if (hand.Tracked && hand.GrabPressed && hand.Held is MagazineProp && Zones.HolsterAt(hand.Palm.position, includeChest: Held == null || !Held.Aiming) >= 0)
+                {
+                    hand.Haptic(0.02f, 60f, 0.3f);
+                }
                 return;
             }
             // The free hand passes over the drawn weapon's own holster (empty: the weapon is in the other hand) to the
