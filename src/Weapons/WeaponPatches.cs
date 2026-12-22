@@ -49,6 +49,12 @@ namespace RavenfieldVR.Weapons
             {
                 if (__instance.activeWeapon != null && !__instance.IsSeated())
                 {
+                    // The draw click (unholsterAudio) plays as SpawnAt draws the first weapon: silenced with its holster.
+                    UnityEngine.AudioSource draw = __instance.activeWeapon.unholsterAudio;
+                    if (draw != null)
+                    {
+                        draw.Stop();
+                    }
                     __instance.HolsterActiveWeapon();
                 }
             }
@@ -352,6 +358,11 @@ namespace RavenfieldVR.Weapons
             else if (__result && Rig.VehicleInterior.AimsGun)
             {
                 Rig.VehicleInterior.Kick(__instance); // (a closed vehicle's gun: the hand on its button or wheels feels it)
+            }
+            else if (__result && VRManager.Active && !(__instance is ThrowableWeapon) && __instance.user != null && __instance.user == Util.GameContext.PlayerActor
+                     && __instance.user.IsSeated() && !WeaponHooks.PlayerWeaponInVR(__instance))
+            {
+                Rig.VehicleFeel.OnSeatShot(__instance); // (a helicopter's rockets, a plane's guns: fired from the stick, felt nowhere)
             }
             // Not a grenade let go or a melee swing (both run Shoot too): they got a gunshot's kick, view jolt and buzz.
             if (__result && !(__instance is ThrowableWeapon) && !(__instance is MeleeWeapon) && WeaponHooks.PlayerWeaponInVR(__instance))

@@ -32,32 +32,40 @@ namespace RavenfieldVR.Weapons
                 // live shells come out with them, as a live round racked out of a chamber does: back into the reserve with
                 // LoseRoundOnRack off, lost with it on (the default; AmmoState.TakeLiveShells). They stayed in, and the gun could
                 // not be loaded one by one (user, 2026-10-22). A revolver's live rounds stay in its cylinder.
-                int spent = Ammo.TakeSpentCases();
-                int live = Data.Hinge == HingeKind.BreakAction ? Ammo.TakeLiveShells() : 0;
+                _leavingSpent = Ammo.TakeSpentCases();
+                _leavingLive = Data.Hinge == HingeKind.BreakAction ? Ammo.TakeLiveShells() : 0;
                 // (Each out of its own barrel: both came out of the chamber last loaded, one shell's place; the DOUBLE-BARREL in the gun
                 // pass, 2026-12-05.)
-                int chambers = Mathf.Max(1, Data.ChamberShellRest.Count);
                 // (Out of the chambers that are drawn emptied: the drawn chambers empty from the last full one down (HeldWeapon.ApplyChamberShells),
                 // and a revolver's cases fell from its first chambers while its last ones were drawn empty, a case out of a chamber still
                 // showing a round; gun pass 2. With no chambers drawn, by turns as before.)
-                int[] leaving = LeavingChambers(spent + live);
-                for (int i = 0; i < spent; i++)
-                {
-                    Casings.Drop(_held, 1, ChamberSeat(i < leaving.Length ? leaving[i] : i % chambers).position);
-                }
-                for (int i = 0; i < live; i++)
-                {
-                    int k = spent + i;
-                    Casings.Drop(_held, 1, ChamberSeat(k < leaving.Length ? leaving[k] : k % chambers).position, live: true);
-                }
+                // They fall once the barrels or the cylinder have swung out (DropLeaving): at the press they fell out of the shut gun.
+                _leavingChambers = LeavingChambers(_leavingSpent + _leavingLive);
                 // (A revolver's crane swung out: a firmer, longer buzz than a break action's latch; Tasks 430.)
                 dom.Haptic(Data.Hinge == HingeKind.Cylinder ? 0.07f : 0.04f, 90f, Data.Hinge == HingeKind.Cylinder ? 0.8f : 0.6f);
             }
             else
             {
+                DropLeaving(); // (shut again before it was open far enough: they are out all the same)
                 _held.Sounds.Play(MechSound.SlideForward, SeatPose.position);
                 _held.Nudge(Rig.UpWorld * 0.08f, -8f); // snapped shut with a flick
                 dom.Haptic(0.05f, 110f, 0.75f);
+            }
+        }
+
+        /// <summary>The cases and live shells on their way out of the opened gun, and the chambers they leave.</summary>
+        private int _leavingSpent, _leavingLive;
+        private int[] _leavingChambers = System.Array.Empty<int>();
+
+        /// <summary>They fall, each out of its own chamber where it is now.</summary>
+        private void DropLeaving()
+        {
+            int spent = _leavingSpent, live = _leavingLive, chambers = Mathf.Max(1, Data.ChamberShellRest.Count);
+            _leavingSpent = _leavingLive = 0;
+            for (int i = 0; i < spent + live; i++)
+            {
+                int chamber = i < _leavingChambers.Length ? _leavingChambers[i] : i % chambers;
+                Casings.Drop(_held, 1, ChamberSeat(chamber).position, live: i >= spent);
             }
         }
 
@@ -173,7 +181,10 @@ namespace RavenfieldVR.Weapons
             if (Ammo.CoverOpen && _held.HingeOpenness < 0.35f)
             {
                 Ammo.SetCoverOpen(false);
+                _held.Nudge(-Rig.UpWorld * 0.06f, 6f); // the cover dropped shut: pressed down as the drag does
                 _held.Sounds.Play(MechSound.CoverShut, MechSound.SlideForward, CoverGrabWorld);
+                off.Haptic(0.05f, 110f, 0.75f);
+                _sys.Rig.Dominant.Haptic(0.04f, 110f, 0.5f);
             }
         }
 

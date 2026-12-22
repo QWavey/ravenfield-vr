@@ -152,7 +152,7 @@ Pick **Low, Medium, High or Ultra** in the launcher or on the settings panel. "G
 
 ## Settings
 
-Everything is in `Ravenfield/BepInEx/config/com.qwavey.ravenfieldvr.cfg`, and most of it is also on the in-headset panel. `ShowAdvanced = true` adds four more tabs to the panel (Controls, Gear, View, Speed).
+Everything is in `Ravenfield/BepInEx/config/com.qwavey.ravenfieldvr.cfg`, and most of it is also on the in-headset panel. "More settings" at its top (`ShowAdvanced`) adds four more tabs (Controls, Gear, View, Speed).
 
 | Setting | Default | What it does |
 | --- | --- | --- |

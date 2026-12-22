@@ -13,7 +13,7 @@ namespace RavenfieldVR.UI
     /// <summary>
     /// In-headset settings, in tabs of a few rows each at one height (one page of it all was over 2 m tall and said little about what
     /// mattered; user, 2026-11-04: "sort the Settings tab ... its kinda messy"): Comfort, Weapons, Display. What is not super important
-    /// is in four more tabs shown only with ShowAdvanced on in the config file, and what is better simply on (two-handed aiming, the
+    /// is in four more tabs behind "More settings" (ShowAdvanced), and what is better simply on (two-handed aiming, the
     /// detent, the counters) is only in the config file. Changes write straight to the BepInEx config and apply live (the few that do
     /// not say when they do).
     /// Visual language: gunmetal panel, off-white type, one blue accent for the active choice, square flat controls; the game's own UI
@@ -74,10 +74,12 @@ namespace RavenfieldVR.UI
             _height = 24f;
             RectTransform title = Row(64f);
             Stretch(MakeText(title, "Ravenfield VR", 40, FontStyle.Bold, TextColor, TextAnchor.MiddleLeft).rectTransform, 34f, 0f);
-            if (!advanced)
+            // (The four more tabs were to be had only by editing the config file, which nobody does in a headset.)
+            MakeButton(title, advanced ? "Fewer settings" : "More settings", 34f, 190f, () =>
             {
-                Stretch(MakeText(title, "Advanced tabs: ShowAdvanced in the config file", 18, FontStyle.Normal, MutedText, TextAnchor.MiddleRight).rectTransform, 34f, 34f);
-            }
+                VRConfig.ShowAdvanced.Value = !advanced;
+                Rebuild();
+            }, out _);
             RectTransform tabBar = Row(RowHeight);
             float top = _height + 10f;
 
@@ -123,6 +125,23 @@ namespace RavenfieldVR.UI
             ((RectTransform)_root.transform).sizeDelta = new Vector2(CanvasWidth, height + 36f);
             _content.sizeDelta = new Vector2(0f, height);
             ShowPage(0);
+        }
+
+        /// <summary>Built anew where it stands, with more or fewer tabs; the tab shown stays where it still is one.</summary>
+        private void Rebuild()
+        {
+            int shown = ShownPage;
+            foreach (Transform old in _content)
+            {
+                old.gameObject.SetActive(false); // (destroyed at the frame's end: not drawn under the new ones until then)
+                UnityEngine.Object.Destroy(old.gameObject);
+            }
+            _pages.Clear();
+            _refreshers.Clear();
+            _lastRow = null;
+            Build();
+            ShowPage(shown < _pages.Count ? shown : 0);
+            Refresh();
         }
 
         private void BuildComfort()

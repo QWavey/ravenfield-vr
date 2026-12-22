@@ -1409,11 +1409,13 @@ namespace RavenfieldVR.Weapons
                 }
                 int cases = Casings.Spawned;
                 SetBreakOpen(true);
+                yield return new UnityEngine.WaitForSecondsRealtime(0.3f); // (they fall once it has swung open)
                 int first = Casings.Spawned - cases;
                 SetBreakOpen(false);
                 yield return new UnityEngine.WaitForSecondsRealtime(0.2f);
                 cases = Casings.Spawned;
                 SetBreakOpen(true);
+                yield return new UnityEngine.WaitForSecondsRealtime(0.3f);
                 int again = Casings.Spawned - cases;
                 int expected = (fired ? 1 : 0) + liveAfter;
                 report($"break-open: opened after a shot, {first} shell(s) came out{(fired && first == 0 ? " (NO CASE FELL OUT OF THE FIRED ONE)" : first < expected ? $" (NOT ALL OUT: {expected} were in)" : fired ? "" : " (nothing loaded to fire)")}; opened again, {again}{(again > 0 ? " (NOT ONLY ONCE: cases out of nothing)" : "")}");

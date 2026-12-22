@@ -1375,13 +1375,14 @@ namespace RavenfieldVR.Weapons
             {
                 return;
             }
+            bool pouched = actor.activeWeapon is ThrowableWeapon; // (a grenade goes back on the belt: the pouch's click, not a holster's)
             actor.HolsterActiveWeapon();
             VRHand dom = Rig.Dominant;
             if (dom.Role == HandRole.Weapon || dom.Role == HandRole.Throwable)
             {
                 dom.Role = HandRole.Free;
             }
-            Sounds.Play(MechSound.Holster, dom.Palm.position, 0.7f);
+            Sounds.Play(pouched ? MechSound.Pouch : MechSound.Holster, dom.Palm.position, 0.7f);
             dom.Haptic(0.05f, 100f, 0.5f);
         }
 

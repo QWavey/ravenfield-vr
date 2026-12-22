@@ -1419,6 +1419,7 @@ namespace RavenfieldVR.Weapons
                     if (BashCast(w, user, _bashAt[k], at, speed, d.Handgun ? 0.6f : d.IsMachineGun ? 1.4f : 1f, _bashName, d.Key))
                     {
                         _lastBash = Time.unscaledTime;
+                        GameSounds.Blow(at, 0.7f, d.Handgun ? 1.08f : 0.95f);
                         _sys.Rig.Dominant.Haptic(0.1f, 60f, 1f);
                         if (held.TwoHanded)
                         {
@@ -1510,6 +1511,7 @@ namespace RavenfieldVR.Weapons
                             _lastBlow = Time.unscaledTime;
                             _lastBlowBy[i] = Time.unscaledTime;
                             LastHandBlow[i] = Time.unscaledTime; // (real time: a grab's 0.6 s after a punch lasted 3 s in slow motion)
+                            GameSounds.Blow(at, fist ? 0.4f : 0.55f, fist ? 0.75f : 0.9f);
                             h.Haptic(0.08f, 60f, 0.9f);
                         }
                     }

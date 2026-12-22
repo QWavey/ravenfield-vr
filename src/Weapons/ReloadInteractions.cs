@@ -113,19 +113,19 @@ namespace RavenfieldVR.Weapons
             _sys.Rig.Dominant.Haptic(0.02f, 150f, 0.3f); // the gun is back on the rifle: one tick in the gun hand, once per return, not per frame (Tasks 431)
         }
 
-        /// <summary>Lights and lasers per weapon type: 0 off, 1 laser, 2 light, 3 both (as the support hand's trigger left them).</summary>
-        private static readonly Dictionary<string, int> LightModes = new Dictionary<string, int>();
+        /// <summary>Lights and lasers per gun (its instance): 0 off, 1 laser, 2 light, 3 both (as the support hand's trigger left them).</summary>
+        private static readonly Dictionary<int, int> LightModes = new Dictionary<int, int>();
 
         private int _lightMode
         {
-            // Kept per weapon type, not per draw: drawn again, the cycle restarted at "off" while the gun's light was still
-            // on, and stayed out of step with it (255.B2-5).
-            get => Data.Key != null && LightModes.TryGetValue(Data.Key, out int m) ? m : 0;
+            // Kept per gun, not per draw: drawn again, the cycle restarted at "off" while the gun's light was still on, and stayed out of
+            // step with it (255.B2-5). Not per type either: a second gun of the type, or the new one after a respawn, has its light off.
+            get => _held.Weapon != null && LightModes.TryGetValue(_held.Weapon.GetInstanceID(), out int m) ? m : 0;
             set
             {
-                if (Data.Key != null)
+                if (_held.Weapon != null)
                 {
-                    LightModes[Data.Key] = value;
+                    LightModes[_held.Weapon.GetInstanceID()] = value;
                 }
             }
         }
@@ -1166,13 +1166,17 @@ namespace RavenfieldVR.Weapons
 
         private bool _supportOnGuard; // (true while the support hand holds the handguard: edge for the let-go buzz)
 
-        private void TakeHandguard(VRHand off)
+        private void TakeHandguard(VRHand off, bool quiet = false)
         {
             off.Role = HandRole.Foregrip;
             // The rest is taken again for this hold: the reset above runs only on the frames the hand is not holding, so a
             // hold taken on the frame after the last one let go kept the old rest.
             _supportRest = -1f;
             _held.SetTwoHanded(VRConfig.TwoHandedAiming.Value && !GripData.IsPistol);
+            if (quiet)
+            {
+                return; // (a hold kept through a regrip: the hand never let go, so no grab buzz or sound)
+            }
             off.Haptic(0.02f, 120f, 0.35f);
             if (Data.Cues.ContainsKey(MechSound.HandGrab))
             {
@@ -1192,7 +1196,7 @@ namespace RavenfieldVR.Weapons
             {
                 return false;
             }
-            TakeHandguard(off);
+            TakeHandguard(off, quiet: true);
             return true;
         }
 
@@ -1323,6 +1327,10 @@ namespace RavenfieldVR.Weapons
                 float target = Breaks ? (Ammo.Open ? 1f : 0f) : Data.Hinge == HingeKind.FeedCover && Ammo.CoverOpen ? 1f : 0f;
                 float speed = target > _held.HingeOpenness ? 5f : 12f;
                 _held.HingeOpenness = Mathf.MoveTowards(_held.HingeOpenness, target, speed * dt);
+            }
+            if (_leavingSpent + _leavingLive > 0 && _held.HingeOpenness > 0.7f)
+            {
+                DropLeaving();
             }
         }
 

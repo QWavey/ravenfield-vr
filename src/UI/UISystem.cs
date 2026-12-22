@@ -30,6 +30,7 @@ namespace RavenfieldVR.UI
         internal readonly MultiplayerPanel MultiplayerPanel;
         internal readonly StartChoicePanel StartChoice;
         private static bool _startChoiceShown; // (once each time the game starts: it survives an F6 reload of the mod's VR)
+        private bool _choiceWaits;
         private readonly Sandbox.SandboxTool _sandboxTool;
         internal Sandbox.SandboxTool SandboxTool => _sandboxTool;
         public readonly LoadingView Loading;
@@ -198,6 +199,7 @@ namespace RavenfieldVR.UI
             Net.Multiplayer.Update();
 
             // The choice of single player or multiplayer, over the main menu, once each time the game starts.
+            // (_choiceWaits: put aside for a look at the settings.)
             if (!_startChoiceShown && !AutoTest.Requested && !GameContext.InGame && MainMenu.instance != null && Canvases.AnyMenuVisible)
             {
                 _startChoiceShown = true;
@@ -222,6 +224,16 @@ namespace RavenfieldVR.UI
             if (StartChoice.IsOpen && (Settings.IsOpen || ModKeys.IsOpen || SandboxPanel.IsOpen || MultiplayerPanel.IsOpen))
             {
                 StartChoice.Close();
+                _choiceWaits = Settings.IsOpen || ModKeys.IsOpen;
+            }
+            // (Only a look at the settings: the choice is there again after it. It was gone for the whole session.)
+            else if (_choiceWaits && !Settings.IsOpen && !ModKeys.IsOpen && !SandboxPanel.IsOpen && !MultiplayerPanel.IsOpen)
+            {
+                _choiceWaits = false;
+                if (!GameContext.InGame && MainMenu.instance != null && !Net.Multiplayer.Active)
+                {
+                    StartChoice.Open();
+                }
             }
 
             MenuMode = Canvases.AnyMenuVisible || Settings.IsOpen || ModKeys.IsOpen || SandboxPanel.IsOpen || MultiplayerPanel.IsOpen || StartChoice.IsOpen

@@ -545,8 +545,11 @@ namespace RavenfieldVR.Weapons
                 }
             }
 
-            if (off.GrabPressed && off.Role == HandRole.Free && Vector3.Distance(off.Palm.position, HeadSide) < 0.13f && BesideHead(off.Palm.position))
+            // The game's goggles switch drops a press inside its cooldown (ToggleableItem.Toggle): no buzz, no grab taken for it.
+            float goggleCooldown = GameManager.instance != null && GameManager.instance.defaultNightVisionGoggles != null ? GameManager.instance.defaultNightVisionGoggles.cooldown : 0.5f;
+            if (off.GrabPressed && off.Role == HandRole.Free && Vector3.Distance(off.Palm.position, HeadSide) < 0.13f && BesideHead(off.Palm.position) && Time.time - _goggleAt >= goggleCooldown)
             {
+                _goggleAt = Time.time;
                 VRGameInput.GogglesGesturePressed = true;
                 VRInput.Consume(DigitalAction.Grab, off.Side);
                 // (A firm tick when the goggles come on, a soft one when they go off: NightVision.isEnabled is still the state before the game flips it.) (Tasks 431)
@@ -557,6 +560,9 @@ namespace RavenfieldVR.Weapons
         }
 
         // ---- holsters ---------------------------------------------------------------------------------
+
+        /// <summary>When the goggles gesture last went to the game (its cooldown is checked before the next one).</summary>
+        private static float _goggleAt = -10f;
 
         /// <summary>
         /// Holster spots. Classic layout: the two shoulders, the two hips (handguns), the middle and sides of the chest

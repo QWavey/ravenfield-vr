@@ -678,6 +678,7 @@ namespace RavenfieldVR.Weapons
                 hand.Model.SolidVersion++;
             }
             hand.Haptic(0.08f, 80f, 0.8f);
+            WeaponSystem.Instance?.Sounds?.Play(MechSound.Holster, palm, 0.35f, pitch: 0.85f); // (a fist closing on webbing: the grab made no sound)
             Log.InfoOnce("bodygrab", $"Took hold of {best.name} by {bone.name} ({(best.dead ? "dead" : "alive")}), "
                                      + $"the palm {(palm - grabPoint).magnitude * 100f:0} cm {(Vector3.Dot(palm - grabPoint, outward) >= 0f ? "off" : "inside")} its surface.");
         }
@@ -1088,6 +1089,7 @@ namespace RavenfieldVR.Weapons
                         {
                             ThrowBody(a, hand);
                             hand.Haptic(0.05f, 60f, 0.5f); // a tick as the body leaves the hand (round 6 scout)
+                            WeaponSystem.Instance?.Sounds?.Play(MechSound.Holster, hand.Palm.position, 0.3f, pitch: 1.1f);
                         }
                         if (!a.dead)
                         {

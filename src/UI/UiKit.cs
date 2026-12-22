@@ -62,12 +62,22 @@ namespace RavenfieldVR.UI
                         return t.font;
                     }
                 }
+                // The one most of the game's texts are set in, not the first met: with a mod's own HUD loaded that was any font at all,
+                // and the panels looked different from one start to the next.
+                var used = new System.Collections.Generic.Dictionary<Font, int>();
+                Font most = null;
                 foreach (Text t in Resources.FindObjectsOfTypeAll<Text>())
                 {
                     if (t.font != null && t.font.name != "Arial")
                     {
-                        return t.font;
+                        used.TryGetValue(t.font, out int n);
+                        used[t.font] = n + 1;
+                        most = most == null || n + 1 > used[most] ? t.font : most;
                     }
+                }
+                if (most != null)
+                {
+                    return most;
                 }
             }
             catch (Exception)

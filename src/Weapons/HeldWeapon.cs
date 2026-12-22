@@ -1669,6 +1669,9 @@ namespace RavenfieldVR.Weapons
         /// </summary>
         public bool MagnifierByHand(Weapon weapon) => _magnifierFlip.HandlesWeapon(weapon);
 
+        /// <summary>The free hand's flip is the mod's own sight change: the eye's takeover does not wait out the player's-button hold for it.</summary>
+        internal void SightSetByHand() => _sightSetByUs = true;
+
         /// <summary>Autotest: the free hand's magnifier grip on this gun.</summary>
         internal MagnifierFlip MagnifierGrip => _magnifierFlip;
 
@@ -2065,15 +2068,18 @@ namespace RavenfieldVR.Weapons
             }
             float hertz = kind == WeaponClass.Launcher ? 90f : sub == null && _specKnown ? GunPhysics.ThumpHertz(_spec.Impulse, fd.Handgun) : 180f;
             _system.Rig.Dominant.Haptic(kind == WeaponClass.Launcher ? 0.18f : 0.03f + kick * 0.01f, hertz, amp);
-            if (kind == WeaponClass.Launcher && !TwoHanded)
+            bool freeHandOnIt = _system.Second == null || _system.Second.Hand != _system.Rig.Off; // (not a hand holding a gun of its own)
+            if (kind == WeaponClass.Launcher && freeHandOnIt)
             {
                 _system.Rig.Off.Haptic(0.12f, 90f, amp * 0.6f); // the whole launcher thumps, whichever hand is on it
             }
-            _system.Rig.ShakeView(kick * (c.loud ? 1f : 0.6f) * Mathf.Clamp01(VRConfig.RecoilStrength.Value)); // a suppressed gun jolts less (Tasks 211); none with recoil off (settings scout)
-            if (TwoHanded)
+
+            else if (TwoHanded)
             {
                 _system.Rig.Off.Haptic(0.03f, hertz * 0.89f, amp * 0.7f);
             }
+            // A suppressed gun jolts the view less (Tasks 211), a rested one as much less as it kicks; none with recoil off (settings scout).
+            _system.Rig.ShakeView(kick * (c.loud ? 1f : 0.6f) * Mathf.Clamp01(VRConfig.RecoilStrength.Value) * (_recoilRested ? RestedKick : 1f));
             _triggerResetDue = !c.auto;
             Reload.OnShot();
             _magnifierFlip.OnShot();

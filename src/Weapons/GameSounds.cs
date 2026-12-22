@@ -357,6 +357,60 @@ namespace RavenfieldVR.Weapons
             return false;
         }
 
+        private static AudioClip[] _blows;
+
+        /// <summary>
+        /// A blow landing (a gun's butt, a fist): the game's own melee weapon's hit, duller for a fist. They landed without a sound. The clips
+        /// are the first melee weapon's in the game's list that has any, asked for once; without one, the knock of a magazine.
+        /// </summary>
+        internal static void Blow(Vector3 at, float volume, float pitch)
+        {
+            WeaponSystem sys = WeaponSystem.Instance;
+            if (sys == null || sys.Sounds == null)
+            {
+                return;
+            }
+            if (_blows == null || _blows.Length > 0 && _blows[0] == null) // (never asked for, or gone with its content)
+            {
+                _blows = FindBlows();
+            }
+            pitch *= Random.Range(0.94f, 1.06f);
+            if (_blows.Length == 0)
+            {
+                PlayPart(null, MechSound.MagKnock, at, 0f, 1f, volume, pitch);
+                return;
+            }
+            AudioClip clip = _blows[Random.Range(0, _blows.Length)];
+            sys.Sounds.PlayGameClip(clip, 0f, Mathf.Min(clip.length, 0.8f), at, volume, pitch);
+        }
+
+        private static AudioClip[] FindBlows()
+        {
+            if (WeaponManager.instance != null && WeaponManager.instance.allWeapons != null)
+            {
+                foreach (WeaponManager.WeaponEntry e in WeaponManager.instance.allWeapons)
+                {
+                    MeleeWeapon melee = e != null && e.prefab != null ? e.prefab.GetComponent<MeleeWeapon>() : null;
+                    if (melee == null)
+                    {
+                        continue;
+                    }
+                    var clips = new List<AudioClip>();
+                    if (melee.randomHitSounds != null)
+                    {
+                        clips.AddRange(melee.randomHitSounds);
+                    }
+                    clips.Add(melee.hitSound);
+                    clips.RemoveAll(c => c == null);
+                    if (clips.Count > 0)
+                    {
+                        return clips.ToArray();
+                    }
+                }
+            }
+            return new AudioClip[0];
+        }
+
         /// <summary>
         /// Plays part of the game's sound for <paramref name="kind"/> at <paramref name="at"/>: from <paramref name="from"/> for
         /// <paramref name="share"/> of it (shares of the action's part, 0..1), at <paramref name="volume"/> and

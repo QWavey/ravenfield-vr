@@ -546,7 +546,7 @@ namespace RavenfieldVR.Core
             LaserColor = cfg.Bind("UI", "LaserColor", DefaultLaserColor, "Menu laser colour (hex).");
             // (The amber default a file kept from before the UI turned blue is moved once, by settings revision 8 in Migrate.)
             ShowAdvanced = cfg.Bind("UI", "ShowAdvanced", false,
-                "Show the settings panel's advanced tabs (controls, gear, view, speed) when the game starts. Off: only the settings that matter most, the rest stay here in this file.");
+                "Show the settings panel's further tabs (controls, gear, view, speed), as its \"More settings\" button does. Off: only the settings that matter most.");
             WorldCollision = cfg.Bind("Weapons", "WeaponWorldCollision", true,
                 "The gun in your hand is stopped by the world (walls, crates, sandbags, the ground) instead of passing through it, and can be rested " +
                 "on cover; it comes back to your hand when you pull it free. Off: the gun always follows your hand.");

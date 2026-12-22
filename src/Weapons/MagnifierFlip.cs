@@ -233,6 +233,7 @@ namespace RavenfieldVR.Weapons
             {
                 return; // the script stopped polling its key: nothing to tap
             }
+            _held.SightSetByHand(); // (the sight the flip changes is the mod's own: the eye's takeover must not wait out the player's-button hold)
             ScriptKeys.Tap(key.Key, key.Script);
             Flips++;
             off.Haptic(0.03f, 160f, 0.55f);

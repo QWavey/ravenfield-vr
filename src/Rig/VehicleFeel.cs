@@ -98,6 +98,11 @@ namespace RavenfieldVR.Rig
             Vehicle v = actor != null && !actor.dead && actor.IsSeated() && actor.seat != null ? actor.seat.vehicle : null;
             Smooth(v);
             Readout(rig, actor, v);
+            if (v == null && _sat != null && _sat.dead && actor != null && !actor.dead && rig != null)
+            {
+                Rumble(rig, 0.25f, 60f, 0.9f); // (thrown out of a wreck alive: the hardest blow of the fight was not felt, the hit's own pulse asks for a seat)
+            }
+            _sat = v;
             if (v == null || v.dead || v.isTurret || GameManager.IsPaused() || GameContext.GameMenuOpen || rig == null) // (nor in the scoreboard, loadout or squad map: the hum buzzed on; vehicle scout)
             {
                 _of = null;
@@ -183,6 +188,31 @@ namespace RavenfieldVR.Rig
             _bumpStrength = strength;
             _nextBump = Time.unscaledTime + 0.12f;
             Rumble(rig, 0.06f + 0.1f * strength, 60f + 60f * strength, 0.25f + 0.6f * strength);
+        }
+
+        /// <summary>The vehicle he sat in a frame ago.</summary>
+        private static Vehicle _sat;
+
+        /// <summary>The seat's own gun fired by the player (a helicopter's rockets, a tank's cannon): a thump by its kick in the hands.</summary>
+        internal static void OnSeatShot(Weapon w)
+        {
+            VRRig rig = VRRig.Instance;
+            if (rig == null || w.configuration == null || GameContext.GameMenuOpen)
+            {
+                return;
+            }
+            // (By its time between shots: a cannon or a rocket pod thumps, a chain gun taps, and never two in one.)
+            float heavy = Mathf.InverseLerp(0.08f, 1.5f, w.configuration.cooldown);
+            Rumble(rig, Mathf.Lerp(0.02f, 0.14f, heavy), Mathf.Lerp(150f, 60f, heavy), Mathf.Lerp(0.35f, 0.9f, heavy));
+        }
+
+        /// <summary>The player's parachute opening (a hard pull in both hands) or, <paramref name="down"/>, his feet on the ground under it.</summary>
+        internal static void OnParachute(bool down)
+        {
+            if (VRRig.Instance != null)
+            {
+                Rumble(VRRig.Instance, down ? 0.06f : 0.14f, down ? 80f : 50f, down ? 0.6f : 1f);
+            }
         }
 
         /// <summary>A hit on the vehicle the player sits in: by the damage, a little for small arms, hard for a rocket.</summary>
@@ -400,6 +430,30 @@ namespace RavenfieldVR.Rig
                 {
                     hand.Haptic(seconds, frequency, hand.Role == HandRole.Cockpit ? amplitude : amplitude * 0.6f);
                 }
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(Actor), "DeployParachute")]
+    internal static class ParachuteOpensPatch
+    {
+        private static void Postfix(Actor __instance)
+        {
+            if (VRManager.Active && __instance == GameContext.PlayerActor)
+            {
+                VehicleFeel.OnParachute(down: false);
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(Actor), "CutParachutes")]
+    internal static class ParachuteClosesPatch
+    {
+        private static void Prefix(Actor __instance)
+        {
+            if (VRManager.Active && __instance.parachuteDeployed && !__instance.dead && __instance == GameContext.PlayerActor)
+            {
+                VehicleFeel.OnParachute(down: true);
             }
         }
     }

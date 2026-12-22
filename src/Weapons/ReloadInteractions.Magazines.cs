@@ -191,6 +191,14 @@ namespace RavenfieldVR.Weapons
                     _graceOpenBy = Time.unscaledTime + GraceOpenWindow;
                 }
             }
+            else if (Stows(off))
+            {
+                // (An open hand in the pouch puts it away, as after a seat: it fell to the floor from there.)
+                _sys.ReturnRounds(palmed, palmed.Rounds, Ours(palmed) ? Ammo : null);
+                _sys.Sounds.Play(MechSound.Pouch, off.Palm.position, 0.5f);
+                palmed.Rounds = 0;
+                palmed.Destroy();
+            }
             else
             {
                 palmed.Drop(off.ThrowVelocity(), off.AngularVelocity);
@@ -1752,8 +1760,11 @@ namespace RavenfieldVR.Weapons
                 }
                 case PropKind.Rocket:
                     Ammo.ReturnSpare(1 - Ammo.LoadRounds(1)); // (one the launcher had no room for goes back to the reserve: it was lost; reload scout)
-                    _held.Sounds.Play(MechSound.MagIn, at);
-                    _held.Nudge(SeatPose.TransformDirection(prop.InsertDirLocal) * 0.1f);
+                    if (!_quietSeat)
+                    {
+                        _held.Sounds.Play(MechSound.MagIn, at);
+                        _held.Nudge(SeatPose.TransformDirection(prop.InsertDirLocal) * 0.1f);
+                    }
                     break;
             }
             prop.Destroy();

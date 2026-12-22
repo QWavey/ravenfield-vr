@@ -205,8 +205,9 @@ namespace RavenfieldVR.Weapons
                 _held.BoltTurn = Mathf.Max(_held.BoltTurn * Mathf.Pow(0.5f, Mathf.Min(Time.unscaledDeltaTime, 0.05f) / 0.011f), turn);
                 if (turnBefore <= 0.12f && _held.BoltTurn > 0.12f)
                 {
-                    // Unlocked: one click as the handle clears the lock point, edge-triggered once per crossing (Tasks 431).
+                    // Unlocked: one click as the handle clears the lock point, edge-triggered once per crossing (Tasks 431), felt and heard.
                     off.Haptic(0.01f, 180f, 0.3f);
+                    GameSounds.PlayPart(Data, MechSound.SlideBack, RackPointWorld, 0f, 0.2f, 0.25f);
                 }
                 _held.SlideOffset = 0f;
                 if (turn >= 0.9f)
@@ -508,6 +509,15 @@ namespace RavenfieldVR.Weapons
                     _held.SlideOffset = 0f;
                 }
                 _returning = false;
+                if (_lifting)
+                {
+                    // Let go part way up: it falls back into its notch and says so, as the one let go while turning down does.
+                    _lifting = false;
+                    if (_held.BoltTurn > 0.12f)
+                    {
+                        GameSounds.PlayPart(Data, MechSound.SlideForward, RackPointWorld, 0.5f, 0.3f, 0.3f);
+                    }
+                }
                 if (_turningDown)
                 {
                     // Let go before it was turned down: it falls into its notch, and says so.
@@ -578,6 +588,7 @@ namespace RavenfieldVR.Weapons
             // (Heard whether it chambers or not: on an empty chamber it went home in silence, where a let-go rack slams the same way; the
             // FNX-45, Glock 43X, M1911 and others in the gun pass, 2026-12-05.)
             Ammo.RackForward(home: true);
+            Ammo.ActionMovingUntil = Time.unscaledTime + 0.04f; // (no shot until it is home, 30 ms at most: one fired with the slide still at the back)
             _held.Sounds.Play(MechSound.SlideForward, RackPointWorld);
             _returning = true;
             _sys.Rig.Dominant.Haptic(0.04f, 120f, 0.6f);
@@ -599,6 +610,10 @@ namespace RavenfieldVR.Weapons
                 if (!_shotCycleSaid && (_shotCycleSaid = true)) // (said once: the key and text were built at every shot of an automatic; idea scout)
                 Log.InfoOnce("shotcycle:" + Data.Key, $"{Data.Key}: its fire animation does not take the slide or bolt back; the mod cycles it at each shot ({_shotCycleLength * 1000f:0} ms; "
                                                      + $"{(Rig.Handle != null ? (Data.HandleCycles ? $"its handle '{Rig.Handle.name}' goes with it" : $"its handle '{Rig.Handle.name}' stays (a charging handle)") : "no handle apart")}).");
+            }
+            if (Ammo != null && Ammo.SlideLocked && !_racking && _held.SlideOffset < Travel)
+            {
+                _toCatch = true; // (the last round: back onto its catch within a few frames; it was there in the frame of the shot)
             }
             if (Manual && Ammo != null && Ammo.MagLoose && Ammo.MagInserted && Ammo.UsesDetachableMag)
             {
