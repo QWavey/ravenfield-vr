@@ -172,12 +172,11 @@ namespace RavenfieldVR.Rig
             if (dt <= 1e-4f)
             {
                 // (A frame of no time: held where it was, not dropped to the controller and its spring zeroed the next frame; hand scout.)
-                if (!_slowActive || _catching)
+                if (!_slowActive)
                 {
-                    _slowActive = _catching = false; // (catching up: its pose is the controller's plus an offset, left as before)
                     return false;
                 }
-                local = _slowPose;
+                local = _slowPose; // (catching up too: held where it is drawn, offset and all, not dropped to the controller)
                 return true;
             }
             // (A long frame, a hitch or a load, is taken as a tenth of a second: it dropped the hand to the controller before. The speed

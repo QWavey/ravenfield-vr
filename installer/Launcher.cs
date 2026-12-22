@@ -525,7 +525,7 @@ namespace RavenfieldVR.Launcher
             {
                 return PlayMode.VR;
             }
-            using (var form = new HeadsetWaitForm(gameDir, first))
+            using (var form = new HeadsetWaitForm(gameDir, first, probe.IsCompleted ? null : probe))
             {
                 form.ShowDialog();
                 LauncherLog.Write(gameDir, "waiting window closed: " + (form._choice?.ToString() ?? "cancelled") + (form._last != first ? " (last: " + form._last + ")" : ""));
@@ -537,8 +537,10 @@ namespace RavenfieldVR.Launcher
         /// <summary>Since when SteamVR has not answered (MinValue: it answers).</summary>
         private DateTime _unknownSince = DateTime.MinValue;
 
-        private HeadsetWaitForm(string gameDir, HeadsetCheck.State first)
+        /// <param name="asking">The first question to SteamVR where it still hangs: no other is asked until it ends.</param>
+        private HeadsetWaitForm(string gameDir, HeadsetCheck.State first, System.Threading.Tasks.Task<HeadsetCheck.State> asking)
         {
+            _hungProbe = asking;
             _gameDir = gameDir;
             Text = "Ravenfield VR";
             FormBorderStyle = FormBorderStyle.FixedSingle;

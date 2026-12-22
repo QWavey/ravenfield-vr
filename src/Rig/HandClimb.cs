@@ -111,6 +111,16 @@ namespace RavenfieldVR.Rig
                     Holding[i] = true;
                     Carry = Vector3.zero; // (a new hold ends the last fling's slide: kept, a tracking loss on this hold slid on along it; climb scout)
                     RecheckAt[i] = Time.unscaledTime + 0.25f;
+                    float pending = (float)(VRRig.TurnedTotal - _turnSeen);
+                    if (Holding[1 - i] && Mathf.Abs(pending) > 1e-3f && rig.Head != null)
+                    {
+                        // (A turn in this very frame, with the other hand holding on: it turns that hold with the rest; dropped, that hand
+                        // pulled the body 30 cm aside. The new hold is taken as it is.)
+                        Quaternion turn = Quaternion.AngleAxis(pending, Vector3.up);
+                        Vector3 about = rig.Head.position, body = player.transform.position;
+                        Anchor[1 - i] = about + turn * (Anchor[1 - i] - about);
+                        LastRel[1 - i] = about + turn * (LastRel[1 - i] + body - about) - body;
+                    }
                     Anchor[i] = hand.Raw.position;
                     _turnSeen = VRRig.TurnedTotal; // (turns from here on: not those made before it took hold)
                     Grip[i] = onSurface;

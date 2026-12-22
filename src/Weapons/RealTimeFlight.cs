@@ -326,6 +326,14 @@ namespace RavenfieldVR.Weapons
             // moves at the world's pace.)
             // (Under 0.01 as paused, as the steps read it: from just above 0 a throw was multiplied by a thousand and its gravity by a
             // million; flight scout.)
+            RealTimeFlight stale = body != null && s >= 0.999f ? body.GetComponent<RealTimeFlight>() : null;
+            if (stale != null && stale.enabled)
+            {
+                stale.enabled = false; // (a flight not ended yet, let go again at the world's pace: the velocity just given is not scaled)
+                stale._scale = 1f;
+                stale._group = null;
+                body.maxAngularVelocity = stale._maxSpin;
+            }
             if (body == null || body.isKinematic || s < 0.01f || s >= 0.999f || Core.VRConfig.SlowedHands)
             {
                 return 1f; // (paused: let go with no time passing, it waits as the world does)
@@ -375,6 +383,7 @@ namespace RavenfieldVR.Weapons
             if (s >= 0.999f || _flown > 3f)
             {
                 End();
+                _endedStep = -1f; // (rescaled before this step's physics: a touch in this step is at the world's pace, ScaleAtTouch says 1)
                 return;
             }
             if (s < 0.01f)

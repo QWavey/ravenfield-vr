@@ -133,7 +133,7 @@ namespace RavenfieldVR.Weapons
             }
             // (Going round from over a centimetre in and back from under half of one: at one depth for both, a gun held at that tilt
             // flipped between the two shapes.)
-            bool around = keepOut.HasValue && (fromMouth ? via.HasValue && CurveInBox(from, bend, span, sag, keepOut.Value, keepOutBox, _around ? 0.004f : 0.01f)
+            bool around = keepOut.HasValue && (fromMouth ? via.HasValue && CurveInBox(from, bend, span, sag, keepOut.Value, keepOutBox, _around ? 0.005f : 0.01f)
                                                          : Crosses(from, to, keepOut.Value, keepOutBox));
             _around = around;
             int points = 0;

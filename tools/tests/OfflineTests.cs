@@ -91,6 +91,7 @@ namespace RavenfieldVR.Tests
             System.Reflection.Assembly mod = System.Reflection.Assembly.LoadFrom(args[1]);
             SteeringTests(mod);
             GunPhysicsTests(mod);
+            WeightSpringTests(mod);
             DeadzoneTests(mod);
             ConfigTests(mod);
             JsonTests(mod);
@@ -300,6 +301,10 @@ namespace RavenfieldVR.Tests
                 Console.WriteLine("  " + b);
             }
             Check(table.Count > 100 && bad.Count == 0, $"Gun physics: all {table.Count} guns of the table plausible");
+            System.Reflection.MethodInfo thump = t.GetMethod("ThumpHertz", S);
+            Func<float, bool, float> hertz = (push, pistol) => (float)thump.Invoke(null, new object[] { push, pistol });
+            Check(near(hertz(6.3f, false), 180f, 0.1f) && near(hertz(3.05f, true), 180f, 0.1f) && hertz(14f, false) < 150f && hertz(60f, false) < 100f && hertz(0.9f, true) > 220f && hertz(0f, false) == 180f,
+                  "Gun physics: a small round snaps, a big one thuds");
             System.Reflection.MethodInfo shouldered = t.GetMethod("Shouldered", S);
             Func<string, bool> tube = key => (bool)shouldered.Invoke(null, new object[] { key });
             Check(tube("SCALPEL#Javelin") && tube("HYDRA#Hydra") && tube("RPG-7#RPG7") && !tube("THUMPER#Thumper") && !tube("PATRIOT GL#AR-15 Nade Launcher/0/8") && !tube("no such gun") && !tube(null),
@@ -342,6 +347,40 @@ namespace RavenfieldVR.Tests
             }
             Check(wrong == 0, $"Cartridges: all {all.Length} can be drawn");
             Check(unnamed == 0 && named > 150, $"Cartridges: the {named} guns with a named round name one that exists");
+        }
+
+        /// <summary>A held gun's lag (WeightSpring): still in a steady hand, behind a quick one, back within a second, the same at 45 and 120 Hz.</summary>
+        private static void WeightSpringTests(System.Reflection.Assembly mod)
+        {
+            Type t = mod.GetType("RavenfieldVR.Weapons.WeightSpring");
+            Check(t != null, "Weight spring: found");
+            if (t == null)
+            {
+                return;
+            }
+            // A hand swept up at 2 m/s within 0.1 s, held at that speed, stopped within 0.1 s: the most the gun was behind it and the most its
+            // muzzle dipped, and what was left a second after.
+            Func<float, float, UnityEngine.Vector4> lift = (hz, omega) =>
+            {
+                object spring = Activator.CreateInstance(t, true);
+                System.Reflection.MethodInfo step = t.GetMethod("Step");
+                float most = 0f, dip = 0f, steady = 0f, dt = 1f / hz, now = 10f;
+                for (float at = -0.3f; at < 1.6f; at += dt, now += dt)
+                {
+                    float v = at < 0f ? 0f : at < 0.1f ? 20f * at : at < 0.3f ? 2f : at < 0.4f ? 2f - 20f * (at - 0.3f) : 0f;
+                    step.Invoke(spring, new object[] { new UnityEngine.Vector3(0f, v, 0f), now, dt, omega, 0.55f, 0.35f });
+                    float off = ((UnityEngine.Vector3)t.GetProperty("Offset").GetValue(spring)).y, pitch = (float)t.GetProperty("Pitch").GetValue(spring);
+                    most = Math.Max(most, -off);
+                    dip = Math.Max(dip, pitch);
+                    steady = at < 0f ? Math.Max(steady, Math.Abs(off)) : steady;
+                }
+                return new UnityEngine.Vector4(most, dip, steady, Math.Abs(((UnityEngine.Vector3)t.GetProperty("Offset").GetValue(spring)).y));
+            };
+            UnityEngine.Vector4 rifle = lift(90f, 20f), slow = lift(45f, 20f), fast = lift(120f, 20f), heavy = lift(90f, 11f);
+            Check(rifle.z == 0f && rifle.w < 0.0005f, "Weight spring: in a steady hand, and back in it a second after a lift");
+            Check(rifle.x > 0.01f && rifle.x < 0.06f && rifle.y > 1f && rifle.y < 10f, $"Weight spring: a rifle comes {rifle.x * 100f:0.0} cm behind a quick lift and dips {rifle.y:0.0} degrees");
+            Check(heavy.x > rifle.x * 1.3f, "Weight spring: a machine gun lags more");
+            Check(Math.Abs(slow.x - fast.x) < 0.2f * fast.x, $"Weight spring: about the same at 45 Hz ({slow.x * 100f:0.0} cm) and 120 Hz ({fast.x * 100f:0.0} cm)");
         }
 
         /// <summary>

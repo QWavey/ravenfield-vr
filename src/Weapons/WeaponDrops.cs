@@ -162,7 +162,7 @@ namespace RavenfieldVR.Weapons
                 // (pickup hunt, 2026-10-21).
                 if (expired && (!d.Keep || d.Go.transform.position.y < -500f))
                 {
-                    Remove(d);
+                    Remove(d, cleared: true);
                 }
             }
             // Weapons kept after a swap pile up only so far: past six, the oldest of them stops being kept. It is the only
@@ -199,7 +199,7 @@ namespace RavenfieldVR.Weapons
                     DroppedWeapon d = _drops[i];
                     if (d.OwnerSlot < 0 && !d.Keep && (pass == 1 || !d.PlayerOwned))
                     {
-                        Remove(d);
+                        Remove(d, cleared: true);
                         i--;
                         count--;
                     }
@@ -270,7 +270,8 @@ namespace RavenfieldVR.Weapons
             return false;
         }
 
-        private void Remove(DroppedWeapon d)
+        /// <summary>Takes a drop out of the world; <paramref name="cleared"/>: for its age or the limit, where it lay (it shrinks away).</summary>
+        private void Remove(DroppedWeapon d, bool cleared = false)
         {
             _drops.Remove(d);
             if (d.NetId > 0)
@@ -281,7 +282,13 @@ namespace RavenfieldVR.Weapons
             {
                 Net.NetGame.OnShownDropGone(d); // (gone here: the shared match's record of it goes too, or it filled up for the match)
             }
-            if (d.Go != null)
+            if (d.Go != null && cleared)
+            {
+                Util.ShrinkAway.Take(d.Go, d.OwnedMeshes);
+                d.Go = null;
+                d.OwnedMeshes = null;
+            }
+            else if (d.Go != null)
             {
                 UnityEngine.Object.Destroy(d.Go);
             }

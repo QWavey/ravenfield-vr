@@ -1080,7 +1080,8 @@ namespace RavenfieldVR.Rig
             }
             Vector3 hl = HeadLocal;
             float yaw = Camera.transform.localEulerAngles.y;
-            bool still = (hl - _settleLast).magnitude < 0.004f && Mathf.Abs(Mathf.DeltaAngle(yaw, _settleLastYaw)) < 0.6f;
+            float dt = Mathf.Max(Time.unscaledDeltaTime, 0.001f); // per second, not per frame: the frame's length varies with the refresh rate
+            bool still = (hl - _settleLast).magnitude / dt < 0.36f && Mathf.Abs(Mathf.DeltaAngle(yaw, _settleLastYaw)) / dt < 54f;
             _settleLast = hl;
             _settleLastYaw = yaw;
             _settleStill = still ? _settleStill + Time.unscaledDeltaTime : 0f;
@@ -1582,7 +1583,7 @@ namespace RavenfieldVR.Rig
             {
                 if (player.actor == null)
                 {
-                    return RigidPose.Identity; // (gone between the frame's choice and its placing)
+                    return _hasFallPose ? _lastFallPose : RigidPose.Identity; // (gone between the frame's choice and its placing: as last placed, not the world's origin)
                 }
                 Transform head = FallenHead(player.actor);
                 if (head != null)

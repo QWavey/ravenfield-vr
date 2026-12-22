@@ -545,7 +545,7 @@ namespace RavenfieldVR.Core
         private void PauseAfterLoad()
         {
             bool dashboard = OpenVRRuntime.DashboardOpen, off = _headsetOff;
-            if (AutoTest.Requested || (!dashboard && !off)) // (a test run is never paused for them: OnDashboard)
+            if (AutoTest.Requested || Net.Multiplayer.Active || (!dashboard && !off)) // (a test run, and multiplayer, are never paused for them: OnDashboard, OnHeadsetWorn)
             {
                 _pauseAfterLoad = false;
                 return;

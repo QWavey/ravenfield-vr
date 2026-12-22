@@ -137,6 +137,10 @@ namespace RavenfieldVR.Rig
                     // scout, 2026-11-12). Its seat is found again on the way back; out for longer, it ends.
                     if (_touching[i] != null && Time.unscaledTime - _seenAt[i] < 0.15f)
                     {
+                        if (!hand.GrabHeld)
+                        {
+                            _holdSince[i] = -1f; // (a grip let go in the gap ends the hold: a squeeze made again starts it again)
+                        }
                         continue;
                     }
                     _touching[i] = null;

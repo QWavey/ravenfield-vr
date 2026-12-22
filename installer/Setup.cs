@@ -1738,6 +1738,28 @@ namespace RavenfieldVR.Setup
 
         private async Task SetSteamOptions(string game, bool add, bool launchOption, bool playEntry)
         {
+            // (Up to half a minute while Steam closes: nothing else is started over it.)
+            Control[] controls = { _install, _uninstall, _close, _path, _advanced };
+            bool[] were = controls.Select(c => c.Enabled).ToArray();
+            foreach (Control c in controls)
+            {
+                c.Enabled = false;
+            }
+            try
+            {
+                await ChangeSteamOptions(game, add, launchOption, playEntry);
+            }
+            finally
+            {
+                for (int i = 0; i < controls.Length; i++)
+                {
+                    controls[i].Enabled = were[i];
+                }
+            }
+        }
+
+        private async Task ChangeSteamOptions(string game, bool add, bool launchOption, bool playEntry)
+        {
             _steamUnchanged = false;
             _libraryItemOnly = false;
             string launcher = Path.Combine(game, Installer.LauncherName);

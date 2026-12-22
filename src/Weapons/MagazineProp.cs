@@ -38,7 +38,7 @@ namespace RavenfieldVR.Weapons
         }
         private static Material _metal, _brass, _olive;
 
-        public readonly GameObject Go;
+        public GameObject Go { get; private set; }
         public readonly PropKind Kind;
         public readonly string WeaponKey;
         /// <summary>
@@ -1279,7 +1279,12 @@ namespace RavenfieldVR.Weapons
             HeldBy = null;
             Alive.Remove(this);
             FreeBoxMesh();
-            if (Go != null)
+            if (Go != null && by == nameof(Despawn))
+            {
+                Util.ShrinkAway.Take(Go); // (cleared away where it lay, perhaps in sight)
+                Go = null;
+            }
+            else if (Go != null)
             {
                 Object.Destroy(Go);
             }

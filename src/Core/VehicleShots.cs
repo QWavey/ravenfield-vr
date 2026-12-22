@@ -134,9 +134,14 @@ namespace RavenfieldVR.Core
         {
             _spinMax = 0f; // (a second run reported the first one's biggest turn)
             _spinAt = "";
+            Core.ReloadMode? reloadBefore = Core.VRConfig.TestReload; // (a check that throws inside its hand-loaded span left the test override set)
             return Util.GuardedSteps.Run(RunSteps(report), e => report("vehicles: NOT FINISHED (" + e.GetType().Name + ": " + e.Message + ")"), () =>
             {
                 _watching = false;
+                Core.VRConfig.TestReload = reloadBefore;
+                Rig.VehicleInterior.TestLoadByHand = false;
+                Rig.VehicleInterior.TestAlarm = false;
+                Rig.VehicleInterior.TestSmoke = false;
                 for (int side = 0; side < 2; side++)
                 {
                     Rig.VRHand.Scripted[side] = null;

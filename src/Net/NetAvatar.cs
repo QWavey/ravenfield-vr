@@ -169,6 +169,7 @@ namespace RavenfieldVR.Net
 
         internal static void Forget(NetGame.Remote remote)
         {
+            Transform ownLeft = null, ownRight = null;
             ForgetCarried(remote);
             AliveSince.Remove(remote);
             Heads.Remove(remote);
@@ -196,6 +197,8 @@ namespace RavenfieldVR.Net
                 {
                     Object.Destroy(remote.Pose.TargetR.gameObject);
                 }
+                ownLeft = remote.Pose.OwnLeft;
+                ownRight = remote.Pose.OwnRight;
                 remote.Pose = null;
             }
             // (Every key of his: each new stand-in of his added one, and only the first was taken away.)
@@ -204,9 +207,9 @@ namespace RavenfieldVR.Net
                 ByIk.Remove(gone);
                 if (gone != null)
                 {
-                    // (Our targets are destroyed above: the soldier's IK does not keep them.)
-                    gone.handTargetL = null;
-                    gone.handTargetR = null;
+                    // (Our targets are destroyed above: the soldier's IK does not keep them, but gets back the gun's own ones it had.)
+                    gone.handTargetL = ownLeft;
+                    gone.handTargetR = ownRight;
                     gone.SetHandIkEnabled(false, false);
                 }
             }
@@ -1104,6 +1107,7 @@ namespace RavenfieldVR.Net
             else
             {
                 // (No gun: each hand where his is, turned with his wrist where that was learnt on a gun.)
+                p.LeftOnGun = false; // (kept from the last gun, his free hand stayed open, never closed; hunt, 2026-12-22)
                 p.TargetL.SetPositionAndRotation(origin + p.LeftNow, p.PalmKnownL ? p.LeftRotNow * p.PalmToBoneL : boneL != null ? boneL.rotation : Quaternion.identity);
                 p.TargetR.SetPositionAndRotation(origin + p.RightNow, p.PalmKnownR ? p.RightRotNow * p.PalmToBoneR : boneR != null ? boneR.rotation : Quaternion.identity);
                 __instance.handTargetL = p.TargetL;

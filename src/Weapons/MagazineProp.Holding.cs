@@ -825,6 +825,8 @@ namespace RavenfieldVR.Weapons
                     && (targetInGun - _keptTargetInGun).sqrMagnitude < 1e-6f && Quaternion.Angle(rotInGun, _keptRotInGun) < 0.5f)
                 {
                     drawn = from;
+                    Transform heldRoot = VRRig.Instance != null ? VRRig.Instance.Root : null;
+                    _easeRoot = heldRoot != null ? heldRoot.position : Vector3.zero; // (held still, the rig's place is kept current too: the next pace's rig way is one frame's, not the whole hold's)
                 }
                 else
                 {

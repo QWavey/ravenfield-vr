@@ -70,8 +70,11 @@ namespace RavenfieldVR.Rig
                 }
             }
             _worldPalmFrame = Time.frameCount;
-            Vector3 hollow = rotation * new Vector3(VRHand.FistHollow.x * _hand.Mirror, VRHand.FistHollow.y, VRHand.FistHollow.z);
-            Vector3 want = position + hollow;
+            // The tracked palm, back from the glove's root as TrackedTarget placed it (with the HandModelPosition/Rotation settings).
+            Vector3 posOffset = VRConfig.ParseVector(VRConfig.HandModelPosition, Vector3.zero) - VRHand.FistHollow;
+            posOffset.x *= _hand.Mirror;
+            Quaternion rotOffset = Quaternion.Euler(_hand.MirrorEuler(VRConfig.ParseVector(VRConfig.HandModelRotation, Vector3.zero)));
+            Vector3 want = position - rotation * Quaternion.Inverse(rotOffset) * posOffset;
             if (!_worldPalmValid || (want - _worldPalm).sqrMagnitude > 0.3f * 0.3f)
             {
                 _worldPalmValid = true;

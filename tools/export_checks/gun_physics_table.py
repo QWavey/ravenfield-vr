@@ -101,6 +101,10 @@ KINDS = {
 # Figures put right by hand after a look at the gun: folder -> {field: value}.
 MANUAL = {
     'AUTOMATICO_AKIMBO_Beretta_Akimbo': {'weightEmptyKg': 0.96},  # (the scout weighed both pistols)
+    'P220_G_AKIMBO_P220_G_AKIMBO': {'weightEmptyKg': 0.8},
+    'P220_T_S_AKIMBO_P220_T_S_AKIMBO': {'weightEmptyKg': 0.8, 'attachmentsKg': 0.35},
+    'SUPERNOVA_L85__SA80': {'balanceForwardM': 0.0},  # (a bullpup with a heavy butt: scouted at 10 cm before the hand)
+    'RECON_LRR_RFB': {'balanceForwardM': 0.03},
 }
 
 
@@ -206,7 +210,10 @@ def main():
         if not 0.6 <= length / max(0.05, model) <= 1.7:
             notes.append(f'length {length} -> model {model:.2f}')
             length = model
-        balance = right('balance', s['balanceForwardM'], 0.005 <= s['balanceForwardM'] <= balance_most, balance_usual)
+        forward = s['balanceForwardM']
+        if -0.15 <= forward < 0.015:
+            forward = 0.015  # (a bullpup balances at or behind the hand: it hangs level, never muzzle up)
+        balance = right('balance', forward, 0.005 <= forward <= balance_most, balance_usual)
         bore = right('bore', s['boreAboveHandM'], 0.015 <= s['boreAboveHandM'] <= 0.14, 0.035 if kind == 'pistol' else 0.06)
         device = {'brake': 'Brake', 'muzzlebrake': 'Brake', 'compensator': 'Compensator', 'suppressor': 'Suppressor'}.get(
             re.sub(r'[^a-z]', '', (s['muzzleDevice'] or '').lower()), 'None')

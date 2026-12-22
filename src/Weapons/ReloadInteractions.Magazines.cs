@@ -227,14 +227,14 @@ namespace RavenfieldVR.Weapons
         {
             if (Ammo.MagLoose && Ammo.MagInserted && off.Tracked && off.Role == HandRole.Free && off.Held == null)
             {
-                float push = Vector3.Dot(off.BodyGestureVelocity() - dom.BodyGestureVelocity(), SeatPose.TransformDirection(-Data.MagEjectAxis.normalized));
+                float push = Vector3.Dot(off.BodyGestureVelocity() - dom.BodyGestureVelocity(), Rig.DirToWorld(-Data.MagEjectAxis.normalized));
                 if (push > TapSpeed && Vector3.Distance(off.PalmCentre, SeatedMagBaseWorld) < 0.08f)
                 {
                     Ammo.MagLoose = false;
                     GameSounds.PlayPart(Data, MechSound.MagIn, SeatPose.position, 0.6f, 0.4f, 0.6f);
                     Net.NetAvatar.OnMechSound(MechSound.MagIn, SeatPose.position, 0.6f); // (told to the other PCs too: the palm tap home was silent there)
                     off.Haptic(0.04f, 110f, 0.7f);
-                    _held.Nudge(SeatPose.TransformDirection(-Data.MagEjectAxis.normalized) * 0.08f);
+                    _held.Nudge(Rig.DirToWorld(-Data.MagEjectAxis.normalized) * 0.08f);
                 }
             }
             MagazineProp prop = _almostSeated;
@@ -749,6 +749,7 @@ namespace RavenfieldVR.Weapons
         /// <summary>Autotest: shells a reach for its two-shell step (0: one, as the test's hand loads).</summary>
         internal static int TestShellsPerReach;
         private float _shellNearAt = -100f;
+        private string _shellNearKey;
         private bool _saidEnBlocOn; // (its line built once a gun: it was built every frame the clip rode the rail; wave 50)
 
         private bool AcceptsNow(MagazineProp prop)
@@ -1049,7 +1050,7 @@ namespace RavenfieldVR.Weapons
                 if (prop.Kind == PropKind.Shell && !lined && lateral < 0.1f && along > -0.1f && along < prop.RailLength + 0.05f)
                 {
                     // (Once per gun, then every 20 s: what a shell near the port missed by.)
-                    string nearKey = "shellnear:" + Data.Key;
+                    string nearKey = _shellNearKey ?? (_shellNearKey = "shellnear:" + Data.Key);
                     if (!Log.Logged(nearKey) || Time.unscaledTime > _shellNearAt + 20f)
                     {
                         _shellNearAt = Time.unscaledTime;

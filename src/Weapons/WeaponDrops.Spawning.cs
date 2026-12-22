@@ -145,6 +145,7 @@ namespace RavenfieldVR.Weapons
         {
             NoModel.Clear();
             IdleFailed.Clear();
+            IdleTried.Clear();
         }
 
         internal static GameObject ModelFor(WeaponManager.WeaponEntry entry)
@@ -311,9 +312,9 @@ namespace RavenfieldVR.Weapons
                 }
                 else if (!HasShape(e))
                 {
-                    if (Prepare(e))
+                    if (Prepare(e) && (HasShape(e) || IdleTried.Add(e)))
                     {
-                        IdleBuilds.Enqueue(e); // and its analysis, if the model took its parked parts from the cache
+                        IdleBuilds.Enqueue(e); // and its analysis, if the model took its parked parts from the cache (a model no shape comes of: once more, not every turn for good)
                     }
                     else
                     {
@@ -361,6 +362,8 @@ namespace RavenfieldVR.Weapons
         private static readonly Queue<WeaponManager.WeaponEntry> IdleBuilds = new Queue<WeaponManager.WeaponEntry>();
         /// <summary>Types whose shape could not be prepared while idle: their drops fit the shape late, on their own.</summary>
         private static readonly HashSet<WeaponManager.WeaponEntry> IdleFailed = new HashSet<WeaponManager.WeaponEntry>();
+        /// <summary>Types prepared once with no shape to show for it: prepared once more, then left (<see cref="IdleFailed"/>).</summary>
+        private static readonly HashSet<WeaponManager.WeaponEntry> IdleTried = new HashSet<WeaponManager.WeaponEntry>();
         private static float _nextIdleBuild, _nextCarriedLook;
 
         /// <summary>The types the living soldiers carry whose dropped model, shape or analysis is not ready, queued for <see cref="BuildWhileIdle"/>.</summary>
@@ -1319,6 +1322,7 @@ namespace RavenfieldVR.Weapons
             // A type whose preparation threw is tried again with the reloaded content (kept, it was never idle-prepared again
             // for the session and its kills fell back to the box and late fit; bug hunt, 2026-10-23).
             IdleFailed.Clear();
+            IdleTried.Clear();
             IdleBuilds.Clear(); // (the old content's entries: queued again from what the soldiers carry now)
             EntryNumbers.Clear(); // (the replaced content's entries; the numbers go on from the last one)
             foreach (ShapeFit.Piece[] pieces in RenderedShapes.Values)

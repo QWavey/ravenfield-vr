@@ -626,7 +626,8 @@ namespace RavenfieldVR.Weapons
         /// m1 has no ping sound after the first ping sound").
         /// </summary>
         private static readonly System.Collections.Generic.Dictionary<string, AudioClip> PingClips = new System.Collections.Generic.Dictionary<string, AudioClip>();
-        internal static void ClearPings() => PingClips.Clear();
+        private static readonly System.Collections.Generic.HashSet<string> PingScanned = new System.Collections.Generic.HashSet<string>();
+        internal static void ClearPings() { PingClips.Clear(); PingScanned.Clear(); }
 
         /// <summary>
         /// The last round of an en-bloc clip fired: the empty clip flies up out of the open action with the gun's own ping
@@ -676,7 +677,7 @@ namespace RavenfieldVR.Weapons
                     _pingSource = _held.Weapon.GetComponentsInChildren<AudioSource>(true)[0]; // (its routing, for a ping kept from before)
                 }
                 Log.Info($"{Data.Key}: the empty clip's ping is {(PingClips.ContainsKey(Data.Key) ? $"the gun's own '{PingClips[Data.Key].name}'" : "not found (a plain eject sound)")}.");
-                if (!PingClips.ContainsKey(Data.Key) && _pingTries == 4)
+                if (!PingClips.ContainsKey(Data.Key) && _pingTries == 4 && PingScanned.Add(Data.Key))
                 {
                     // The last look: any loaded clip named as the Garand's clip ping (the vanilla bank's garand_clip is loaded with the gun).
                     foreach (AudioClip c in Resources.FindObjectsOfTypeAll<AudioClip>())

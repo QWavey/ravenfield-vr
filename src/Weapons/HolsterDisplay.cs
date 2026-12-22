@@ -35,6 +35,7 @@ namespace RavenfieldVR.Weapons
             /// <summary>Its magazine hidden: the gun was put away with the magazine out. And the parts it is, found the first time it is.</summary>
             public bool MagOut;
             public List<WeaponDrops.HiddenPart> Magazine;
+            public float LookAgainAt;
             /// <summary>Showcase: it was active when hidden for a render (<see cref="HideForRender"/>).</summary>
             public bool HiddenForRender;
         }
@@ -83,11 +84,16 @@ namespace RavenfieldVR.Weapons
                         continue;
                     }
                 }
-                if (s.MagOut != magOut)
+                if (s.MagOut != magOut && Time.unscaledTime >= s.LookAgainAt)
                 {
                     // (Its magazine hidden or shown on the copy there is: the whole gun was copied anew each time it was put away, a hitch at the holster.)
                     s.MagOut = magOut;
-                    if (s.Magazine != null)
+                    if (magOut && s.Magazine == null && !WeaponAnalyzer.IsCached(w, entry))
+                    {
+                        s.MagOut = false; // (not analysed yet: its magazine is not known, looked for again in a second)
+                        s.LookAgainAt = Time.unscaledTime + 1f;
+                    }
+                    else if (s.Magazine != null)
                     {
                         foreach (WeaponDrops.HiddenPart p in s.Magazine)
                         {

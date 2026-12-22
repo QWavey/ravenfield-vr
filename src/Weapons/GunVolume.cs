@@ -621,7 +621,7 @@ namespace RavenfieldVR.Weapons
             for (int i = DroppedMeasuring.Count - 1; i >= 0; i--)
             {
                 GunVolume v = DroppedMeasuring[i];
-                if (v._ready || v.Failed || v.Stalled)
+                if (v._ready || v.Failed)
                 {
                     ShapeFit.Retire(v.HullPieces);
                     DroppedMeasuring.RemoveAt(i);

@@ -252,8 +252,7 @@ namespace RavenfieldVR.Weapons
                 if (_inertiaOmega > 0f && _inertiaOmega < 14f && !system.PassHoldNow(weapon).HasValue)
                 {
                     // Picked up, a heavy weapon (a machine gun, a launcher) comes up into the hand over about half a second.
-                    _lagPos = Vector3.down * 0.05f;
-                    _lagPitch = 6f;
+                    _weight.From(Vector3.down * 0.05f, 6f);
                 }
                 _weaponClass = ClassOf(rig, weapon);
                 if (!rig.Data.Handgun && rig.Data.Action != ActionType.Melee && rig.Data.Action != ActionType.Throwable)
@@ -1058,22 +1057,16 @@ namespace RavenfieldVR.Weapons
         private readonly float _inertiaOmega;
         /// <summary>Degrees the muzzle dips per m/s² the hand accelerates upward (a long, heavy muzzle lags behind the grip).</summary>
         private readonly float _inertiaLever;
-        private Vector3 _lagPos, _lagVel, _handAcc;
-        private const int VelHist = 16;
-        private readonly Vector3[] _velHist = new Vector3[VelHist];
-        private readonly float[] _velHistT = new float[VelHist];
-        private int _velHistHead, _velHistCount;
-        private float _lagPitch, _lagPitchVel;
-        private bool _lagInit;
+        private readonly WeightSpring _weight = new WeightSpring();
 
         /// <summary>Self-test: how far the drawn grip lags the hand now (metres) and the muzzle dips (degrees).</summary>
-        internal Vector3 InertiaLag => _lagPos;
+        internal Vector3 InertiaLag => _weight.Offset;
         /// <summary>Where the recoil and the nudges have the drawn gun off the hand this frame (world).</summary>
         internal Vector3 RecoilShift => _recoilWorld;
         private Vector3 _recoilWorld;
-        internal float InertiaPitch => _lagPitch;
+        internal float InertiaPitch => _weight.Pitch;
 
-        private static void Inertia(WeaponRigData d, Weapon w, out float omega, out float lever)
+        internal static void Inertia(WeaponRigData d, Weapon w, out float omega, out float lever)
         {
             if (Feel(d, w, out GunPhysics.Handling own))
             {
@@ -1108,92 +1101,27 @@ namespace RavenfieldVR.Weapons
         }
 
         /// <summary>
-        /// The weapon has mass: it lags the hand when the hand speeds up or stops, settles with a little overshoot, and a long
-        /// heavy one's muzzle dips when the hand jerks up. Driven by the hand's acceleration only, so a steady hand (aiming,
-        /// a steady sweep) has the weapon exactly in it. Held with both hands or against the shoulder it is much stiffer;
-        /// pistols do not lag at all.
+        /// The weapon has mass (<see cref="WeightSpring"/>). Held with both hands or against the shoulder it is much stiffer; most pistols do
+        /// not lag at all.
         /// </summary>
         private void StepInertia(VRHand main, float dt)
         {
             if (!VRConfig.WeaponWeight.Value || _inertiaOmega <= 0f)
             {
-                _lagPos = _lagVel = Vector3.zero;
-                _lagPitch = _lagPitchVel = 0f;
-                _lagInit = false;
+                _weight.Clear();
                 return;
             }
             if (!main.Tracked)
             {
-                // Eased out, not dropped: zeroed in one frame, a heavy gun still lagging behind the hand jumped onto it the
-                // moment tracking was lost (gameplay workflow, 2026-10-24). Its history starts again when tracking is back.
-                float ease = Mathf.Exp(-12f * dt);
-                _lagPos *= ease;
-                _lagPitch *= ease;
-                _lagVel = Vector3.zero;
-                _lagPitchVel = 0f;
-                _lagInit = false;
+                _weight.Ease(dt);
                 return;
             }
-            Vector3 v = main.BodyRelativeVelocity;
-            float now = Time.unscaledTime;
-            if (!_lagInit)
-            {
-                _velHistCount = 0;
-                _handAcc = Vector3.zero;
-                _lagInit = true;
-            }
-            // The change of the hand's velocity over about 50 ms, in real time: from one frame to the next, the few cm/s the
-            // controller's velocity jitters were several m/s^2 and shook a launcher held still (255.I5-4, Tasks 203); over the
-            // clamped step a long frame overstated it (255.B1-3).
-            _velHistHead = (_velHistHead + 1) % VelHist;
-            _velHist[_velHistHead] = v;
-            _velHistT[_velHistHead] = now;
-            _velHistCount = Mathf.Min(_velHistCount + 1, VelHist);
-            int back = -1;
-            for (int k = 1; k < _velHistCount; k++)
-            {
-                back = (_velHistHead - k + VelHist) % VelHist;
-                if (now - _velHistT[back] >= 0.05f)
-                {
-                    break;
-                }
-            }
-            Vector3 raw = back >= 0 && now - _velHistT[back] > 1e-4f ? (v - _velHist[back]) / (now - _velHistT[back]) : Vector3.zero;
-            raw = Vector3.ClampMagnitude(raw, 40f); // a tracking jump is no acceleration
-            // The controller's reported velocity jitters a few cm/s from frame to frame: differenced, that is several m/s^2
-            // of acceleration nobody made, and the lag spring shook a heavy launcher held still (Tasks 203, "RPGs shake in
-            // the hand without being fired"). A soft dead band under 1.2 m/s^2 and a slower smoothing: a real lift is
-            // still felt, the tremor of the tracking is not.
-            float rawMag = raw.magnitude;
-            raw = rawMag > 1.2f ? raw * ((rawMag - 1.2f) / rawMag) : Vector3.zero;
-            _handAcc = Vector3.Lerp(_handAcc, raw, 1f - Mathf.Exp(-12f * dt));
             bool supported = Supported || Shouldered;
-            float omega = _inertiaOmega / Mathf.Sqrt(WeightShare()) * (supported ? 2.2f : 1f);
             // A launcher's weight settles without bobbing: at 0.55 the spring overshot and the tube rocked at about 2 Hz with
             // every small move of the hand (user, 2026-10-16: "rpgs still have alot of shaking").
             bool launcher = _weaponClass == WeaponClass.Launcher;
-            float zeta = launcher ? (supported ? 1f : 0.9f) : supported ? 0.8f : 0.55f;
-            int steps = Mathf.Clamp(Mathf.CeilToInt(dt / 0.006f), 1, 8);
-            float h = dt / steps;
-            Vector3 drive = LiftDrive(_handAcc);
-            for (int i = 0; i < steps; i++)
-            {
-                Vector3 a = -omega * omega * _lagPos - 2f * zeta * omega * _lagVel - drive;
-                _lagVel += a * h;
-                _lagPos += _lagVel * h;
-                float wr = omega * 1.2f;
-                // The forcing times the spring's stiffness, so the dip settles at the lever's degrees per m/s^2 (without it
-                // the dip was a few thousandths of a degree: the muzzle never lagged a quick lift).
-                float ap = -wr * wr * _lagPitch - 2f * zeta * wr * _lagPitchVel + wr * wr * _inertiaLever * (supported ? 0.3f : 1f) * drive.y;
-                _lagPitchVel += ap * h;
-                _lagPitch += _lagPitchVel * h;
-            }
-            if (_lagPos.sqrMagnitude > 0.08f * 0.08f)
-            {
-                _lagPos = _lagPos.normalized * 0.08f;
-                _lagVel = Vector3.ProjectOnPlane(_lagVel, _lagPos);
-            }
-            _lagPitch = Mathf.Clamp(_lagPitch, -10f, 10f);
+            _weight.Step(main.BodyRelativeVelocity, Time.unscaledTime, dt, _inertiaOmega / Mathf.Sqrt(WeightShare()) * (supported ? 2.2f : 1f),
+                launcher ? (supported ? 1f : 0.9f) : supported ? 0.8f : 0.55f, _inertiaLever * (supported ? 0.3f : 1f));
         }
 
         /// <summary>
@@ -1676,7 +1604,7 @@ namespace RavenfieldVR.Weapons
                     return;
                 }
                 bool magazineShown = ammo.UsesDetachableMag && ammo.MagInserted;
-                if (!magazineShown && Time.unscaledTime - _refilledAt < 0.3f)
+                if (!magazineShown && Time.unscaledTime - _refilledAt < 0.3f / Mathf.Max(0.05f, Time.timeScale))
                 {
                     return;
                 }
@@ -2135,7 +2063,8 @@ namespace RavenfieldVR.Weapons
                     _lastTapAt = Time.unscaledTime + 0.07f; // (one round left: a second short tap after this shot's)
                 }
             }
-            _system.Rig.Dominant.Haptic(kind == WeaponClass.Launcher ? 0.18f : 0.03f + kick * 0.01f, kind == WeaponClass.Launcher ? 90f : 180f, amp);
+            float hertz = kind == WeaponClass.Launcher ? 90f : sub == null && _specKnown ? GunPhysics.ThumpHertz(_spec.Impulse, fd.Handgun) : 180f;
+            _system.Rig.Dominant.Haptic(kind == WeaponClass.Launcher ? 0.18f : 0.03f + kick * 0.01f, hertz, amp);
             if (kind == WeaponClass.Launcher && !TwoHanded)
             {
                 _system.Rig.Off.Haptic(0.12f, 90f, amp * 0.6f); // the whole launcher thumps, whichever hand is on it
@@ -2143,7 +2072,7 @@ namespace RavenfieldVR.Weapons
             _system.Rig.ShakeView(kick * (c.loud ? 1f : 0.6f) * Mathf.Clamp01(VRConfig.RecoilStrength.Value)); // a suppressed gun jolts less (Tasks 211); none with recoil off (settings scout)
             if (TwoHanded)
             {
-                _system.Rig.Off.Haptic(0.03f, 160f, amp * 0.7f);
+                _system.Rig.Off.Haptic(0.03f, hertz * 0.89f, amp * 0.7f);
             }
             _triggerResetDue = !c.auto;
             Reload.OnShot();
@@ -2528,7 +2457,7 @@ namespace RavenfieldVR.Weapons
             }
             _offHandSaidAt = Time.unscaledTime;
             _offHandSaid++;
-            Log.Info($"{Rig.Data.Key}: the drawn gun jumped {jump * 100f:0.0} cm off the hand ({off.magnitude * 100f:0.0} cm now): weight lag {_lagPos.magnitude * 100f:0.0} cm, "
+            Log.Info($"{Rig.Data.Key}: the drawn gun jumped {jump * 100f:0.0} cm off the hand ({off.magnitude * 100f:0.0} cm now): weight lag {_weight.Offset.magnitude * 100f:0.0} cm, "
                      + $"recoil {_recoilWorld.magnitude * 100f:0.0} cm, world block {_blockBlend:0.00}, "
                      + $"{(_blockBlend > 0.05f ? $"(by {_gunCollider?.ContactName ?? "?"}), " : "")}two-hand steer {_twoHandBlend:0.00}, droop {_sagWeight:0.00}, tired {Tired:0.00}{(passing ? ", held where passed" : "")}, hinge {HingeOpenness:0.00}, "
                      + $"support {_system.Rig.Off.Role}, speed {_system.Rig.Dominant.BodyRelativeVelocity.magnitude:0.0} m/s.");
@@ -2634,6 +2563,8 @@ namespace RavenfieldVR.Weapons
             {
                 // Never tracked yet: the game's pose stays, but the magazine, slide and hinge still show their real
                 // state, and time-driven mechanics (a magazine leaving the well) must not freeze mid-air.
+                _weight.Ease(dt); // (what trails the hand starts again with it: a snap turn made meanwhile is not in it)
+                _carriedInit = false;
                 Reload.StepParts();
                 ApplyPartOverrides();
                 Reload.BeforeRender();
@@ -2713,8 +2644,7 @@ namespace RavenfieldVR.Weapons
                 Transform rigRoot = RavenfieldVR.Rig.VRRig.Instance != null ? RavenfieldVR.Rig.VRRig.Instance.Root : null;
                 Quaternion snap = Quaternion.AngleAxis(RavenfieldVR.Rig.VRRig.LastSnapDegrees, rigRoot != null ? rigRoot.up : Vector3.up);
                 _carriedRot = snap * _carriedRot;
-                _lagPos = snap * _lagPos;
-                _lagVel = snap * _lagVel;
+                _weight.Turn(snap);
             }
             float sagWant = VRConfig.WeaponWeight.Value && !Supported && !Shouldered && _sagDegrees > 0f && !passHold.HasValue ? 1f : 0f;
             _sagWeight = _sagWeight < 0f ? sagWant : Mathf.MoveTowards(_sagWeight, sagWant, dt * 4f); // drawn: as it should be at once
@@ -2764,15 +2694,15 @@ namespace RavenfieldVR.Weapons
             }
 
             StepInertia(main, dt);
-            if (main.Model != null && _lagPos.sqrMagnitude > 1e-8f)
+            if (main.Model != null && _weight.Offset.sqrMagnitude > 1e-8f)
             {
-                main.Model.FollowOffset = _lagPos; // the hand stays on the grip of the lagging gun
+                main.Model.FollowOffset = _weight.Offset; // the hand stays on the grip of the lagging gun
                 main.Model.FollowFrame = Time.frameCount;
             }
-            if (Mathf.Abs(_lagPitch) > 1e-3f)
+            if (Mathf.Abs(_weight.Pitch) > 1e-3f)
             {
                 Vector3 pitchAxis = gunRot * Vector3.Cross(d.Up, d.AimAxis).normalized;
-                gunRot = Quaternion.AngleAxis(_lagPitch, pitchAxis) * gunRot;
+                gunRot = Quaternion.AngleAxis(_weight.Pitch, pitchAxis) * gunRot;
             }
 
             gunRot = SteadyThroughScope(gunRot, dt);
@@ -2801,7 +2731,7 @@ namespace RavenfieldVR.Weapons
                 Vector3 arm = -d.AimAxis * 0.05f - d.Up * 0.04f;
                 _recoilWorld += (unkicked * arm - gunRot * arm) * (Supported ? 0.35f : 0.7f);
             }
-            Vector3 gripWorld = hand.position + _lagPos + _recoilWorld;
+            Vector3 gripWorld = hand.position + _weight.Offset + _recoilWorld;
             var desiredGunBody = new RigidPose(gripWorld - gunRot * d.GripPoint, gunRot);
             HandGunBody = desiredGunBody;
 

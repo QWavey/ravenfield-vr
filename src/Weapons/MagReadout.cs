@@ -154,7 +154,7 @@ namespace RavenfieldVR.Weapons
             for (int i = 0; i < all.Count; i++)
             {
                 MagazineProp p = all[i];
-                if (p.Go == null || !p.Go.activeInHierarchy || p.Kind == PropKind.Rocket || p.OnRail)
+                if (p.Go == null || !p.Go.activeInHierarchy || p.Kind == PropKind.Rocket || p.Kind == PropKind.Shell && p.Rounds < 2 || p.OnRail) // (a handful of shells is counted, a single one is seen)
                 {
                     continue;
                 }

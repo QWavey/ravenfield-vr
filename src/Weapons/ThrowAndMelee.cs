@@ -134,7 +134,7 @@ namespace RavenfieldVR.Weapons
                 Vector3 v = ThrowableHandler.Released(hand);
                 if (v.magnitude < body.magnitude * 0.7f)
                 {
-                    v = Capped(hand, body); // (the swing alone, held to the release cap as the trigger's throw is: a tracking spike flew at 40 m/s; wave 51)
+                    v = Vector3.ClampMagnitude(body, MaxReleaseSpeed); // (the swing alone, held to the release cap as the trigger's throw is: a tracking spike flew at 40 m/s; wave 51)
                 }
                 bool thrown = body.magnitude > 1.6f;
                 if (thrown || CanStrap(hand))
@@ -444,7 +444,7 @@ namespace RavenfieldVR.Weapons
         internal static Vector3 ReleasedSwing(VRHand hand)
         {
             Vector3 v = Released(hand), body = hand.BodyThrowVelocity() * VRConfig.ThrowVelocityMultiplier.Value;
-            return Capped(hand, v.magnitude < body.magnitude * 0.7f ? body : v);
+            return v.magnitude < body.magnitude * 0.7f ? Vector3.ClampMagnitude(body, MaxReleaseSpeed) : Capped(hand, v);
         }
 
         /// <summary>The fastest a throw leaves the hand (m/s): a hard human throw's 25 by the throw setting, so one bad tracking frame in the

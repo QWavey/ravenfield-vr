@@ -596,6 +596,10 @@ namespace RavenfieldVR.Weapons
             // Each detached mesh by its highest holder under the magazine that holds none of the body.
             foreach (Transform t in rest)
             {
+                if (t == mag)
+                {
+                    continue; // the magazine's own mesh is never a piece hung off it
+                }
                 Transform top = t;
                 while (top.parent != null && top.parent != mag && !body.Exists(b => b == top.parent || b.IsChildOf(top.parent)))
                 {
@@ -606,6 +610,10 @@ namespace RavenfieldVR.Weapons
                     _detachedPieces.RemoveAll(o => o.IsChildOf(top));
                     _detachedPieces.Add(top);
                 }
+            }
+            if (_detachedPieces.Count == 0)
+            {
+                return;
             }
             foreach (Transform top in _detachedPieces)
             {

@@ -155,7 +155,8 @@ namespace RavenfieldVR.Weapons
                 HeldWeapon.HideSeparateThirdPersonModel(Rig, weapon, _shadowOnly); // (its second copy hung behind the player in this hand too)
                 if (Rig != null)
                 {
-                    HeldWeapon.Handling(Rig.Data, weapon, out _oneHandRecoil, out _, out _);
+                    HeldWeapon.Handling(Rig.Data, weapon, out _oneHandRecoil, out _sagDegrees, out _followRate);
+                    HeldWeapon.Inertia(Rig.Data, weapon, out _inertiaOmega, out _inertiaLever);
                 }
                 // A grenade put away with its pin out is drawn with it out (it came back a dud; review, 2026-10-20).
                 Armed = weapon is ThrowableWeapon pulled && sys.Throwables != null && sys.Throwables.TakePulled(pulled);
@@ -570,6 +571,52 @@ namespace RavenfieldVR.Weapons
             Hand.Haptic(0.05f, 110f, 0.7f);
         }
 
+        /// <summary>
+        /// Its weight, as the gun hand's gun has (held in this hand it had none: a machine gun flicked about like a pointer): how far a long
+        /// one droops and how fast it trails the wrist, and its lag.
+        /// </summary>
+        private readonly float _sagDegrees, _followRate = 60f, _inertiaOmega, _inertiaLever;
+        private readonly WeightSpring _weight = new WeightSpring();
+        private Quaternion _carriedRot;
+        private bool _carried;
+        private int _snapCarried = -1;
+
+        /// <summary>The gun's turn with its droop and trail, and its lag stepped (<see cref="WeightSpring"/>); <paramref name="gunRot"/> as the hand holds it.</summary>
+        private Quaternion Weighed(Quaternion gunRot, WeaponRigData d, float dt)
+        {
+            if (!VRConfig.WeaponWeight.Value || IsThrowable || !Hand.Tracked)
+            {
+                _carried = false;
+                if (VRConfig.WeaponWeight.Value && !IsThrowable)
+                {
+                    _weight.Ease(dt);
+                }
+                else
+                {
+                    _weight.Clear();
+                }
+                return gunRot;
+            }
+            if (RavenfieldVR.Rig.VRRig.LastSnapFrame == Time.frameCount && _snapCarried != Time.frameCount)
+            {
+                // (A snap turn turns what trails in the world with it, as the gun hand's.)
+                _snapCarried = Time.frameCount;
+                Transform root = _sys.Rig.Root;
+                Quaternion snap = Quaternion.AngleAxis(RavenfieldVR.Rig.VRRig.LastSnapDegrees, root != null ? root.up : Vector3.up);
+                _carriedRot = snap * _carriedRot;
+                _weight.Turn(snap);
+            }
+            if (_inertiaOmega > 0f)
+            {
+                _weight.Step(Hand.BodyRelativeVelocity, Time.unscaledTime, dt, _inertiaOmega, _class == WeaponClass.Launcher ? 0.9f : 0.55f, _inertiaLever);
+            }
+            Vector3 across = Vector3.Cross(d.Up, d.AimAxis).normalized;
+            Quaternion target = _sagDegrees > 0f ? Quaternion.AngleAxis(_sagDegrees, gunRot * across) * gunRot : gunRot;
+            _carriedRot = _carried ? Quaternion.Slerp(_carriedRot, target, 1f - Mathf.Exp(-_followRate * dt)) : target;
+            _carried = true;
+            return Quaternion.AngleAxis(_weight.Pitch, _carriedRot * across) * _carriedRot;
+        }
+
         /// <summary>A shot of this weapon: it kicks in its hand (a short spring, as the main gun's) and the hand feels it.</summary>
         public void OnShot()
         {
@@ -594,7 +641,8 @@ namespace RavenfieldVR.Weapons
             bool launcher = _class == WeaponClass.Launcher;
             // (The gun hand's last-rounds tell in this hand too: the thump thins as the magazine runs low, not a launcher's; wave 56.)
             HeldWeapon.LastRounds(Weapon.ammo, Weapon.configuration.ammo, out float tell, out bool _);
-            Hand.Haptic(launcher ? 0.18f : 0.03f + kick * 0.01f, launcher ? 90f : 180f, Mathf.Clamp01((0.35f + kick * 0.15f) * (launcher ? 1f : tell))); // (a launcher's thump, as the gun hand's)
+            float hertz = launcher ? 90f : GunPhysics.TryGet(Rig.Data.Key, out GunSpec spec) ? GunPhysics.ThumpHertz(spec.Impulse, Rig.Data.Handgun) : 180f;
+            Hand.Haptic(launcher ? 0.18f : 0.03f + kick * 0.01f, hertz, Mathf.Clamp01((0.35f + kick * 0.15f) * (launcher ? 1f : tell))); // (a launcher's thump, as the gun hand's)
             Hand.Model?.TriggerShot();
             _sys.Rig.ShakeView(kick * (c.loud ? 1f : 0.6f)); // (the view's jolt too: the free hand's shots had none)
             // The action throws the case out with the shot (the gun hand's rule; a pump's or bolt's goes on its stroke, CycleForTheHand).
@@ -670,9 +718,11 @@ namespace RavenfieldVR.Weapons
             WeaponRigData d = Rig.Data;
             RigidPose hand = HeldWeapon.HoldFrame(Hand, d);
             Quaternion gripInGun = d.HasGripRotation ? d.GripRotation : Quaternion.LookRotation(d.AimAxis, d.Up);
-            Quaternion aimFrame = hand.rotation * Quaternion.Euler(_kickRot.x, _kickRot.y, 0f);
+            Quaternion held = Weighed(hand.rotation * Runtime.RigidPose.Conjugate(gripInGun), d, dt);
+            Quaternion aimFrame = held * gripInGun * Quaternion.Euler(_kickRot.x, _kickRot.y, 0f);
             Quaternion gunRot = aimFrame * Runtime.RigidPose.Conjugate(gripInGun);
-            Vector3 gripWorld = hand.position + aimFrame * _kickPos;
+            Vector3 off = aimFrame * _kickPos + _weight.Offset;
+            Vector3 gripWorld = hand.position + off;
             var gunBody = new RigidPose(gripWorld - gunRot * d.GripPoint, gunRot);
             Transform root = Weapon.transform;
             RigidPose gunInRoot = RigidPose.Of(root).Inverse().Multiply(RigidPose.Of(Rig.GunBody));
@@ -681,7 +731,7 @@ namespace RavenfieldVR.Weapons
             {
                 // The glove goes with the kick: the gun left the fist for a moment after every shot (second-weapon hunt,
                 // 2026-10-21), as the gun hand's glove goes with its gun's lag.
-                Hand.Model.FollowOffset = aimFrame * _kickPos;
+                Hand.Model.FollowOffset = off;
                 Hand.Model.FollowFrame = Time.frameCount;
                 // On the weapon's own grip pose, as the gun hand's glove: left on the tracked hand, it grasped 4.3 cm off the grip
                 // the weapon is held by (measured; user, 2026-10-21: "the 2nd object sometimes isnt in the hand and floats").

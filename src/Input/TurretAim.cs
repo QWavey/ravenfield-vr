@@ -87,8 +87,17 @@ namespace RavenfieldVR.Input
     [HarmonyPatch(typeof(MountedTurret), "GetInput")]
     internal static class MountedTurretAimPatch
     {
-        private static bool Prefix(MountedTurret __instance, ref Vector2 __result) =>
-            TurretAim.Steer(__instance, __instance.CurrentMuzzle(), 5f, 10f, ref __result);
+        private static bool Prefix(MountedTurret __instance, ref Vector2 __result)
+        {
+            bool game = TurretAim.Steer(__instance, __instance.CurrentMuzzle(), 5f, 10f, ref __result);
+            if (!game)
+            {
+                // (This turret adds it once a frame, with no time in it: as fast at 45 and 120 Hz as at 90. The tank's and the stabilised one's
+                // are left as they are: those turn by the physics step.)
+                __result *= Mathf.Clamp(Time.deltaTime * 90f, 0f, 3f);
+            }
+            return game;
+        }
     }
 
     [HarmonyPatch(typeof(TankTurret), "GetInput")]

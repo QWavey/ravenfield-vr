@@ -1535,6 +1535,10 @@ namespace RavenfieldVR.Weapons
             // steadily). (Not on foot, or the player gone since the frame: the hand as it was.)
             if (_player != null)
             {
+                if (Time.fixedDeltaTime < 1e-5f)
+                {
+                    return; // the time stop: a step of 0 s has no speed to carry (its NaN would miss the next step's carry)
+                }
                 Carried(_player.position);
             }
             Vector3 place = _player != null ? _player.position + Vector3.LerpUnclamped(_from[older], _from[newer], u) : Vector3.LerpUnclamped(_palm[older], _palm[newer], u);

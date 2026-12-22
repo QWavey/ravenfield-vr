@@ -57,6 +57,7 @@ namespace RavenfieldVR.Setup
                     log("Could not add \"Ravenfield VR\" to " + file + ": " + e.Message); // (the other accounts still get it; installer scout)
                 }
             }
+            ApplyArt(log); // (the id exists only once the item is in its file: the pictures are named by it, so they are written after the write)
             log(changed > 0 ? "Added \"Ravenfield VR\" to the Steam library (an item of its own, in SteamVR's library too: it stays when Steam restarts)."
                             : "\"Ravenfield VR\" is in the Steam library.");
         }

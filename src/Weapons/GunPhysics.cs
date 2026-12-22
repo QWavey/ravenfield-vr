@@ -61,7 +61,7 @@ namespace RavenfieldVR.Weapons
         internal static bool On => VRConfig.RealGunPhysics == null || VRConfig.RealGunPhysics.Value;
 
         /// <summary>A rocket launcher by its real figures: no cartridge's push, and too heavy for anything but the shoulder.</summary>
-        internal static bool Shouldered(string key) => key != null && Specs.TryGetValue(key, out GunSpec g) && g.Impulse <= 0f && g.Loaded > 5.5f;
+        internal static bool Shouldered(string key) => On && key != null && Specs.TryGetValue(key, out GunSpec g) && g.Impulse <= 0f && g.Loaded > 5.5f;
 
         /// <summary>The place in <see cref="Cartridges.All"/> of what the gun fires, by its analysis key; -1 unknown (a look, not the feel: whatever the setting).</summary>
         internal static int RoundOf(string key) => key != null && Specs.TryGetValue(key, out GunSpec g) ? Cartridges.IndexOf(g.Round) : -1;
@@ -133,6 +133,13 @@ namespace RavenfieldVR.Weapons
             float weight = Mathf.Max(0.3f, mass) / (pistol ? PistolMass : RifleMass);
             return Mathf.Clamp((pistol ? 1f : 0.9f) * Mathf.Pow(Mathf.Max(0.02f, push), 0.8f) * Mathf.Pow(weight, -0.4f), 0.3f, 6f);
         }
+
+        /// <summary>
+        /// The pitch of the thump a shot gives the hand (Hz): 180, as every gun had, for a 5.56 rifle and a 9 mm pistol; a .22 snaps higher,
+        /// a 12 gauge and a half-inch round thud lower.
+        /// </summary>
+        internal static float ThumpHertz(float impulse, bool pistol) =>
+            impulse <= 0f ? 180f : Mathf.Clamp(180f * Mathf.Pow((pistol ? PistolImpulse : RifleImpulse) / impulse, 0.3f), 85f, 240f);
 
         /// <summary>
         /// How much more (or less) of the kick is muzzle climb than the kind's usual: a bore high over the hand flips more, weight out

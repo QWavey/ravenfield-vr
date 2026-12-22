@@ -638,6 +638,7 @@ namespace RavenfieldVR.Weapons
             {
                 _camera.enabled = false;
                 _lensMaterial.color = new Color(0.05f, 0.06f, 0.07f, 1f);
+                _reticleMaterial.color = _lensMaterial.color; // (dark with its glass: left at its last brightness, it glowed at the hip)
                 return;
             }
             Camera vr = _vrRig.Camera;

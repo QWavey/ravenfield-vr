@@ -74,7 +74,7 @@ namespace RavenfieldVR.Core
                 // Whole words of the title (a short token such as "ar" took most of the 89 mods as a part of a word, and the fast
                 // mode loaded nearly all of them); a token of several words is those words in a row.
                 if (digits ? t == id || t == (folder ?? "").ToLowerInvariant()
-                    : Words(title).Contains(Words(t)) || (folder ?? "").ToLowerInvariant() == t)
+                    : Words(t).Trim().Length > 0 && Words(title).Contains(Words(t)) || (folder ?? "").ToLowerInvariant() == t)
                 {
                     return true;
                 }

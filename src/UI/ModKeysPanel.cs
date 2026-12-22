@@ -218,6 +218,8 @@ namespace RavenfieldVR.UI
 
         private void Place()
         {
+            // (Opened before the headset's first pose: placed for a head at the origin, and placed again once it is tracked, as ModPanel does.)
+            _placeWhenTracked = !_rig.HeadTracked;
             Transform head = _rig.Head;
             Vector3 forward = head.forward;
             forward.y = 0f;
@@ -229,6 +231,7 @@ namespace RavenfieldVR.UI
         }
 
         private float _awaySince = -1f;
+        private bool _placeWhenTracked;
 
         public void BeforeRender()
         {
@@ -236,6 +239,10 @@ namespace RavenfieldVR.UI
             {
                 _awaySince = -1f;
                 return;
+            }
+            if (_placeWhenTracked && _rig.HeadTracked)
+            {
+                Place();
             }
             // Looked away from it (more than 75 degrees) for 2 s, turned round in the room: it comes back in front, as the game's
             // menus do (CanvasManager.KeepMenusInView). It stayed behind the player (review, 2026-10-20).

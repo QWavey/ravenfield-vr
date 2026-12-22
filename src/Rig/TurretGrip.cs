@@ -286,7 +286,7 @@ namespace RavenfieldVR.Rig
                 }
                 held += _holding[i] ? 1 : 0;
             }
-            if (ReloadsByHand(_gun) && _gun.ammo <= 0 && !_gun.reloading)
+            if (ReloadsByHand(_gun) && _gun.ammo <= 0 && !_gun.reloading && (_gun.HasSpareAmmo() || _gun.HasInfiniteSpareAmmo()))
             {
                 if (!_toldEmpty && held == 0)
                 {
@@ -422,7 +422,7 @@ namespace RavenfieldVR.Rig
             {
                 spots.Add(_pivotT.TransformPoint(l)); // (a kept list: one made each frame before)
             }
-            bool empty = ReloadsByHand(_gun) && _gun.ammo <= 0 && !_gun.reloading;
+            bool empty = ReloadsByHand(_gun) && _gun.ammo <= 0 && !_gun.reloading && (_gun.HasSpareAmmo() || _gun.HasInfiniteSpareAmmo()); // (its handle glows only where pulling it does something)
             if (empty)
             {
                 spots.Add(CockPoint());
