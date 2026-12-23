@@ -1,7 +1,7 @@
 """Offline: how every gun of src/Weapons/GunPhysicsTable.cs comes out in the hand: GunPhysics.cs's formulas, one line a gun, so an odd
 one shows beside its fellows. Usage: gun_feel.py [--sort kick|sag|mass|omega|hand] [--grep text] [--json out.json]
-The formulas are GunPhysics.cs's (Feel, Kick, Climb, ThumpHertz); a change there is made here too (gun_feel_test in OfflineTests is not:
-this is a reading aid, not a check)."""
+The formulas are GunPhysics.cs's (Feel, Kick, Climb, ThumpHertz): a change there is made here too. A reading aid, not a check: OfflineTests
+tests the real ones."""
 import json
 import os
 import re

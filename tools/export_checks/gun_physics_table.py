@@ -105,7 +105,31 @@ MANUAL = {
     'P220_T_S_AKIMBO_P220_T_S_AKIMBO': {'weightEmptyKg': 0.8, 'attachmentsKg': 0.35},
     'SUPERNOVA_L85__SA80': {'balanceForwardM': 0.0},  # (a bullpup with a heavy butt: scouted at 10 cm before the hand)
     'RECON_LRR_RFB': {'balanceForwardM': 0.03},
+    'AF2011A1_AF2011A1': {'weightEmptyKg': 1.85, 'magEmptyKg': 0.18, 'magLoadedKg': 0.52, 'barrels': 2},  # (two 1911s in one: both barrels at one pull)
+    'INGRESS_700_Walther_ppk': {'modelLengthM': 0.155},  # (its model is drawn two thirds too big; the pistol is not)
+    'FA1911_20R_FA1911_20R': {'magLoadedKg': 0.4},
+    'FNX-45__FLASH__SUP__FNX-45_Silenced_Flashlight': {'balanceForwardM': 0.075},
+    'Panzerfaust_3_Panzerfaust_3_ANI': {'weightEmptyKg': 12.9},  # (2.3 kg is the grip and sight without the round)
+    'HK416-D_HK416-D': {'balanceForwardM': 0.19},  # (the grenade launcher hangs 36 cm before the hand)
+    'HK416-D_S_HK416-D_S': {'balanceForwardM': 0.2},
 }
+# One real gun in several models, weighed by several scouts: the same bare gun in each. (folder pattern, {field: value})
+FAMILIES = [
+    (r'^(CZ_Bren_2_BR)', {'cartridge': '7.62x51 NATO', 'weightEmptyKg': 3.78, 'bulletGrams': 9.5, 'muzzleVelocity': 800, 'chargeGrams': 2.9, 'magEmptyKg': 0.15, 'magLoadedKg': 0.76}),
+    (r'BRN180_(SS|S_A)(_|$)(?!.*_L)', {'weightEmptyKg': 2.8}),  # (10.5 in; some had weighed the upper half alone, which is what the maker sells)
+    (r'^BRN180_L_S_', {'weightEmptyKg': 3.1}),
+    (r'MP9_', {'weightEmptyKg': 1.4, 'magEmptyKg': 0.1, 'magLoadedKg': 0.46}),
+    (r'^ARS_Glock_19', {'weightEmptyKg': 0.61, 'magEmptyKg': 0.07, 'magLoadedKg': 0.25}),
+]
+
+
+def put_right(folder, spec):
+    s = dict(spec)
+    for pattern, values in FAMILIES:
+        if re.search(pattern, folder):
+            s.update(values)
+    s.update(MANUAL.get(folder, {}))
+    return s
 
 
 def kind_of(rig, spec, cart):
@@ -160,7 +184,7 @@ def main():
     specs = json.load(open(SPECS, encoding='utf-8'))
     rows, skipped, fixed = {}, [], []
     for folder in sorted(specs):
-        s = dict(specs[folder], **MANUAL.get(folder, {}))
+        s = put_right(folder, specs[folder])
         rig = json.load(open(os.path.join(DATA, folder, 'rig.json'), encoding='utf-8'))
         action = rig.get('action')
         if action in ('Melee', 'Throwable', 'NoAmmo'):
@@ -193,7 +217,7 @@ def main():
         b = right('bullet', b, 0.6 * bullet <= b <= 1.6 * bullet, bullet)
         c = s['chargeGrams'] or 0
         c = c if 0.6 * powder <= c <= 1.5 * powder else powder  # (guessed by most: the cartridge's own, not listed)
-        impulse = (b * v + c * gas * v) / 1000
+        impulse = (b * v + c * gas * v) / 1000 * s.get('barrels', 1)
         gun = right('gun', s['weightEmptyKg'], low <= s['weightEmptyKg'] <= high, usual)
         attached = right('attachments', s['attachmentsKg'], 0 <= s['attachmentsKg'] <= max(2.2, 0.6 * gun), 0.4)
         empty, full = s['magEmptyKg'] or 0, s['magLoadedKg'] or 0
@@ -217,6 +241,8 @@ def main():
         bore = right('bore', s['boreAboveHandM'], 0.015 <= s['boreAboveHandM'] <= 0.14, 0.035 if kind == 'pistol' else 0.06)
         device = {'brake': 'Brake', 'muzzlebrake': 'Brake', 'compensator': 'Compensator', 'suppressor': 'Suppressor'}.get(
             re.sub(r'[^a-z]', '', (s['muzzleDevice'] or '').lower()), 'None')
+        if device == 'Suppressor' and model > length and not re.search(r'as ?val|vss|vintorez|mp5 ?sd', folder + s['realGun'], re.I):  # (built in: in the maker's length)
+            length = min(model, length + 0.25)  # (the maker's length is the bare gun's)
         if notes:
             fixed.append(f'{folder}: ' + '; '.join(notes))
         rows[rig['key']] = (gun + attached, empty, full, impulse, length, bore, balance, device, s['confidence'], folder, s['realGun'], s['cartridge'])

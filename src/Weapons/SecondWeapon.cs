@@ -682,6 +682,7 @@ namespace RavenfieldVR.Weapons
                 _kickRotVel *= Mathf.Exp(-20f * idle);
                 _kickPos *= Mathf.Exp(-20f * idle);
                 _kickRot *= Mathf.Exp(-20f * idle);
+                _carried = false; // (back, it is in the hand at once: it swung in from where it last was, a snap turn since not counted)
                 return;
             }
             // Out of the gun while its timed reload runs (it stayed in, and the gun was full at the end with nothing going in or out). Written each

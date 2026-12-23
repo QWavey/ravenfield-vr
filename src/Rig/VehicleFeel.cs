@@ -445,7 +445,9 @@ namespace RavenfieldVR.Rig
     {
         private static void Prefix(Actor __instance)
         {
-            if (VRManager.Active && __instance.parachuteDeployed && !__instance.dead && __instance == GameContext.PlayerActor)
+            // (On the ground only: the game closes it for a seat, a ladder or the water too, and nothing was landed on.)
+            if (VRManager.Active && __instance.parachuteDeployed && !__instance.dead && __instance == GameContext.PlayerActor
+                && __instance.controller != null && __instance.controller.OnGround())
             {
                 VehicleFeel.OnParachute(down: true);
             }

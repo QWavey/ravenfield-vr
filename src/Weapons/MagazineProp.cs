@@ -1285,7 +1285,7 @@ namespace RavenfieldVR.Weapons
             HeldBy = null;
             Alive.Remove(this);
             FreeBoxMesh();
-            if (Go != null && (by == nameof(Despawn) || by == "handed over" || by == "caught by a friend"))
+            if (Go != null && by == nameof(Despawn)) // (handed to a friend or caught by him it is in his hand the same moment: two of them for a quarter second)
             {
                 Util.ShrinkAway.Take(Go); // (cleared away where it lay, perhaps in sight)
                 Go = null;

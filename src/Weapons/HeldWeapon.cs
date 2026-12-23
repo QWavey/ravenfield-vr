@@ -249,7 +249,7 @@ namespace RavenfieldVR.Weapons
                 FireSelector.ShowLever(weapon);
                 Inertia(rig.Data, weapon, out _inertiaOmega, out _inertiaLever);
                 // (Not when it is passed from hand to hand: it was never put down, and dipped 5 cm and 6 degrees; aiming scout.)
-                if (_inertiaOmega > 0f && (_inertiaOmega < 14f || IsLauncher(rig.Data, weapon)) && !system.PassHoldNow(weapon).HasValue)
+                if (_inertiaOmega > 0f && (_inertiaOmega < 14f || rig.Data.IsMachineGun || IsLauncher(rig.Data, weapon)) && !system.PassHoldNow(weapon).HasValue)
                 {
                     // Picked up, a heavy weapon (a machine gun, a launcher) comes up into the hand over about half a second.
                     _weight.From(Vector3.down * 0.05f, 6f);
@@ -2063,7 +2063,7 @@ namespace RavenfieldVR.Weapons
             _recoilPosVel += new Vector3(0f, 0.1f * kick, -0.9f * kick * Mathf.Max(0.3f, 2f - climbShare)) * strength;
             // A suppressor's weight out at the muzzle holds its flip down a little (c.loud off: the game's suppressed guns).
             // (Where the gun's own figures are known, its suppressor's weight is in its climb already: GunPhysics.Climb.)
-            float muzzleWeight = c.loud || sub == null && _specKnown && _spec.Device == MuzzleDevice.Suppressor ? 1f : SuppressedClimb;
+            float muzzleWeight = c.loud || GunPhysics.TryGet(fd.Key, out GunSpec shotSpec) && shotSpec.Device == MuzzleDevice.Suppressor ? 1f : SuppressedClimb;
             _recoilRotVel += new Vector2(-(180f * kick * climbShare * muzzleWeight + Random.Range(0f, 40f * random)), Random.Range(-25f, 25f) * random) * strength;
             PeakShotImpulse = Mathf.Max(PeakShotImpulse, 180f * kick * climbShare * muzzleWeight * strength);
             _burstClimb = AddBurstClimb(_burstClimb, kick * climbShare * muzzleWeight * strength, Random.Range(-1f, 1f) * random * strength);

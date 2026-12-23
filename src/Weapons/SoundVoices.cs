@@ -94,6 +94,9 @@ namespace RavenfieldVR.Weapons
             return soonest;
         }
 
+        /// <summary>Whether more than the two voices kept for a magazine or a bolt are free.</summary>
+        internal bool Spare => BusyVoices() < _pool.Length - 2;
+
         private int BusyVoices()
         {
             float now = Time.unscaledTime;
@@ -126,7 +129,7 @@ namespace RavenfieldVR.Weapons
             {
                 Net.NetAvatar.OnMechSound(sound, position, volume); // (told to the other PCs when it is at this player's hands)
             }
-            if ((sound == MechSound.Casing || sound == MechSound.CasingSoft) && BusyVoices() >= _pool.Length - 2)
+            if ((sound == MechSound.Casing || sound == MechSound.CasingSoft) && !Spare)
             {
                 return; // (a burst's cases do not take the last voices from a magazine or a bolt, cutting them with a click)
             }

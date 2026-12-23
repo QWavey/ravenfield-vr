@@ -366,7 +366,7 @@ namespace RavenfieldVR.Weapons
         internal static void Blow(Vector3 at, float volume, float pitch)
         {
             WeaponSystem sys = WeaponSystem.Instance;
-            if (sys == null || sys.Sounds == null)
+            if (sys == null || sys.Sounds == null || !sys.Sounds.Spare)
             {
                 return;
             }

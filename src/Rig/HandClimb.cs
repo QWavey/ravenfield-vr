@@ -279,6 +279,10 @@ namespace RavenfieldVR.Rig
         private static readonly AccessTools.FieldRef<FirstPersonController, Vector3> MoveVelocity =
             AccessTools.FieldRefAccess<FirstPersonController, Vector3>("m_MoveVelocity");
 
+        /// <summary>How fast the player's body falls by the game's own reckoning (m/s; 0 on its way up).</summary>
+        internal static float FallSpeed(FpsActorController player) =>
+            player != null && player.controller != null ? Mathf.Max(0f, -MoveVelocity(player.controller).y) : 0f;
+
         /// <summary>Taking hold: the fall's speed so far stopped (hanging on, the body does not drop on at it).</summary>
         private static void FreezeFall(FpsActorController player)
         {
