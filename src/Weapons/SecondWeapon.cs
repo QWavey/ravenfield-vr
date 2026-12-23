@@ -584,18 +584,16 @@ namespace RavenfieldVR.Weapons
         /// <summary>The gun's turn with its droop and trail, and its lag stepped (<see cref="WeightSpring"/>); <paramref name="gunRot"/> as the hand holds it.</summary>
         private Quaternion Weighed(Quaternion gunRot, WeaponRigData d, float dt)
         {
-            if (!VRConfig.WeaponWeight.Value || IsThrowable || !Hand.Tracked)
+            if (!VRConfig.WeaponWeight.Value || IsThrowable)
             {
                 _carried = false;
-                if (VRConfig.WeaponWeight.Value && !IsThrowable)
-                {
-                    _weight.Ease(dt);
-                }
-                else
-                {
-                    _weight.Clear();
-                }
+                _weight.Clear();
                 return gunRot;
+            }
+            if (!Hand.Tracked)
+            {
+                // (Eased out with the droop kept, as the gun hand keeps it: untracked for a moment, the gun was taken off its droop and snapped back on tracking's return.)
+                _weight.Ease(dt);
             }
             if (RavenfieldVR.Rig.VRRig.LastSnapFrame == Time.frameCount && _snapCarried != Time.frameCount)
             {
@@ -606,7 +604,7 @@ namespace RavenfieldVR.Weapons
                 _carriedRot = snap * _carriedRot;
                 _weight.Turn(snap);
             }
-            if (_inertiaOmega > 0f)
+            if (Hand.Tracked && _inertiaOmega > 0f)
             {
                 _weight.Step(Hand.BodyRelativeVelocity, Time.unscaledTime, dt, _inertiaOmega, _class == WeaponClass.Launcher ? 0.9f : 0.55f, _inertiaLever);
             }

@@ -1416,7 +1416,7 @@ namespace RavenfieldVR.Weapons
                     {
                         break;
                     }
-                    if (BashCast(w, user, _bashAt[k], at, speed, d.Handgun ? 0.6f : d.IsMachineGun ? 1.4f : 1f, _bashName, d.Key))
+                    if (BashCast(w, user, _bashAt[k], at, speed, held.BlowShare, _bashName, d.Key))
                     {
                         _lastBash = Time.unscaledTime;
                         GameSounds.Blow(at, 0.7f, d.Handgun ? 1.08f : 0.95f);

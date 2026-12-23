@@ -1245,6 +1245,11 @@ namespace RavenfieldVR.Weapons
             return true;
         }
 
+        /// <summary>How quick this gun is back from a shot (GunPhysics.Return), how hard it strikes and how stiff its slide is: 1 for one with no figures.</summary>
+        private float ReturnShare => _specKnown && _weaponClass != WeaponClass.Launcher ? GunPhysics.Return(_spec.Loaded, Rig.Data.Handgun) : 1f;
+        internal float BlowShare => _specKnown ? GunPhysics.Blow(_spec.Loaded * WeightShare()) : Rig.Data.Handgun ? 0.6f : Rig.Data.IsMachineGun ? 1.4f : 1f;
+        internal float DrawShare => _specKnown ? GunPhysics.Draw(_spec.Impulse, Rig.Data.Handgun) : 1f;
+
         /// <summary>This gun's real figures (<see cref="_specKnown"/>: the table has it).</summary>
         private readonly GunSpec _spec;
         private readonly bool _specKnown;
@@ -2041,6 +2046,10 @@ namespace RavenfieldVR.Weapons
                 Log.InfoOnce("braced:" + fd.Key, $"{fd.Key}: fired from a seat with the free hand braced on the vehicle, the kick {BracedKick * 100f:0}%.");
             }
             float kick = ShotKick(c, fd, kind, out float climbShare);
+            if (sub == null)
+            {
+                strength *= Mathf.Sqrt(ReturnShare); // (a softer spring goes further for the same blow: the blow less, so only the way back is slower)
+            }
             if (sub == null && kind != WeaponClass.Launcher)
             {
                 kick *= Mathf.Pow(WeightShare(), -0.4f); // (the last rounds of a belt from a lighter gun: as GunPhysics.Kick's weight)
@@ -2499,7 +2508,7 @@ namespace RavenfieldVR.Weapons
             // hand on a long gun slowest, a pistol in one hand as before, a second hand on it quicker, a stock in the shoulder quicker
             // still, laid on something solid quickest. The push back settles a little before the muzzle's climb (the hands take it).
             bool oneHandLong = VRConfig.WeaponWeight.Value && !Rig.Data.Handgun && !Supported && !Shouldered;
-            float stiffness = RecoveryStiffness(oneHandLong, Supported, Shouldered, _recoilRested);
+            float stiffness = RecoveryStiffness(oneHandLong, Supported, Shouldered, _recoilRested) * ReturnShare;
             if (Supported && !Rig.Data.Handgun)
             {
                 stiffness *= 2f - SpreadKick(HandSpread()); // hands far apart bring it back quicker too

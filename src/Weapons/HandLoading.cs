@@ -926,7 +926,7 @@ namespace RavenfieldVR.Weapons
             if (Physics.Raycast(ray, out RaycastHit hit, distance, 1 << layer, QueryTriggerInteraction.Ignore)
                 && hit.rigidbody != null && !hit.rigidbody.isKinematic && Casings.IsCase(hit.collider))
             {
-                hit.rigidbody.AddForceAtPosition(ray.direction * ShotPush, hit.point, ForceMode.Impulse);
+                hit.rigidbody.AddForceAtPosition(ray.direction * ShotPush * hit.rigidbody.mass / 0.012f, hit.point, ForceMode.Impulse); // (the push a 12 g case took: about 3 m/s whatever its cartridge)
             }
         }
     }

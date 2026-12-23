@@ -1770,7 +1770,7 @@ namespace RavenfieldVR.Weapons
             _tinks++;
             bool soft = IsSoft(c.collider);
             float volume = Mathf.Clamp01(speed / 4f) * (_tinks == 1 ? 0.55f : 0.3f) * (soft ? 0.6f : 1f);
-            WeaponSystem.Instance.Sounds.Play(soft ? MechSound.CasingSoft : MechSound.Casing, transform.position, volume, pitch: Ring);
+            WeaponSystem.Instance.Sounds.Play(soft ? MechSound.CasingSoft : MechSound.Casing, transform.position, volume, pitch: soft ? 1f : Ring); // (earth does not ring)
         }
 
         /// <summary>The ground of a map (terrain), or anything whose physics material is named like earth.</summary>

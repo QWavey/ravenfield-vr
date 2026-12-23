@@ -135,6 +135,22 @@ namespace RavenfieldVR.Weapons
         }
 
         /// <summary>
+        /// How quick a gun is back from its shot against its kind's usual (on the recoil spring's stiffness): a light one is back at once, a heavy
+        /// one swings back slowly. How far it goes stays its kick's: the shot is given the root of this (HeldWeapon.OnShot).
+        /// </summary>
+        internal static float Return(float mass, bool pistol) => Mathf.Clamp(Mathf.Pow((pistol ? PistolMass : RifleMass) / Mathf.Max(0.3f, mass), 0.35f), 0.7f, 1.3f);
+
+        /// <summary>How hard its butt or barrel strikes (1: a rifle), by what is behind the blow.</summary>
+        internal static float Blow(float mass) => Mathf.Clamp(Mathf.Sqrt(mass / RifleMass), 0.55f, 1.6f);
+
+        /// <summary>
+        /// How stiff its slide or handle is to draw against its kind's usual: the spring takes the round's push, so a .32 is drawn with two
+        /// fingers and a machine gun with the arm.
+        /// </summary>
+        internal static float Draw(float impulse, bool pistol) =>
+            impulse <= 0f ? 1f : Mathf.Clamp(Mathf.Pow(impulse / (pistol ? PistolImpulse : RifleImpulse), 0.35f), 0.65f, 1.4f);
+
+        /// <summary>
         /// The pitch of the thump a shot gives the hand (Hz): 180, as every gun had, for a 5.56 rifle and a 9 mm pistol; a .22 snaps higher,
         /// a 12 gauge and a half-inch round thud lower.
         /// </summary>

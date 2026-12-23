@@ -307,6 +307,12 @@ namespace RavenfieldVR.Tests
             Func<float, bool, float> hertz = (push, pistol) => (float)thump.Invoke(null, new object[] { push, pistol });
             Check(near(hertz(6.3f, false), 180f, 0.1f) && near(hertz(3.05f, true), 180f, 0.1f) && hertz(14f, false) < 150f && hertz(60f, false) < 100f && hertz(0.9f, true) > 220f && hertz(0f, false) == 180f,
                   "Gun physics: a small round snaps, a big one thuds");
+            Func<string, object[], float> call = (name, a) => (float)t.GetMethod(name, S).Invoke(null, a);
+            Check(near(call("Return", new object[] { 3.9f, false }), 1f, 0.001f) && near(call("Return", new object[] { 1.15f, true }), 1f, 0.001f)
+                  && call("Return", new object[] { 10f, false }) < 0.75f && call("Return", new object[] { 2.2f, false }) > 1.1f, "Gun physics: a heavy gun swings back slowly, a light one at once");
+            Check(near(call("Blow", new object[] { 3.9f }), 1f, 0.001f) && call("Blow", new object[] { 1.1f }) < 0.6f && call("Blow", new object[] { 10f }) > 1.5f, "Gun physics: a machine gun's butt strikes hardest");
+            Check(near(call("Draw", new object[] { 3.05f, true }), 1f, 0.001f) && call("Draw", new object[] { 1.2f, true }) < 0.75f && call("Draw", new object[] { 13f, false }) > 1.25f && call("Draw", new object[] { 0f, true }) == 1f,
+                  "Gun physics: a .32's slide is soft, a machine gun's handle stiff");
             System.Reflection.MethodInfo shouldered = t.GetMethod("Shouldered", S);
             Func<string, bool> tube = key => (bool)shouldered.Invoke(null, new object[] { key });
             Check(tube("SCALPEL#Javelin") && tube("HYDRA#Hydra") && tube("RPG-7#RPG7") && !tube("THUMPER#Thumper") && !tube("PATRIOT GL#AR-15 Nade Launcher/0/8") && !tube("no such gun") && !tube(null),

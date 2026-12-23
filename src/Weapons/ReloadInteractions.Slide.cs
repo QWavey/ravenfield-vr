@@ -356,12 +356,12 @@ namespace RavenfieldVR.Weapons
             _tugStroke = stroke;
             if (Mathf.Abs(moved) > 1e-5f)
             {
-                _held.Nudge(Rig.DirToWorld(StrokeDir) * Mathf.Clamp(moved * 2.5f * spring, -0.05f, 0.05f));
+                _held.Nudge(Rig.DirToWorld(StrokeDir) * Mathf.Clamp(moved * 2.5f * spring * (HandDriven ? 1f : _held.DrawShare), -0.05f, 0.05f));
             }
             if (Mathf.Abs(stroke - _lastTick) > 0.01f)
             {
                 _lastTick = stroke;
-                off.Haptic(0.006f, 230f - 60f * fraction * spring, 0.06f + 0.24f * spring);
+                off.Haptic(0.006f, 230f - 60f * fraction * spring, (0.06f + 0.24f * spring) * (HandDriven ? 1f : _held.DrawShare)); // (by its own spring: a .32's is soft)
             }
             // Against the back stop: a firm knock in the hand, once a stroke.
             if (fraction >= 0.985f && !_atBackStop)
