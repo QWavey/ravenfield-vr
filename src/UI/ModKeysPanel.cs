@@ -204,8 +204,13 @@ namespace RavenfieldVR.UI
             kr.anchoredPosition = new Vector2(-196f, 0f);
             kr.sizeDelta = new Vector2(120f, UiKit.RowHeight);
             ScriptKey target = key;
-            UiKit.MakeButton(row, "Press", 34f, 150f, () =>
+            HoldKey hold = null;
+            Button press = UiKit.MakeButton(row, "Press", 34f, 150f, () =>
             {
+                if (hold != null && hold.WasHeld)
+                {
+                    return; // (held: the script had the key for as long, and has been let go)
+                }
                 if (target.Script == null)
                 {
                     return; // the script went away (weapon switched) before the list refreshed: never broadcast
@@ -221,6 +226,58 @@ namespace RavenfieldVR.UI
                 CanvasManager.ScanNow(); // a HUD the mutator opens on this key is converted before it is drawn, not at the next 1 s scan
                 ScriptKeys.Tap(target.Key, target.Script);
             }, out _);
+            hold = press.gameObject.AddComponent<HoldKey>();
+            hold.Key = target;
+            hold.OnWeapon = onWeapon;
+        }
+
+        /// <summary>A key's button held with the laser: the script's key is down for as long (hold to lean, hold to inspect), not for a tap.</summary>
+        private sealed class HoldKey : MonoBehaviour, UnityEngine.EventSystems.IPointerDownHandler, UnityEngine.EventSystems.IPointerUpHandler
+        {
+            /// <summary>Longer than this (s) on the button is a hold.</summary>
+            private const float HoldAfter = 0.3f;
+            internal ScriptKey Key;
+            internal Weapon OnWeapon;
+            private float _downAt = -1f;
+            private bool _holding;
+
+            internal bool WasHeld { get; private set; }
+
+            public void OnPointerDown(UnityEngine.EventSystems.PointerEventData eventData)
+            {
+                _downAt = Time.unscaledTime;
+                WasHeld = false;
+            }
+
+            private void Update()
+            {
+                if (_downAt < 0f || _holding || Time.unscaledTime - _downAt < HoldAfter || Key.Script == null)
+                {
+                    return;
+                }
+                Weapon now = GameContext.PlayerActor != null ? GameContext.PlayerActor.activeWeapon : null;
+                if (OnWeapon != null && now != OnWeapon)
+                {
+                    return;
+                }
+                _holding = WasHeld = true;
+                CanvasManager.ScanNow();
+                ScriptKeys.Press(Key.Key, Key.Script);
+            }
+
+            public void OnPointerUp(UnityEngine.EventSystems.PointerEventData eventData) => End();
+
+            private void OnDisable() => End();
+
+            private void End()
+            {
+                _downAt = -1f;
+                if (_holding)
+                {
+                    _holding = false;
+                    ScriptKeys.LetGo(Key.Key);
+                }
+            }
         }
 
         private void Place()

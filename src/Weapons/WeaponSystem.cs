@@ -198,6 +198,10 @@ namespace RavenfieldVR.Weapons
                     Log.ExceptionOnce("Held.Update", e);
                 }
             }
+            else
+            {
+                SayOverheated(); // (a seat's gun is never the drawn one: its overheating was said to nobody)
+            }
             // Caught as the held gun's is: thrown (a game call in the holster or the hand's model gone under it), it skipped the hand
             // roles, the drops, the holsters and the body grabs every frame after it (round-2 scout, 2026-10-27).
             try
@@ -940,9 +944,18 @@ namespace RavenfieldVR.Weapons
         private void SayOverheated()
         {
             Weapon w = Held?.ActiveWeapon ?? RavenfieldVR.Rig.TurretGrip.HeldGun; // (an under-barrel gun's heat is its own; a mounted gun held by its handles is the turret's)
+            Actor gunner = w == null ? Util.GameContext.PlayerActor : null;
+            if (gunner != null && !gunner.dead && gunner.IsSeated())
+            {
+                w = gunner.activeWeapon;
+            }
             if (w != null && w.isOverheating && VRInput.GetPressed(DigitalAction.Fire, VRInput.GunHand) && !VRGameInput.GunInputBlocked)
             {
                 FlashMessage("OVERHEATED");
+                if (Held == null)
+                {
+                    UI.UISystem.Instance?.Notice?.Show("Overheated: let it cool.", 1.5f);
+                }
                 if (w != _overheatLogged) // (the key and text built once per gun, not each frame; Tasks 433)
                 {
                     _overheatLogged = w;

@@ -92,7 +92,24 @@ namespace RavenfieldVR.Input
         // ---- virtual presses -------------------------------------------------------------------------
 
         /// <summary>Taps a key for one script (or every script when <paramref name="target"/> is null).</summary>
-        public static void Tap(string key, ScriptedBehaviour target = null)
+        public static void Tap(string key, ScriptedBehaviour target = null) => TapFor(key, target, TapSeconds);
+
+        /// <summary>The key held down for one script until <see cref="LetGo"/> (a mod's "hold to lean" was down for a tap's 80 ms however long the button was pressed).</summary>
+        public static void Press(string key, ScriptedBehaviour target) => TapFor(key, target, LongestPress);
+
+        /// <summary>A key pressed with <see cref="Press"/> let go.</summary>
+        public static void LetGo(string key)
+        {
+            if (Virtual.TryGetValue(key, out VirtualKey v) && v.ReleaseAt != float.MaxValue)
+            {
+                v.ReleaseAt = Mathf.Min(v.ReleaseAt, Time.unscaledTime);
+            }
+        }
+
+        /// <summary>A press nobody let go of (its panel gone with its scene) ends by itself.</summary>
+        private const float LongestPress = 120f;
+
+        private static void TapFor(string key, ScriptedBehaviour target, float seconds)
         {
             VirtualKey v = Get(key);
             // A tap that cuts into a hold (a sprint's Shift) must not end that hold when it runs out: Update lets the hold
@@ -117,7 +134,7 @@ namespace RavenfieldVR.Input
             v.Down = true;
             v.WasDown = true;
             v.ChangeFrame = Time.frameCount;
-            v.ReleaseAt = Time.unscaledTime + TapSeconds;
+            v.ReleaseAt = Time.unscaledTime + seconds;
             v.Target = target;
             v.Targeted = !ReferenceEquals(target, null);
             v.DownDelivered.Clear();

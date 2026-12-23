@@ -116,6 +116,44 @@ namespace RavenfieldVR.UI
         }
     }
 
+    /// <summary>
+    /// The game's screen shake (a blast close by, a sword's heavy blow, a map's own quake) moves the flat camera, which the headset does not follow: a
+    /// small, short turn of the view for it, the jolt a shot gives (VRRig.ShakeView: under a degree, never a shift, with its setting).
+    /// </summary>
+    [HarmonyPatch(typeof(PlayerFpParent), nameof(PlayerFpParent.ApplyScreenshake))]
+    internal static class ScreenShakePatch
+    {
+        private static void Postfix(float magnitude)
+        {
+            if (VRManager.Active && VRRig.Instance != null && magnitude > 0f)
+            {
+                VRRig.Instance.ShakeView(Mathf.Clamp(magnitude / 6f, 0.3f, 2f));
+            }
+        }
+    }
+
+    /// <summary>A flag the player stands at taken for his team: a pulse in both hands (its words are on the HUD, and he may be looking down a sight).</summary>
+    [HarmonyPatch(typeof(GameModeBase), nameof(GameModeBase.CapturePointChangedOwner))]
+    internal static class FlagTakenPatch
+    {
+        private static void Postfix(CapturePoint capturePoint, bool initialOwner)
+        {
+            Actor me = GameContext.PlayerActor;
+            if (!VRManager.Active || initialOwner || capturePoint == null || me == null || me.dead || VRRig.Instance == null
+                || capturePoint.owner != me.team || Vector3.Distance(me.Position(), capturePoint.transform.position) > capturePoint.captureRange + 5f)
+            {
+                return;
+            }
+            foreach (VRHand hand in VRRig.Instance.Hands)
+            {
+                if (hand != null && hand.Tracked)
+                {
+                    hand.Haptic(0.09f, 120f, 0.5f);
+                }
+            }
+        }
+    }
+
     /// <summary>The Haunted mode's end: "PRESS ENTER TO RESTART", which no controller has. The trigger does it, and the screen says so.</summary>
     [HarmonyPatch(typeof(SpookOpsMode), "Update")]
     internal static class HauntedRestartPatch
