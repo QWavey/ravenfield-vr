@@ -157,6 +157,7 @@ namespace RavenfieldVR.Tests
             VectorSettingTests(mod);
             GunFeelTests(mod);
             ControllerGlyphTests(mod);
+            ScriptPointerTests(mod);
             AkimboSizeTests(mod);
             PalmRoomTests(mod);
             AkimboPouchTests(mod);
@@ -656,6 +657,27 @@ namespace RavenfieldVR.Tests
             Check(T(0.041f, 0.275f, 0.2f, 0.058f, 0.275f, 0.168f), "Akimbo: the Berettas' two pistols are a pair");
             Check(!T(0.06f, 0.85f, 0.2f, 0.06f, 0.3f, 0.08f), "Akimbo: a rifle and its under-barrel launcher are not");
             Check(!T(0.04f, 0.22f, 0.14f, 0.07f, 0.9f, 0.25f), "Akimbo: a pistol and a rifle are not");
+        }
+
+        /// <summary>The laser's place on a panel as a screen's pixel, for scripts that read the mouse (ScriptPointer.Pixels).</summary>
+        private static void ScriptPointerTests(System.Reflection.Assembly mod)
+        {
+            System.Reflection.MethodInfo m = mod.GetType("RavenfieldVR.Input.ScriptPointer")?.GetMethod("Pixels", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            Check(m != null, "Script pointer: Pixels found");
+            if (m == null)
+            {
+                return;
+            }
+            UnityEngine.Vector3? P(float x, float y, UnityEngine.Rect r)
+            {
+                object[] a = { new UnityEngine.Vector2(x, y), r, 1920f, 1080f, null };
+                return (bool)m.Invoke(null, a) ? (UnityEngine.Vector3)a[4] : (UnityEngine.Vector3?)null;
+            }
+            var centred = new UnityEngine.Rect(-800f, -450f, 1600f, 900f);
+            UnityEngine.Vector3? mid = P(0f, 0f, centred), low = P(-800f, -450f, centred), top = P(800f, 450f, centred);
+            Check(mid.HasValue && Math.Abs(mid.Value.x - 960f) < 0.01f && Math.Abs(mid.Value.y - 540f) < 0.01f, "Script pointer: a panel's middle is the screen's");
+            Check(low.HasValue && low.Value.magnitude < 0.01f && top.HasValue && Math.Abs(top.Value.x - 1920f) < 0.01f && Math.Abs(top.Value.y - 1080f) < 0.01f, "Script pointer: its corners are the screen's corners");
+            Check(!P(0f, 0f, new UnityEngine.Rect(0f, 0f, 0f, 900f)).HasValue, "Script pointer: a panel with no width gives no place");
         }
 
         /// <summary>What a button is called on the game's own key prompts, from SteamVR's binding paths (ControllerGlyphs.Name).</summary>

@@ -80,7 +80,7 @@ namespace RavenfieldVR.UI
             }
             var field = selected.GetComponent<InputField>();
             var tmp = selected.GetComponent<TMP_InputField>();
-            if ((field == null || !field.interactable) && (tmp == null || !tmp.interactable))
+            if ((field == null || !field.interactable || field.readOnly) && (tmp == null || !tmp.interactable || tmp.readOnly))
             {
                 _target = selected;
                 _retryAt = Time.unscaledTime + 0.5f;

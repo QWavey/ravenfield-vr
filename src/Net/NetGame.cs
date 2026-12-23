@@ -3010,7 +3010,7 @@ namespace RavenfieldVR.Net
         }
 
         /// <summary>A shot within the last fifth of a second (the gun's own clock: however the trigger was pulled, a VR hand included).</summary>
-        private static bool FiredJustNow(Actor a) => a.activeWeapon != null && Time.time - a.activeWeapon.lastFiredTimestamp < 0.2f;
+        private static bool FiredJustNow(Actor a) => a.activeWeapon != null && Time.time - (a.activeWeapon.GetActiveSubWeapon() ?? a.activeWeapon).lastFiredTimestamp < 0.2f;
 
         /// <summary>The bytes of one soldier's state as PutState writes it and it goes over the line (21).</summary>
         internal const int StateBytes = 21;

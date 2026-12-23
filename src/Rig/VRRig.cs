@@ -886,7 +886,7 @@ namespace RavenfieldVR.Rig
             // Paused (the in-game menu, the SteamVR dashboard, the headset off: all PauseGame) or a menu open: the head moves
             // on its own there (a lean, a headset carried about), and the character walked with it while the match was frozen
             // (only walls stopped it). The head is still tracked, so the first step after the pause starts from where it is.
-            if (!VRConfig.RoomscaleMovement.Value || VRConfig.SeatedMode.Value || GameManager.IsPaused() || GameContext.GameMenuOpen)
+            if (!VRConfig.RoomscaleMovement.Value || VRConfig.SeatedMode.Value || GameManager.IsPaused() || GameContext.GameMenuOpen || player.actor != null && player.actor.isFrozenGlobal)
             {
                 _lastHeadLocal = hl;
                 _hasLastHeadLocal = true;
@@ -1387,6 +1387,12 @@ namespace RavenfieldVR.Rig
                     }
                     Transform anchorT = player.fpParent != null ? player.fpParent.fpCameraParent : player.fpCameraRoot;
                     Vector3 anchor = anchorT.position;
+                    // A script's teleport or blink (a mod's dash, a map's portal): a cut, through black as any other. Two and a half metres in a
+                    // frame is no walk, fall or climb.
+                    if (ReferenceEquals(PlacedBody, player.transform) && Time.unscaledDeltaTime < 0.1f && !(Vector3.Distance(PlacedBodyAt, player.transform.position) < 2.5f))
+                    {
+                        FadeCut();
+                    }
                     PlacedBody = player.transform;
                     PlacedBodyAt = player.transform.position;
                     PlacedSmoothing = player.smoothPlayerMovement != null ? player.smoothPlayerMovement.GetInterpolatedSmoothWorldMovementDelta() : Vector3.zero;
