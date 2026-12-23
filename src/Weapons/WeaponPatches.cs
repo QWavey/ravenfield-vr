@@ -224,8 +224,17 @@ namespace RavenfieldVR.Weapons
     {
         private static void Postfix(Weapon __instance, ref bool __result)
         {
-            if (!__result || !WeaponHooks.PlayerWeaponInVR(__instance))
+            if (!WeaponHooks.PlayerWeaponInVR(__instance))
             {
+                return;
+            }
+            if (!__result)
+            {
+                // A launcher that needs a lock and has none: a click for the pull, as an empty gun's (nothing at all came of it).
+                if (__instance.targetTracker != null && !__instance.targetTracker.CanFire() && __instance.HasLoadedAmmo() && !__instance.reloading)
+                {
+                    Log.Guard("No lock click", () => WeaponSystem.Instance.OnDryFire(__instance));
+                }
                 return;
             }
             try

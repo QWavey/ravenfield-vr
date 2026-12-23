@@ -564,6 +564,15 @@ namespace RavenfieldVR.UI
                 }
                 // (Alone with no enemy on the line there is no one to tell and nothing to mark: the order's sound and grunt for nothing,
                 // as the hand signs already knew.)
+                // (The button tapped with no hand held out: the flat game's quick tap, which calls the soldier looked at into the squad.)
+                if (!SquadPointing.Pointing && __instance.pointOrderBaseType == SquadPointUi.SquadPointOrderBaseType.PointOrder
+                    && !__instance.squadKeyTapAction.TrueDone() && __instance.CallToSquad())
+                {
+                    __instance.PlayCallAnimation();
+                    SquadPointUi.PlayCommitOrderQuick();
+                    VRInput.Haptic(VRInput.FreeHand, 0.05f, 160f, 0.5f);
+                    return false;
+                }
                 if (!SquadPointing.Pointing || SquadPointing.Enemy == null && !SquadHandSigns.HasSquadmates())
                 {
                     __instance.CancelPointSquadOrder();

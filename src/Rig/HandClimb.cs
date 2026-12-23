@@ -296,7 +296,7 @@ namespace RavenfieldVR.Rig
         /// The palm on the level itself: the nearest point of a solid collider within reach that has no physics body and belongs to
         /// no soldier and no vehicle (a magazine, a prop, a gun, a ragdoll, a vehicle's hull are not climbed).
         /// </summary>
-        private static bool TouchesLevel(Vector3 palm, out Vector3 onSurface)
+        internal static bool TouchesLevel(Vector3 palm, out Vector3 onSurface)
         {
             onSurface = palm;
             int n = Physics.OverlapSphereNonAlloc(palm, Reach, Hits, ~0, QueryTriggerInteraction.Ignore);

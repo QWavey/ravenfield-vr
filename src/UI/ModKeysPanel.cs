@@ -104,15 +104,12 @@ namespace RavenfieldVR.UI
             {
                 Label("No mutator or mod listens for a key right now.", 20, FontStyle.Italic, UiKit.MutedText, 46f);
             }
-            int shown = 0;
-            foreach (ScriptKey k in otherKeys)
+            // (The panel does not scroll: with no end to the rows it grew past the view, its Close button with it. A page at a time.)
+            int pages = Mathf.Max(1, (otherKeys.Count + MaxOtherRows - 1) / MaxOtherRows);
+            _page = Mathf.Clamp(_page, 0, pages - 1);
+            for (int i = _page * MaxOtherRows; i < Mathf.Min(otherKeys.Count, (_page + 1) * MaxOtherRows); i++)
             {
-                // (The panel does not scroll: with no end to the rows it grew past the view, its Close button with it.)
-                if (shown++ == MaxOtherRows)
-                {
-                    Label((otherKeys.Count - MaxOtherRows) + " more not shown.", 20, FontStyle.Italic, UiKit.MutedText, 46f);
-                    break;
-                }
+                ScriptKey k = otherKeys[i];
                 string owner = k.Script != null ? StripTags(k.Script.behaviour ?? k.Script.name) : "";
                 KeyRow(k, k.Purpose == ScriptKeyPurpose.Other ? k.Label : $"{k.Label} · {owner}");
             }
@@ -120,6 +117,14 @@ namespace RavenfieldVR.UI
             _height += 16f;
             RectTransform footer = Row(UiKit.RowHeight + 10f);
             UiKit.MakeButton(footer, "Close", 34f, 160f, Close, out _);
+            if (pages > 1)
+            {
+                UiKit.MakeButton(footer, $"More keys ({_page + 1} of {pages})", 214f, 300f, () =>
+                {
+                    _page = (_page + 1) % pages;
+                    Rebuild(force: true);
+                }, out _);
+            }
 
             var rect = (RectTransform)_root.transform;
             rect.sizeDelta = new Vector2(CanvasWidth, _height + 30f);
@@ -159,6 +164,7 @@ namespace RavenfieldVR.UI
         }
 
         private const int MaxOtherRows = 12;
+        private int _page;
 
         private void Label(string text, int size, FontStyle style, Color color, float height)
         {

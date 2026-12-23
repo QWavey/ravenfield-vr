@@ -178,7 +178,7 @@ namespace RavenfieldVR.Rig
                 _holdSince[i] = -1f;
                 // The squeeze is the entry's: the wheel or stick does not take the same fist the next frame.
                 VRInput.Consume(DigitalAction.Grab, hand.Side);
-                if (actor.EnterSeat(seat, kickOutOccupant: false))
+                if (actor.EnterSeat(seat, kickOutOccupant: seat.IsOccupied())) // (a soldier in the only seat makes room, as for the flat game's Use key)
                 {
                     // As the game's own entry does (FpsActorController.UseButtonHeld): a moment in which Use does not leave, and a
                     // Use held from before not taken as a leave.
@@ -196,14 +196,16 @@ namespace RavenfieldVR.Rig
         }
 
         /// <summary>
-        /// The free seat nearest the palm, in a vehicle whose colliders the palm is within reach of, or null. Refused the way the
-        /// game's EnterSeat refuses: a locked vehicle, a dead one, another team's, and a seat that is taken or not in the scene.
+        /// The free seat nearest the palm, in a vehicle whose colliders the palm is within reach of; with none free, the nearest a soldier of
+        /// the computer's holds (he makes room, as at the flat game's Use key: a squeeze on a full jeep's door did nothing); or null. Refused
+        /// the way the game's EnterSeat refuses: a locked vehicle, a dead one, another team's, and a seat not in the scene.
         /// </summary>
         private Seat NearestFreeSeatInReach(Vector3 palm, Actor actor, out Vehicle vehicle)
         {
             vehicle = null;
-            Seat best = null;
-            float bestSqr = float.MaxValue;
+            Seat best = null, held = null;
+            Vehicle heldIn = null;
+            float bestSqr = float.MaxValue, heldSqr = float.MaxValue;
             // (Solid colliders only: a vehicle's trigger volume (a mod's water or zone check, often far larger than its hull) let a squeeze
             // in the air beside it get in; the climb's reach ignores them too.)
             int hits = Physics.OverlapSphereNonAlloc(palm, TouchRadius, _hits, ~0, QueryTriggerInteraction.Ignore);
@@ -229,11 +231,22 @@ namespace RavenfieldVR.Rig
                 }
                 foreach (Seat s in v.seats)
                 {
-                    if (s == null || s.IsOccupied() || !s.gameObject.activeInHierarchy)
+                    if (s == null || !s.gameObject.activeInHierarchy)
                     {
                         continue;
                     }
                     float sqr = (s.transform.position - palm).sqrMagnitude;
+                    if (s.IsOccupied())
+                    {
+                        if (sqr < heldSqr && v.allowPlayerSeatSwap && s.occupant != null && s.occupant.aiControlled && s.occupant.team == actor.team
+                            && !Net.NetGame.IsRemote(s.occupant)) // (never another player, nor another PC's soldier: his PC has him there)
+                        {
+                            heldSqr = sqr;
+                            held = s;
+                            heldIn = v;
+                        }
+                        continue;
+                    }
                     if (sqr < bestSqr)
                     {
                         bestSqr = sqr;
@@ -241,6 +254,11 @@ namespace RavenfieldVR.Rig
                         vehicle = v;
                     }
                 }
+            }
+            if (best == null && held != null)
+            {
+                vehicle = heldIn;
+                return held;
             }
             return best;
         }

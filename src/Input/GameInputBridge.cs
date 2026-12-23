@@ -89,8 +89,6 @@ namespace RavenfieldVR.Input
         public static Vector2 MoveStick { get; private set; }
         public static Vector2 TurnStickRaw { get; private set; }
 
-        /// <summary>Whether the scoreboard comes up with the map (the scoreboard button switches it); never on its own.</summary>
-        private static bool _scoreboardWithMap = true;
         private static bool _jumpLatch;
         private static bool _downLatch;
         private static float _downSince;
@@ -172,8 +170,9 @@ namespace RavenfieldVR.Input
             // button (bindings_vive_controller.json): there it stays with the map, the default.
             if (VRInput.GetPressed(DigitalAction.Scoreboard))
             {
-                _scoreboardWithMap = !_scoreboardWithMap;
-                VRInput.Haptic(VRInput.FreeHand, 0.03f, _scoreboardWithMap ? 180f : 90f, _scoreboardWithMap ? 0.5f : 0.3f); // (on the wrist it comes up at: firm for on, soft for off)
+                bool on = VRConfig.ScoreboardWithMap.Value = !VRConfig.ScoreboardWithMap.Value; // (kept: it was on again at every start)
+                VRInput.Haptic(VRInput.FreeHand, 0.03f, on ? 180f : 90f, on ? 0.5f : 0.3f); // (on the wrist it comes up at: firm for on, soft for off)
+                UI.UISystem.Instance?.Notice?.Show(on ? "Scoreboard: with the map on your wrist." : "Scoreboard: off.", 2f); // (held for it, nothing came up and it read as broken)
             }
             // Held as the peek (the game's own SteamVR binding does the same): the Scoreboard key opens it focused, which frees
             // the cursor, which counts as a menu here, which let the key go, which closed it: the whole wrist view (map,
@@ -181,7 +180,7 @@ namespace RavenfieldVR.Input
             // Not in a seat (a car, a tank, a helicopter): the hands on the wheel or the stick turn the wrist and the scoreboard came up
             // over the road (the user, 2026-11-11: "when I turn my hand in a car a scoreboard shows ... can we remove that in cars").
             bool seated = LocalPlayer.actor != null && LocalPlayer.actor.IsSeated();
-            Set(KeyBinds.PeekScoreboard, _scoreboardWithMap && !menu && !PanelOpen && WristLookGesture && GameContext.InGame && !seated);
+            Set(KeyBinds.PeekScoreboard, VRConfig.ScoreboardWithMap.Value && !menu && !PanelOpen && WristLookGesture && GameContext.InGame && !seated);
             // Clicking a menu or one of the mod's panels with the laser must not also pull the gun's trigger.
             // (Not while the match is paused with no menu either: the game's own fire check looks at the cursor, not the pause, and a
             // trigger held into the dashboard fired; vehicles hunt, 2026-10-21.)
@@ -268,6 +267,7 @@ namespace RavenfieldVR.Input
                 return;
             }
 
+            Set(KeyBinds.Map, WristLookGesture && !PanelOpen); // (nor under the mod's panel, as Use, Call and Kick; while dead too, as the flat game's map)
             Actor actor = GameContext.PlayerActor;
             if (actor == null || actor.dead)
             {
@@ -307,7 +307,6 @@ namespace RavenfieldVR.Input
             Set(KeyBinds.NextWeapon, !onPanel && VRInput.GetPressed(DigitalAction.WeaponNext));
             Set(KeyBinds.Countermeasures, !onPanel && VRInput.GetPressed(DigitalAction.Countermeasures));
             Set(KeyBinds.Goggles, goggles);
-            Set(KeyBinds.Map, WristLookGesture && !PanelOpen); // (nor under the mod's panel, as Use, Call and Kick)
 
             if (actor.IsSeated())
             {
@@ -792,10 +791,15 @@ namespace RavenfieldVR.Input
                     }
                 }
             }
-            if (VRConfig.ReloadNow == ReloadMode.Assisted && VRInput.GetPressed(DigitalAction.MagRelease, VRInput.GunHand))
+            // (A blade has no magazine: the button is its own key there in either mode, the katana's finisher.)
+            if ((VRConfig.ReloadNow == ReloadMode.Assisted || weapon is MeleeWeapon) && VRInput.GetPressed(DigitalAction.MagRelease, VRInput.GunHand))
             {
                 Set(KeyBinds.Reload, true);
             }
+            // The katana's dash (sheathed) and deflecting bullets (drawn) are on the flat game's aim key, which in VR is raising a gun's sights:
+            // the free hand made a fist (KatanaMoves).
+            Set(KeyBinds.Aim, Weapons.KatanaMoves.Held(weapon) && VRInput.GetHeldUnclaimed(DigitalAction.Grab, VRInput.FreeHand)
+                              && Rig.VRRig.Instance != null && Rig.VRRig.Instance.Off.Role == Rig.HandRole.Free);
         }
 
         /// <summary>
@@ -954,6 +958,7 @@ namespace RavenfieldVR.Input
             if (VRInput.GetPressed(DigitalAction.Sprint))
             {
                 SprintActive = !SprintActive;
+                VRInput.Haptic(VRInput.FreeHand, 0.03f, SprintActive ? 180f : 90f, SprintActive ? 0.35f : 0.25f); // (told in the hand, as the crouch and prone toggles are)
                 if (SprintActive)
                 {
                     // Pressed standing still: a moment to push the stick (it was switched off again in the same frame), and
@@ -1021,9 +1026,16 @@ namespace RavenfieldVR.Input
             {
                 _jumpLatch = false;
             }
+            else if (_jumpLatch && y > 0.8f && x < 0.5f && !actor.parachuteDeployed && !actor.IsOnLadder() && LocalPlayer.controller != null
+                     && LocalPlayer.controller.controller != null && !LocalPlayer.controller.controller.OnGround())
+            {
+                // Held up in the air it is the jump key held: the parachute opens as soon as the game lets it. A flick in the first second of a
+                // fall was lost, and holding on did nothing.
+                Set(KeyBinds.Jump, true);
+            }
 
             // Down: a flick toggles crouch, holding toggles prone.
-            if (!_downLatch && y < -0.8f && x < 0.5f)
+            if (!_downLatch && y < -0.8f && x < 0.5f && !actor.parachuteDeployed) // (under a parachute he stands, and landed crouched with nobody asking)
             {
                 _downLatch = true;
                 _downSince = Time.unscaledTime;

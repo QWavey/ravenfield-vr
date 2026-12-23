@@ -195,7 +195,8 @@ namespace RavenfieldVR.Weapons
         }
 
         /// <summary>The last grenade thrown: the slot stays the actor's (a resupply fills it), and showed a grenade on the belt that drew nothing to throw.</summary>
-        internal static bool Spent(Weapon w) => w is ThrowableWeapon && !w.HasAnyAmmo();
+        /// <remarks>(Counted now, not by the weapon's own flag: an ammo box refills it without setting that, and the grenades it gave stayed hidden and could not be drawn.)</remarks>
+        internal static bool Spent(Weapon w) => w is ThrowableWeapon && !w.HasLoadedAmmo() && !w.HasSpareAmmo();
 
         /// <summary>
         /// Boneworks layout: long guns hang down the back from the shoulder (grip up where the hand reaches over, muzzle

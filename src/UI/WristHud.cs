@@ -163,6 +163,17 @@ namespace RavenfieldVR.UI
             float hp = Mathf.Max(0f, actor.health);
             string counter = a != null ? a.CounterText() : null;
             int spare = a == null ? -2 : a.ShownSpare;
+            // A grenade in a hand (the free hand's first): how many are left of it, this one with them. Nothing in VR told it; the flat game's corner does.
+            int thrown = -1;
+            if (a == null)
+            {
+                Weapon inHand = ws != null && ws.Second != null && ws.Second.IsThrowable ? ws.Second.Weapon : held != null ? held.Weapon : null;
+                if (inHand is ThrowableWeapon && inHand.ammo >= 0 && inHand.spareAmmo >= 0)
+                {
+                    thrown = inHand.ammo + inHand.spareAmmo;
+                    spare = -10 - thrown; // (its change rebuilds the text)
+                }
+            }
             int hpWhole = Mathf.RoundToInt(hp);
             bool becameVisible = !_wasVisible;
             _wasVisible = true;
@@ -191,7 +202,7 @@ namespace RavenfieldVR.UI
                 _shownRate = rate;
                 _shownGpu = gpu;
                 string reserve = spare == -1 ? "\u221e" : spare.ToString();
-                _text.text = (a == null ? hpWhole + " HP" : hpWhole + " HP\n" + counter + "  \u00b7  " + reserve + " reserve")
+                _text.text = (a == null ? hpWhole + " HP" + (thrown >= 0 ? "  \u00b7  " + thrown + (thrown == 1 ? " grenade" : " grenades") : "") : hpWhole + " HP\n" + counter + "  \u00b7  " + reserve + " reserve")
                              + (rate < 0 ? "" : "\n" + FrameBudget.RecentHz + " Hz  \u00b7  " + FrameBudget.RecentPercent + "% on time")
                              + (gpu < 0 ? "" : "  \u00b7  GPU " + (gpu / 10) + "." + (gpu % 10) + " ms")
                              // Frames late with the GPU well inside the interval: said in words (fewer bots helps, a lower preset hardly).
@@ -243,7 +254,15 @@ namespace RavenfieldVR.UI
             {
                 return -1;
             }
-            int speed = Mathf.RoundToInt(v.Velocity().magnitude * 3.6f / 5f) * 5;
+            // (A helicopter's over the ground, with its climb beside it, as the flat game's instruments have them: hovering down it read 18 km/h. A
+            // car's along its own nose: sliding sideways is no speed on its clock. A plane's is through the air.)
+            bool heli = v is Helicopter, car = v is ArcadeCar || v is Car;
+            Vector3 through = v.Velocity();
+            float along = heli ? new Vector2(through.x, through.z).magnitude : car ? Mathf.Abs(v.LocalVelocity().z) : through.magnitude;
+            int speed = Mathf.RoundToInt(along * 3.6f / 5f) * 5;
+            int climb = heli ? Mathf.Clamp(Mathf.RoundToInt(through.y), -49, 49) : 0;
+            bool hover = heli && LocalPlayer.controller != null && LocalPlayer.controller.helicopterAutoHoverEnabled && actor.seat.IsDriverSeat();
+            bool reverse = v is ArcadeCar gears && gears.inReverseGear;
             bool air = Util.GameContext.SeatKind == Util.VehicleKind.Airplane || Util.GameContext.SeatKind == Util.VehicleKind.Helicopter;
             // (The ground below cast five times a second, not every frame: shown in 5 m steps; scout.)
             if (!air)
@@ -269,9 +288,13 @@ namespace RavenfieldVR.UI
             int height = _height;
             int health = v.maxHealth > 0f ? Mathf.Clamp(Mathf.RoundToInt(v.health / v.maxHealth * 100f), 0, 100) : 100;
             int packed = Mathf.Min(speed, 9995) / 5 * 1000000 + Mathf.Min(height, 4995) / 5 * 1000 + health;
+            packed = packed * 31 + (climb + 50) * 4 + (hover ? 2 : 0) + (reverse ? 1 : 0);
+            packed &= int.MaxValue; // (-1 is "not in a vehicle")
             if (packed != _shownVehicle || _vehicleLine == null)
             {
-                _vehicleLine = speed + " km/h" + (air ? "  \u00b7  " + height + " m up" : "") + "  \u00b7  vehicle " + health + "%";
+                _vehicleLine = speed + " km/h" + (reverse ? "  \u00b7  reverse" : "") + (air ? "  \u00b7  " + height + " m up" : "")
+                               + (climb != 0 ? (climb > 0 ? "  \u00b7  climbing " : "  \u00b7  sinking ") + Mathf.Abs(climb) + " m/s" : "")
+                               + (hover ? "  \u00b7  hover" : "") + "  \u00b7  vehicle " + health + "%";
             }
             line = _vehicleLine;
             return packed;

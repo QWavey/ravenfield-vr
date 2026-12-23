@@ -940,6 +940,9 @@ namespace RavenfieldVR.Input
                    || type.IndexOf("touch", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
+        /// <summary>SteamVR's handle of an action (0: none), to ask it which button it is on.</summary>
+        internal static ulong HandleOf(DigitalAction action) => Ready ? DigitalHandle[(int)action] : 0;
+
         /// <summary>Opens SteamVR's binding UI for this game (in the headset).</summary>
         public static void OpenBindingUI()
         {

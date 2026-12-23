@@ -109,6 +109,31 @@ namespace RavenfieldVR.Rig
             }
         }
 
+        private Weapon _refillOf;
+        private int _refillSpare = -1;
+        private float _refillAt = -10f;
+
+        /// <summary>
+        /// A teammate's ammo box or a crate filling the gun in hand: two light taps in the free hand (only the game's sound told it, and the count on
+        /// the wrist for one who looks). Not a magazine put back in its pouch: that comes from a hand that holds one.
+        /// </summary>
+        private void FeelRefill(Actor actor)
+        {
+            Weapon w = actor != null && !actor.dead ? actor.activeWeapon : null;
+            int spare = w != null ? w.spareAmmo : -1;
+            int magazine = w != null && w.configuration != null ? Mathf.Max(1, w.configuration.ammo) : 1;
+            VRHand free = VRRig.Instance != null ? VRRig.Instance.Off : null;
+            if (w != null && ReferenceEquals(w, _refillOf) && _refillSpare >= 0 && spare > _refillSpare && spare - _refillSpare >= Mathf.Min(magazine, 5)
+                && !w.reloading && Time.unscaledTime - _refillAt > 1f && free != null && free.Tracked && free.Role == HandRole.Free && free.Held == null
+                && !Util.GameContext.GameMenuOpen)
+            {
+                _refillAt = Time.unscaledTime;
+                free.Haptic(0.03f, 160f, 0.35f);
+            }
+            _refillOf = w;
+            _refillSpare = spare;
+        }
+
         public void Update()
         {
             float now = Time.unscaledTime;
@@ -131,6 +156,7 @@ namespace RavenfieldVR.Rig
                 }
             }
             _lastHp = actor != null && !actor.dead ? actor.health : -1f;
+            FeelRefill(actor);
             if (TestHealthShare >= 0f)
             {
                 healthShare = TestHealthShare;

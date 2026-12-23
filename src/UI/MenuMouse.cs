@@ -147,4 +147,14 @@ namespace RavenfieldVR.UI
             __result |= AnyKeyPrompts.ControllerPressed();
         }
     }
+
+    /// <summary>A dialog's text runs faster while Shift is held: while a trigger is.</summary>
+    [HarmonyPatch(typeof(DialogPlayerBase), "GetFastForwardKey")]
+    internal static class DialogFasterPatch
+    {
+        private static void Postfix(ref bool __result)
+        {
+            __result |= VRManager.Active && (VRInput.GetHeld(DigitalAction.Fire) || VRInput.GetHeld(DigitalAction.Use));
+        }
+    }
 }

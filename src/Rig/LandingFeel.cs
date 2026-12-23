@@ -32,6 +32,10 @@ namespace RavenfieldVR.Rig
         {
             FpsActorController player = GameContext.Player;
             Actor me = player != null ? player.actor : null;
+            if (_air && _airTime >= Fall && me != null && !me.dead && me.IsSwimming() && rig != null)
+            {
+                Feel(rig, Pulse(_fastest * 0.75f)); // (into deep water: softer than the ground, and it was nothing at all)
+            }
             if (rig == null || rig.Mode != RigMode.OnFoot || me == null || me.dead || me.IsSeated() || me.fallenOver || me.IsSwimming() || me.IsOnLadder()
                 || me.parachuteDeployed || player.controller == null || HandClimb.Climbing) // (a parachute's landing has its own: VehicleFeel)
             {
@@ -60,6 +64,11 @@ namespace RavenfieldVR.Rig
             _air = false;
             Vector3 pulse = _airTime >= Fall ? Pulse(_fastest) : Vector3.zero;
             _fastest = _airTime = 0f;
+            Feel(rig, pulse);
+        }
+
+        private static void Feel(VRRig rig, Vector3 pulse)
+        {
             if (pulse.z <= 0f)
             {
                 return;

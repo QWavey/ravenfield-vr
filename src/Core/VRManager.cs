@@ -401,7 +401,12 @@ namespace RavenfieldVR.Core
             Log.Guard("UI.Update", _uiUpdate);
             Log.Guard("Weapons.Update", _weaponsUpdate);
             Log.Guard("Climb", _climbUpdate ?? (_climbUpdate = () => global::RavenfieldVR.Rig.HandClimb.Update(global::RavenfieldVR.Rig.VRRig.Instance))); // (after the weapons: a squeeze they took is not a climb)
+            Log.Guard("Ladder", _ladderUpdate ?? (_ladderUpdate = () => global::RavenfieldVR.Rig.LadderClimb.Update(global::RavenfieldVR.Rig.VRRig.Instance)));
             Log.Guard("Landing", _landingUpdate ?? (_landingUpdate = () => global::RavenfieldVR.Rig.LandingFeel.Update(global::RavenfieldVR.Rig.VRRig.Instance)));
+            if (global::RavenfieldVR.Rig.VRRig.Instance != null)
+            {
+                Log.Guard("Game cues", _cuesUpdate ?? (_cuesUpdate = () => global::RavenfieldVR.UI.GameCues.Update(global::RavenfieldVR.Rig.VRRig.Instance)));
+            }
             ModTime.Stop();
         }
 
@@ -428,7 +433,7 @@ namespace RavenfieldVR.Core
 
         // Per-frame work goes to Log.Guard as delegates made once: passing a method group allocates a new delegate
         // (garbage) on every call, ten times a frame.
-        private Action _inputUpdate, _rigUpdate, _uiUpdate, _weaponsUpdate, _climbUpdate, _landingUpdate, _suppressor, _weaponsLate, _rigRender, _weaponsRender, _uiRender, _lensRender;
+        private Action _inputUpdate, _rigUpdate, _uiUpdate, _weaponsUpdate, _climbUpdate, _ladderUpdate, _landingUpdate, _cuesUpdate, _suppressor, _weaponsLate, _rigRender, _weaponsRender, _uiRender, _lensRender;
         private Action[] _handApply;
         private static readonly Action PumpVREvents = OpenVRRuntime.PumpEvents, PaceFrames = OpenVRRuntime.EnforceFramePacing, FrameBudgetTick = FrameBudget.Frame,
             SmallShadowsTick = SmallShadows.Frame, TinyObjectsTick = TinyObjects.Frame, InstancedObjectsTick = InstancedObjects.Frame,

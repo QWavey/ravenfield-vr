@@ -156,7 +156,7 @@ namespace RavenfieldVR.Net
                 if (missing > 0 && off > 0)
                 {
                     UI.UISystem.Instance?.Notice?.Show($"The host plays with {missing} workshop mod(s) this PC does not have, and {off} that are switched off here. "
-                                                       + "Multiplayer panel: Get them; switch the others on in the game's Mods menu.", 12f);
+                                                       + "Multiplayer panel: Get them. For the others leave this game, switch them on in the Mods menu and start Ravenfield again.", 12f);
                 }
                 else if (missing > 0)
                 {
@@ -164,8 +164,8 @@ namespace RavenfieldVR.Net
                 }
                 else if (off > 0)
                 {
-                    UI.UISystem.Instance?.Notice?.Show($"{off} of the host's workshop mod(s) are switched off on this PC: switch them on in the game's Mods menu, "
-                                                       + "then start the game again.", 12f);
+                    UI.UISystem.Instance?.Notice?.Show($"{off} of the host's workshop mod(s) are switched off on this PC: leave this game, switch them on in the Mods menu "
+                                                       + "and start Ravenfield again.", 12f);
                 }
             }
         }

@@ -126,7 +126,9 @@ namespace RavenfieldVR.UI
                     {
                         _levelSince = now;
                     }
-                    bool ready = GameContext.Player != null || GameContext.GameMenuOpen || LoadoutOpen() || Spectating();
+                    // (Or a scene with no match in it, the campaign's lobby: it has no player to wait for, and the picture stayed its full 20 s.)
+                    bool ready = GameContext.Player != null || GameContext.GameMenuOpen || LoadoutOpen() || Spectating()
+                                 || GameManager.instance != null && GameManager.instance.isInNoGameplayScene;
                     if (!ready)
                     {
                         _readySince = -1f;

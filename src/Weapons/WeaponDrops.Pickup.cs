@@ -453,6 +453,50 @@ namespace RavenfieldVR.Weapons
             }
         }
 
+        /// <summary>
+        /// A gun of the player's out of its slot and onto the ground at his feet, with its rounds and as it was (its magazine, slide, belt, barrels):
+        /// swapped for one picked up, by hand or by a map's pickup. Null when it has no model to put down.
+        /// </summary>
+        internal DroppedWeapon PutAtFeet(Weapon current, Actor actor, out bool reloading)
+        {
+            // At the player's feet, lying flat across the body, a little to the side: spawned 10 cm over the weapon being
+            // picked up, it fell onto it and knocked it about while the hand held it (user, 2026-10-19 night, task 308).
+            Vector3 bodyForward = Vector3.ProjectOnPlane(_sys.Rig.Head.forward, Vector3.up);
+            bodyForward = bodyForward.sqrMagnitude > 1e-4f ? bodyForward.normalized : Vector3.forward;
+            Vector3 bodyRight = Vector3.Cross(Vector3.up, bodyForward);
+            Vector3 feet = actor.Position() + Vector3.up * 0.15f + bodyRight * 0.2f + bodyForward * 0.15f;
+            var pose = new RigidPose(feet, Quaternion.LookRotation(bodyRight, Vector3.up));
+            // The free hand's gun mid-reload: the rounds it took for that reload go with it.
+            reloading = _sys.Second != null && _sys.Second.Weapon == current;
+            int inReload = reloading ? _sys.Second.ReloadRounds : 0;
+            DroppedWeapon swapped = Spawn(current.weaponEntry, pose, Vector3.one, Vector3.down * 0.3f, RoundsIn(current), Mathf.Max(0, current.spareAmmo) + inReload, keep: true,
+                open: _sys.Rig.Head.position); // (the ground test: on a slope or a stair edge it started in the ground and fell through; drops scout)
+            if (swapped == null)
+            {
+                return null;
+            }
+            swapped.SubAmmo = SubAmmoOf(current);
+            swapped.Keep = true; // your rifle, swapped for a fallen enemy's shotgun, was deleted 90 s later (85-agent review)
+            swapped.PlayerOwned = true;
+            swapped.Key = WeaponAnalyzer.KeyOf(current);
+            swapped.Semi = FireSelector.IsSemiByPlayer(current);
+            PutDownState(current, out bool swapMagOut, out bool swapSlideBack, out bool swapSlideHome);
+            swapped.MagOut = swapMagOut;
+            if (swapMagOut)
+            {
+                HideMagazine(swapped);
+            }
+            swapped.SlideBack = swapSlideBack;
+            swapped.SlideHome = swapSlideHome;
+            swapped.EmptyChamber = EmptyChamberOf(current);
+            swapped.PartnerLoaded = PartnerLoadedOf(current);
+            BeltStateOf(current, out swapped.CoverOpen, out swapped.BeltUnlaid, out swapped.BeltLifted);
+            ChamberStateOf(current, out swapped.SpentCases, out swapped.ActionOpen);
+            BoltStateOf(current, swapped);
+            Net.NetGame.OnOwnDrop(swapped, Vector3.zero); // (shown on the other PCs as a gun let go is: a swapped-away one was not; scout)
+            return swapped;
+        }
+
         private void PickUp(DroppedWeapon drop, VRHand hand, Actor actor)
         {
             if (!actor.CanUnholsterWeapon())
@@ -474,44 +518,13 @@ namespace RavenfieldVR.Weapons
             {
                 // Swap: what you had in that slot goes where the picked-up weapon was. Made first: a weapon without a
                 // model to copy cannot be put down, so nothing is picked up (it was replaced and gone, rounds and all).
-                // At the player's feet, lying flat across the body, a little to the side: spawned 10 cm over the weapon being
-                // picked up, it fell onto it and knocked it about while the hand held it (user, 2026-10-19 night, task 308).
-                Vector3 bodyForward = Vector3.ProjectOnPlane(_sys.Rig.Head.forward, Vector3.up);
-                bodyForward = bodyForward.sqrMagnitude > 1e-4f ? bodyForward.normalized : Vector3.forward;
-                Vector3 bodyRight = Vector3.Cross(Vector3.up, bodyForward);
-                Vector3 feet = actor.Position() + Vector3.up * 0.15f + bodyRight * 0.2f + bodyForward * 0.15f;
-                var pose = new RigidPose(feet, Quaternion.LookRotation(bodyRight, Vector3.up));
-                // The free hand's gun mid-reload: the rounds it took for that reload go with it.
-                bool reloading = _sys.Second != null && _sys.Second.Weapon == current;
-                int inReload = reloading ? _sys.Second.ReloadRounds : 0;
-                DroppedWeapon swapped = Spawn(current.weaponEntry, pose, Vector3.one, Vector3.down * 0.3f, RoundsIn(current), Mathf.Max(0, current.spareAmmo) + inReload, keep: true,
-                    open: _sys.Rig.Head.position); // (the ground test: on a slope or a stair edge it started in the ground and fell through; drops scout)
-                if (swapped == null)
+                swappedAway = PutAtFeet(current, actor, out bool reloading);
+                if (swappedAway == null)
                 {
                     hand.Haptic(0.08f, 40f, 0.4f);
                     return;
                 }
-                swappedAway = swapped;
                 _takeReloadAfterEquip = reloading; // (taken from the reload once the pickup is equipped: see below)
-                swapped.SubAmmo = SubAmmoOf(current);
-                swapped.Keep = true; // your rifle, swapped for a fallen enemy's shotgun, was deleted 90 s later (85-agent review)
-                swapped.PlayerOwned = true;
-                swapped.Key = WeaponAnalyzer.KeyOf(current);
-                swapped.Semi = FireSelector.IsSemiByPlayer(current);
-                PutDownState(current, out bool swapMagOut, out bool swapSlideBack, out bool swapSlideHome);
-                swapped.MagOut = swapMagOut;
-                if (swapMagOut)
-                {
-                    HideMagazine(swapped);
-                }
-                swapped.SlideBack = swapSlideBack;
-                swapped.SlideHome = swapSlideHome;
-                swapped.EmptyChamber = EmptyChamberOf(current);
-                swapped.PartnerLoaded = PartnerLoadedOf(current);
-                BeltStateOf(current, out swapped.CoverOpen, out swapped.BeltUnlaid, out swapped.BeltLifted);
-                ChamberStateOf(current, out swapped.SpentCases, out swapped.ActionOpen);
-                BoltStateOf(current, swapped);
-                Net.NetGame.OnOwnDrop(swapped, Vector3.zero); // (shown on the other PCs as a gun let go is: a swapped-away one was not; scout)
             }
             // A weapon picked up by the free hand while the gun is held goes beside it when the two pair (primary, secondary,
             // launcher, grenade; never two of a kind): it is put in its slot holstered, then held in this hand (Tasks 152: "pick

@@ -90,6 +90,7 @@ namespace RavenfieldVR.Net
             _patched = true;
             harmony.Patch(AccessTools.Method(typeof(Vehicle), nameof(Vehicle.Damage)), prefix: new HarmonyMethod(typeof(NetVehicles), nameof(OnVehicleDamage)));
             harmony.Patch(AccessTools.Method(typeof(Actor), nameof(Actor.EnterSeat)), prefix: new HarmonyMethod(typeof(NetVehicles), nameof(OnEnterSeat)));
+            harmony.Patch(AccessTools.Method(typeof(Wrench), "HitVehicle"), postfix: new HarmonyMethod(typeof(NetVehicles), nameof(AfterWrench)));
             harmony.Patch(AccessTools.Method(typeof(Actor), nameof(Actor.LeaveSeat)), prefix: new HarmonyMethod(typeof(NetVehicles), nameof(OnLeaveSeat)));
             harmony.Patch(AccessTools.Method(typeof(Vehicle), "FixedUpdate"), postfix: new HarmonyMethod(typeof(NetVehicles), nameof(AfterFixedUpdate)));
             harmony.Patch(AccessTools.Method(typeof(Actor), nameof(Actor.SwitchSeat)), prefix: new HarmonyMethod(typeof(NetVehicles), nameof(OnSwitchSeat)));
@@ -250,6 +251,34 @@ namespace RavenfieldVR.Net
             }
             return false;
         }
+
+        /// <summary>
+        /// A soldier of this PC's put a wrench to another PC's vehicle: told to its owner, who repairs it. It was repaired here alone and fell back to
+        /// the owner's figure with its next state, a tick later. (As a hit of less than nothing: an older version reads it as a hit of nothing.)
+        /// </summary>
+        private static void AfterWrench(Wrench __instance, RaycastHit hitInfo)
+        {
+            NetSession session = NetGame.SessionNow;
+            Vehicle v = Enabled && session != null && hitInfo.collider != null ? hitInfo.collider.GetComponentInParent<Vehicle>() : null;
+            if (v == null || !ByVehicle.TryGetValue(v, out Shared s) || s.Owner == session.LocalId || v.HasDriver() && v.ownerTeam != __instance.user.team
+                || __instance.user == null || !NetGame.OwnedId(__instance.user, out ushort by))
+            {
+                return;
+            }
+            Out.Reset();
+            Out.UShort(s.Id);
+            Out.Byte(session.LocalId);
+            Out.UShort(by);
+            Out.Float(-__instance.repairHealth);
+            Out.Float(0f);
+            Out.Byte(RepairFlag);
+            Out.Byte((byte)DamageInfo.DamageSourceType.Melee);
+            Out.Vector(hitInfo.point);
+            Out.SmallVector(Vector3.zero);
+            session.SendTo(s.Owner, NetGame.VehicleHit, Out, true);
+        }
+
+        private const byte RepairFlag = 8;
 
         // ---- each frame -------------------------------------------------------------------------------------------------
 
@@ -1189,6 +1218,11 @@ namespace RavenfieldVR.Net
                 return;
             }
             NetGame.Remote by = NetGame.RemoteOf(shooterPc, shooter);
+            if ((flags & RepairFlag) != 0)
+            {
+                s.V.Repair(Mathf.Clamp(-health, 0f, 1000f)); // (the next state carries it to everyone)
+                return;
+            }
             var info = new DamageInfo(Enum.IsDefined(typeof(DamageInfo.DamageSourceType), type) ? (DamageInfo.DamageSourceType)type : DamageInfo.DamageSourceType.Unknown, by != null ? by.Actor : null, null)
             {
                 healthDamage = Mathf.Clamp(health, 0f, 100000f),

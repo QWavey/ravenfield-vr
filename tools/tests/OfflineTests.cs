@@ -156,6 +156,7 @@ namespace RavenfieldVR.Tests
             CockpitTests(mod);
             VectorSettingTests(mod);
             GunFeelTests(mod);
+            ControllerGlyphTests(mod);
             AkimboSizeTests(mod);
             PalmRoomTests(mod);
             AkimboPouchTests(mod);
@@ -655,6 +656,23 @@ namespace RavenfieldVR.Tests
             Check(T(0.041f, 0.275f, 0.2f, 0.058f, 0.275f, 0.168f), "Akimbo: the Berettas' two pistols are a pair");
             Check(!T(0.06f, 0.85f, 0.2f, 0.06f, 0.3f, 0.08f), "Akimbo: a rifle and its under-barrel launcher are not");
             Check(!T(0.04f, 0.22f, 0.14f, 0.07f, 0.9f, 0.25f), "Akimbo: a pistol and a rifle are not");
+        }
+
+        /// <summary>What a button is called on the game's own key prompts, from SteamVR's binding paths (ControllerGlyphs.Name).</summary>
+        private static void ControllerGlyphTests(System.Reflection.Assembly mod)
+        {
+            System.Reflection.MethodInfo name = mod.GetType("RavenfieldVR.UI.ControllerGlyphs")?.GetMethod("Name", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            Check(name != null, "Controller prompts: Name found");
+            if (name == null)
+            {
+                return;
+            }
+            string N(string device, string input, string slot) => (string)name.Invoke(null, new object[] { device, input, slot });
+            Check(N("/user/hand/right", "/input/trigger", "click") == "RIGHT TRIGGER", "Controller prompts: the right trigger");
+            Check(N("/user/hand/right", "/input/a", "long") == "HOLD A" && N("/user/hand/left", "/input/y", "double") == "Y TWICE", "Controller prompts: a held and a double press");
+            Check(N("/user/hand/left", "/input/a", "single") == "LEFT A" && N("/user/hand/left", "/input/x", "click") == "X", "Controller prompts: a side only where there are two of it");
+            Check(N("/user/hand/right", "/input/thumbstick", "single") == "RIGHT STICK CLICK" && N("/user/hand/left", "/input/joystick", "long") == "HOLD LEFT STICK", "Controller prompts: a stick pressed in, a stick held");
+            Check(N("/user/hand/left", "/input/application_menu", "click") == "LEFT MENU" && N("", "", "") == null && N(null, null, null) == null, "Controller prompts: a wand's menu button, and nothing for nothing");
         }
 
         /// <summary>

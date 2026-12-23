@@ -911,7 +911,9 @@ namespace RavenfieldVR.UI
     {
         private static void Postfix(IngameUI.UIElement element, ref bool __result)
         {
-            if (__result && element == IngameUI.UIElement.WeaponInfo && VRManager.Active && VRConfig.HideGameWeaponHud.Value)
+            // (Not the katana's: its rage ring and the charges to it are nowhere else.)
+            if (__result && element == IngameUI.UIElement.WeaponInfo && VRManager.Active && VRConfig.HideGameWeaponHud.Value
+                && !Weapons.KatanaMoves.Held(Util.GameContext.PlayerActor != null ? Util.GameContext.PlayerActor.activeWeapon : null))
             {
                 __result = false;
             }

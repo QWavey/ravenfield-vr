@@ -57,6 +57,7 @@ namespace RavenfieldVR.Core
         public static ConfigEntry<float> GogglesTube;
         public static ConfigEntry<bool> BodyShadow;
         public static ConfigEntry<bool> WristFrameRate;
+        public static ConfigEntry<bool> ScoreboardWithMap;
         public static ConfigEntry<float> MinFarClip;
 
         // Comfort
@@ -540,6 +541,7 @@ namespace RavenfieldVR.Core
                 new ConfigDescription("Width (m) of menu panels.", new AcceptableValueRange<float>(0.6f, 5f)));
             WristHud = cfg.Bind("UI", "WristHud", true, "Health and reserve ammo on your off-hand wrist.");
             GunAmmoCounter = cfg.Bind("UI", "GunAmmoCounter", true, "Small round counter on the side of the held weapon.");
+            ScoreboardWithMap = cfg.Bind("UI", "ScoreboardWithMap", true, "The scoreboard comes up with the map when you look at your wrist (the scoreboard button switches it).");
             WristFrameRate = cfg.Bind("UI", "WristFrameRate", true,
                 "The wrist display also shows how many frames of the last few seconds kept the headset's rate: under about 90%, " +
                 "SteamVR fills in frames and moving things ghost; pick a lower graphics preset.");

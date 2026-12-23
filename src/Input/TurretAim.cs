@@ -30,6 +30,12 @@ namespace RavenfieldVR.Input
             return rig.Head.forward;
         }
 
+        /// <summary>
+        /// A frame's share of the turn, against 90 a second. All three kinds of turret add their input once a frame, with no time in it (the tank's and
+        /// the stabilised one's too, in Update: read as a physics step's before): a tank's turned 2.7 times as fast at 120 Hz as at 45.
+        /// </summary>
+        internal static float FrameShare => Mathf.Clamp(Time.deltaTime * 90f, 0f, 3f);
+
         public static bool Steer(Weapon turret, Transform reference, float gain, float clamp, ref Vector2 result)
         {
             // Not while the laser is on one of the mod's panels either: the gun followed the head turned to read it, as the flat
@@ -92,9 +98,7 @@ namespace RavenfieldVR.Input
             bool game = TurretAim.Steer(__instance, __instance.CurrentMuzzle(), 5f, 10f, ref __result);
             if (!game)
             {
-                // (This turret adds it once a frame, with no time in it: as fast at 45 and 120 Hz as at 90. The tank's and the stabilised one's
-                // are left as they are: those turn by the physics step.)
-                __result *= Mathf.Clamp(Time.deltaTime * 90f, 0f, 3f);
+                __result *= TurretAim.FrameShare;
             }
             return game;
         }
@@ -103,15 +107,29 @@ namespace RavenfieldVR.Input
     [HarmonyPatch(typeof(TankTurret), "GetInput")]
     internal static class TankTurretAimPatch
     {
-        private static bool Prefix(TankTurret __instance, ref Vector2 __result) =>
-            TurretAim.Steer(__instance, __instance.CurrentMuzzle(), 3f, 10f, ref __result);
+        private static bool Prefix(TankTurret __instance, ref Vector2 __result)
+        {
+            bool game = TurretAim.Steer(__instance, __instance.CurrentMuzzle(), 3f, 10f, ref __result);
+            if (!game)
+            {
+                __result *= TurretAim.FrameShare;
+            }
+            return game;
+        }
     }
 
     [HarmonyPatch(typeof(MountedStabilizedTurret), "GetInput")]
     internal static class StabilizedTurretAimPatch
     {
-        private static bool Prefix(MountedStabilizedTurret __instance, ref Vector2 __result) =>
-            TurretAim.Steer(__instance, __instance.pitchTransform, 5f, 3f, ref __result);
+        private static bool Prefix(MountedStabilizedTurret __instance, ref Vector2 __result)
+        {
+            bool game = TurretAim.Steer(__instance, __instance.pitchTransform, 5f, 3f, ref __result);
+            if (!game)
+            {
+                __result *= TurretAim.FrameShare;
+            }
+            return game;
+        }
     }
 
     /// <summary>
