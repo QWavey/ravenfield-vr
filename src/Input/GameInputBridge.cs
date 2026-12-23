@@ -766,6 +766,7 @@ namespace RavenfieldVR.Input
                 else if (wantSight && weapon != null && weapon.HasAnyAltSightModes())
                 {
                     Set(KeyBinds.NextScope, true);
+                    VRInput.Haptic(VRInput.GunHand, 0.03f, 160f, 0.55f); // (the sight's tick in the gun hand, as the free hand's magnifier flip)
                 }
                 else if (!firing && !(modeByRelease && _modePressFiring))
                 {

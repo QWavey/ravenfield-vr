@@ -376,7 +376,7 @@ namespace RavenfieldVR.Net
             // were played: the host's 300% damage was 100% on the joined PC (Tasks 382.4).
             foreach (MutatorEntryData m in mutators)
             {
-                PutSettings(w, m.configuration);
+                PutSettings(w, m);
             }
         }
 
@@ -412,9 +412,21 @@ namespace RavenfieldVR.Net
             Add(c.dropdowns);
         }
 
-        private static void PutSettings(NetWriter w, MutatorConfiguration c)
+        /// <summary>
+        /// What a mutator runs with here: the game's options menu writes this and its scripts read it, while the fields of its definition keep the
+        /// defaults for good. Null for one the game has not registered.
+        /// </summary>
+        private static ConfigurationData Running(MutatorEntryData m) =>
+            m != null && ModManager.instance != null && ModManager.instance.mutatorConfiguration.TryGetValue(m, out ConfigurationData live) ? live : null;
+
+        private static T Now<T>(ConfigurationData.ValueCollection<T> live, string id, T otherwise) => live != null && live.Has(id) ? live.Get(id) : otherwise;
+
+        /// <remarks>(The values it runs with. The definition's own were told, its defaults: a joined PC ran every mutator with those, whatever the host
+        /// had set; game parity, 2026-12-23.)</remarks>
+        private static void PutSettings(NetWriter w, MutatorEntryData m)
         {
-            GatherSettings(c);
+            GatherSettings(m.configuration);
+            ConfigurationData live = Running(m);
             w.Byte((byte)SettingsScratch.Count);
             foreach (SortableConfigurationField f in SettingsScratch)
             {
@@ -423,32 +435,32 @@ namespace RavenfieldVR.Net
                     case IntegerConfigurationField i:
                         w.Byte(0);
                         w.String(f.id, 64);
-                        w.VarInt(i.value);
+                        w.VarInt(Now(live?.integers, f.id, i.value));
                         break;
                     case FloatConfigurationField fl:
                         w.Byte(1);
                         w.String(f.id, 64);
-                        w.Float(fl.value);
+                        w.Float(Now(live?.floats, f.id, fl.value));
                         break;
                     case RangeConfigurationField rg:
                         w.Byte(2);
                         w.String(f.id, 64);
-                        w.Float(rg.value.value);
+                        w.Float(Now(live?.ranges, f.id, rg.value.value));
                         break;
                     case StringConfigurationField st:
                         w.Byte(3);
                         w.String(f.id, 64);
-                        w.String(st.value ?? "", 256);
+                        w.String(Now(live?.strings, f.id, st.value) ?? "", 256);
                         break;
                     case BoolConfigurationField b:
                         w.Byte(4);
                         w.String(f.id, 64);
-                        w.Bool(b.value);
+                        w.Bool(Now(live?.bools, f.id, b.value));
                         break;
                     case DropdownConfigurationField d:
                         w.Byte(5);
                         w.String(f.id, 64);
-                        w.VarInt(d.value.index);
+                        w.VarInt(Now(live?.dropdowns, f.id, d.value.index));
                         break;
                     default:
                         w.Byte(255); // (a kind of a later game: its id alone, nothing set)
@@ -469,6 +481,7 @@ namespace RavenfieldVR.Net
         {
             int n = r.Byte(), set = 0;
             GatherSettings(m != null ? m.configuration : null);
+            ConfigurationData live = Running(m);
             for (int i = 0; i < n; i++)
             {
                 byte kind = r.Byte();
@@ -494,28 +507,23 @@ namespace RavenfieldVR.Net
                 switch (f)
                 {
                     case IntegerConfigurationField it when kind == 0:
-                        Keep(f, it.value, v => it.value = v);
-                        it.value = whole;
+                        Put(f, live?.integers, it.value, whole, v => it.value = v);
                         set++;
                         break;
                     case FloatConfigurationField fl when kind == 1:
-                        Keep(f, fl.value, v => fl.value = v);
-                        fl.value = number;
+                        Put(f, live?.floats, fl.value, number, v => fl.value = v);
                         set++;
                         break;
                     case RangeConfigurationField rg when kind == 2:
-                        Keep(f, rg.value.value, v => rg.value.value = v);
-                        rg.value.value = rg.value.max > rg.value.min ? Mathf.Clamp(number, rg.value.min, rg.value.max) : number;
+                        Put(f, live?.ranges, rg.value.value, rg.value.max > rg.value.min ? Mathf.Clamp(number, rg.value.min, rg.value.max) : number, v => rg.value.value = v);
                         set++;
                         break;
                     case StringConfigurationField st when kind == 3:
-                        Keep(f, st.value, v => st.value = v);
-                        st.value = text ?? "";
+                        Put(f, live?.strings, st.value, text ?? "", v => st.value = v);
                         set++;
                         break;
                     case BoolConfigurationField b when kind == 4:
-                        Keep(f, b.value, v => b.value = v);
-                        b.value = on;
+                        Put(f, live?.bools, b.value, on, v => b.value = v);
                         set++;
                         break;
                     case DropdownConfigurationField d when kind == 5:
@@ -524,8 +532,7 @@ namespace RavenfieldVR.Net
                         {
                             break; // (the host's copy of the mod has more choices than this one)
                         }
-                        Keep(f, d.value.index, v => d.value.index = v);
-                        d.value.index = whole;
+                        Put(f, live?.dropdowns, d.value.index, whole, v => d.value.index = v);
                         set++;
                         break;
                 }
@@ -533,12 +540,29 @@ namespace RavenfieldVR.Net
             return set;
         }
 
-        private static void Keep<T>(SortableConfigurationField f, T own, Action<T> put)
+        /// <summary>The host's value into the definition and into what the mutator runs with, this PC's own kept the first time.</summary>
+        private static void Put<T>(SortableConfigurationField f, ConfigurationData.ValueCollection<T> live, T own, T told, Action<T> put)
         {
+            string id = f.id;
             if (!OwnSettings.ContainsKey(f))
             {
-                OwnSettings[f] = () => put(own);
+                bool had = live != null && live.Has(id);
+                T was = had ? live.Get(id) : default;
+                OwnSettings[f] = () =>
+                {
+                    put(own);
+                    if (had)
+                    {
+                        live.Set(id, was);
+                    }
+                    else
+                    {
+                        live?.Remove(id);
+                    }
+                };
             }
+            put(told);
+            live?.Set(id, told);
         }
 
         /// <summary>This PC's own rules from before the first shared match, given back when the session ends (null: none taken).</summary>

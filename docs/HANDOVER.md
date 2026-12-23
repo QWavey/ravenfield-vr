@@ -1,8 +1,8 @@
 # Handover
 
-## 2026-12-23 day: 1.20.19 (Tasks 489), run to weekly 85
+## 2026-12-23 day: 1.20.19 (Tasks 489), stopped at the user's word (he says when to continue)
 
-State in .claude/wul-ravenfield-*. Everything is in Tasks 489; commits local, not pushed. The swarm scripts are in .claude/swarm (untracked). To feel first: a one-handed burst (RecoilSpring), a ladder by hand, a button prompt ("Respawn" on the death screen), the hit cross, the squad button tapped at a soldier.
+PAUSED: resume at "Next, from its findings" at the end of Tasks 489, starting with a review of the day's changes. State in .claude/wul-ravenfield-*. 1.20.19 packaged, not installed; commits since 1.20.17 local, not pushed. The swarm scripts are in .claude/swarm (untracked). To feel first: a one-handed burst (RecoilSpring), a ladder by hand, a button prompt ("Respawn" on the death screen), the hit cross, the squad button tapped at a soldier.
 
 ## 2026-12-23 night: 1.20.18 (Tasks 488), stopped at the user's word at weekly 47
 
