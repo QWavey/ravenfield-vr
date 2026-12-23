@@ -158,6 +158,7 @@ namespace RavenfieldVR.Tests
             GunFeelTests(mod);
             ControllerGlyphTests(mod);
             ScriptPointerTests(mod);
+            ScriptedModeTests(mod);
             AkimboSizeTests(mod);
             PalmRoomTests(mod);
             AkimboPouchTests(mod);
@@ -657,6 +658,25 @@ namespace RavenfieldVR.Tests
             Check(T(0.041f, 0.275f, 0.2f, 0.058f, 0.275f, 0.168f), "Akimbo: the Berettas' two pistols are a pair");
             Check(!T(0.06f, 0.85f, 0.2f, 0.06f, 0.3f, 0.08f), "Akimbo: a rifle and its under-barrel launcher are not");
             Check(!T(0.04f, 0.22f, 0.14f, 0.07f, 0.9f, 0.25f), "Akimbo: a pistol and a rifle are not");
+        }
+
+        /// <summary>The place in a weapon script's list of fire modes (ScriptedModes): where it begins, and set right by what the gun does.</summary>
+        private static void ScriptedModeTests(System.Reflection.Assembly mod)
+        {
+            Type t = mod.GetType("RavenfieldVR.Weapons.ScriptedModes");
+            var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
+            System.Reflection.MethodInfo start = t?.GetMethod("Start", flags), agree = t?.GetMethod("Agree", flags);
+            Check(start != null && agree != null, "Scripted modes: Start and Agree found");
+            if (start == null || agree == null)
+            {
+                return;
+            }
+            var three = new[] { "AUTO", "BURST", "SEMI" };
+            var two = new[] { "SEMI", "AUTO" };
+            Check((int)start.Invoke(null, new object[] { three, true }) == 0 && (int)start.Invoke(null, new object[] { two, true }) == 1 && (int)start.Invoke(null, new object[] { two, false }) == 0,
+                  "Scripted modes: an automatic gun begins at AUTO, another at its first other mode");
+            Check((int)agree.Invoke(null, new object[] { three, 1, false }) == 1 && (int)agree.Invoke(null, new object[] { three, 2, false }) == 2, "Scripted modes: BURST and SEMI are told apart by the count");
+            Check((int)agree.Invoke(null, new object[] { three, 1, true }) == 0, "Scripted modes: a gun that is automatic is on AUTO, whatever was counted");
         }
 
         /// <summary>The laser's place on a panel as a screen's pixel, for scripts that read the mouse (ScriptPointer.Pixels).</summary>

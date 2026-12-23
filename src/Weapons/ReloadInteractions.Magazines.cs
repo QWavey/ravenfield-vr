@@ -1442,7 +1442,7 @@ namespace RavenfieldVR.Weapons
             {
                 WeaponRigData d = Data;
                 Vector3 magCentre = d.MagSeat.TransformPoint(d.MagBounds.center);
-                return d.IsPistol || Mathf.Abs(Vector3.Dot(magCentre - d.GripPoint, d.AimAxis)) < 0.05f;
+                return d.IsPistol || Mathf.Abs(Vector3.Dot(magCentre - d.GripPoint, d.AimAxis)) < 0.05f && !WeaponAnalyzer.OverGrip(d);
             }
         }
 

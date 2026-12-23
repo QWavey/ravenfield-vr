@@ -432,13 +432,17 @@ namespace RavenfieldVR.Weapons
                 d.Notes += $"magazine {OffBore(d.MagSeat.position) * 100f:0} cm off the bore at rest, left there ({d.Action}) ";
             }
             Vector3 eject = sampler.HasReload && !toggles ? sampler.FirstDir[mi] : Vector3.zero;
-            d.MagEjectAxis = eject.sqrMagnitude > 0.5f ? eject.normalized : -d.Up;
+            d.MagEjectAxis = eject.sqrMagnitude > 0.5f ? eject.normalized : -d.Up; // (put right below where the magazine sits on top)
             Guarded(d, "magazine's detached pieces", () => DetachedMagazinePieces(d, root, mag, sampler));
             Bounds mb = sampler.LocalBounds(mag, _detachedPieces);
             if (mb.size.sqrMagnitude > 1e-6f)
             {
                 d.MagBounds = mb;
                 MagAxisFromShape(d, mb, eject.sqrMagnitude > 0.5f, mag);
+                if (!(eject.sqrMagnitude > 0.5f) && Vector3.Dot(d.MagEjectAxis, d.Up) < 0f && OverGrip(d))
+                {
+                    d.MagEjectAxis = -d.MagEjectAxis; // (no reload to see it leave by, and it sits on top (a Bren's, a P90's): up, not down through the receiver)
+                }
             }
 
             if (sampler.HasReload)
@@ -2520,6 +2524,17 @@ namespace RavenfieldVR.Weapons
 
         private static readonly Regex DeepWellName = new Regex(@"vector|kriss", RegexOptions.IgnoreCase);
 
+        /// <summary>The seated magazine's middle (gun space).</summary>
+        private static Vector3 MagMiddle(WeaponRigData d) => d.MagSeat.TransformPoint(d.MagBounds.center);
+
+        /// <summary>
+        /// The magazine sits on top of the gun, over the hand (a Bren, a P90, a Lewis pan): it is in line with the grip as a pistol's is and yet not in
+        /// it, and was taken for one: no fresh magazine knocked it out, and its well was a grip's. (Clearly over the barrel, not only over the hand's
+        /// middle: an MP9's, in its grip, is measured 8 cm over that and 2 over the bore; checked on the sandbox's 268 guns.)
+        /// </summary>
+        internal static bool OverGrip(WeaponRigData d) =>
+            Vector3.Dot(MagMiddle(d) - d.GripPoint, d.Up) > 0.04f && Vector3.Dot(MagMiddle(d) - d.MuzzlePoint, d.Up) > 0.035f;
+
         /// <summary>
         /// A fresh magazine can knock the seated one out unless the well swallows it: pistols and magazine-in-grip
         /// designs (the magazine top sits at the grip), and KRISS Vector-style long wells. Per-weapon overrides win.
@@ -2535,7 +2550,7 @@ namespace RavenfieldVR.Weapons
             // Only a grip the weapon's own hand measured can say the magazine is in it: an estimated grip on a long rifle can
             // land on the magazine well and wrongly made M4s "not kickable".
             bool gripMeasured = d.HandsMethod != "estimated";
-            bool inGrip = gripMeasured && Mathf.Abs(Vector3.Dot(magCentre - d.GripPoint, d.AimAxis)) < 0.05f;
+            bool inGrip = gripMeasured && Mathf.Abs(Vector3.Dot(magCentre - d.GripPoint, d.AimAxis)) < 0.05f && !OverGrip(d);
             // A handgun by its slot. A rifle whose support hand holds the magazine well is marked "pistol" (no handguard to
             // steer by), but its magazine still hangs out of the well in front of the grip.
             // (Slot 1 only while the analysis still calls it a handgun: a rifle in the secondary slot held two-handed, made a long gun by

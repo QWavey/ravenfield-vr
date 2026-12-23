@@ -390,15 +390,30 @@ namespace RavenfieldVR.Weapons
             {
                 return true;
             }
-            if (d.Action != ActionType.SingleShot || w == null || w.configuration == null || w.configuration.ammo > 1
-                || Mathf.Abs(d.LengthFromGrip) <= 0.4f)
+            if (w == null || w.configuration == null || Mathf.Abs(d.LengthFromGrip) <= 0.4f)
             {
                 return false;
             }
             GameObject prefab = w.configuration.projectilePrefab;
             Projectile p = prefab != null ? prefab.GetComponent<Projectile>() : null;
-            return p == null || p is ExplodingProjectile || p is GrenadeProjectile || LauncherName.IsMatch(w.name);
+            if (w.configuration.ammo > 1)
+            {
+                // One of several grenades (a drum launcher): held and kicked as a rifle. By its grenades, or by exploding rounds and its name:
+                // a rifle of explosive bullets is a rifle.
+                return !d.IsMachineGun && !d.Handgun && w.configuration.ammo <= 12 && (p is GrenadeProjectile || p is ExplodingProjectile && LauncherName.IsMatch(w.name));
+            }
+            if (d.Action == ActionType.BreakOpen)
+            {
+                return p is ExplodingProjectile || p is GrenadeProjectile; // (a grenade launcher that breaks open: a rifle too until now; a single-barrelled shotgun is none)
+            }
+            return d.Action == ActionType.SingleShot && (p == null || p is ExplodingProjectile || p is GrenadeProjectile || LauncherName.IsMatch(w.name));
         }
+
+        /// <summary>A gun that throws shot, for one with no figures of its own: a box-fed one too (more than two pellets a round; two are a double-barrelled rifle's or a volley gun's).</summary>
+        internal static bool Shotgun(WeaponRigData d, Weapon w) =>
+            d.Action == ActionType.ShellFed || d.Action == ActionType.BreakOpen
+            || w != null && w.configuration != null && (d.Action == ActionType.Manual && w.configuration.projectilesPerShot > 1
+                                                        || d.Action == ActionType.SelfLoading && w.configuration.projectilesPerShot > 2);
 
         /// <summary>Parts a sight mode moves (a flip magnifier), kept where the selected mode puts them, aimed or not.</summary>
         private Transform[] _sightParts;
@@ -1094,7 +1109,7 @@ namespace RavenfieldVR.Weapons
             {
                 omega = 12f; lever = 0.6f; // launchers
             }
-            else if (d.Action == ActionType.ShellFed || d.Action == ActionType.BreakOpen || d.Action == ActionType.Manual && w.configuration.projectilesPerShot > 1)
+            else if (Shotgun(d, w))
             {
                 omega = 18f; lever = 0.4f; // shotguns
             }
@@ -1174,7 +1189,7 @@ namespace RavenfieldVR.Weapons
             {
                 oneHandRecoil = 1.6f; sag = 8f; follow = 8f; // launchers
             }
-            else if (d.Action == ActionType.ShellFed || d.Action == ActionType.BreakOpen || d.Action == ActionType.Manual && w.configuration.projectilesPerShot > 1)
+            else if (Shotgun(d, w))
             {
                 oneHandRecoil = 2.2f; sag = 6f; follow = 12f; // shotguns
             }
@@ -1228,8 +1243,7 @@ namespace RavenfieldVR.Weapons
             }
             else
             {
-                bool shotgun = d.Action == ActionType.ShellFed || d.Action == ActionType.BreakOpen
-                               || d.Action == ActionType.Manual && w != null && w.configuration != null && w.configuration.projectilesPerShot > 1;
+                bool shotgun = Shotgun(d, w);
                 if (d.IsPistol)
                 {
                     mass = GunPhysics.PistolMass;
@@ -2194,7 +2208,8 @@ namespace RavenfieldVR.Weapons
                 float power = Mathf.Clamp(p.configuration.damage * pellets / 60f, 0.25f, 3.5f);
                 round = power * Mathf.Clamp(Mathf.Sqrt(Mathf.Max(p.configuration.speed, 1f) / 500f), 0.6f, 1.5f);
             }
-            bool shotgun = c.projectilesPerShot > 1 && (d.Action == ActionType.ShellFed || d.Action == ActionType.BreakOpen || d.Action == ActionType.Manual);
+            bool shotgun = c.projectilesPerShot > 1 && (d.Action == ActionType.ShellFed || d.Action == ActionType.BreakOpen || d.Action == ActionType.Manual)
+                           || c.projectilesPerShot > 2 && d.Action == ActionType.SelfLoading;
             bool boltRifle = d.CyclesByHand && !shotgun && kind == WeaponClass.Rifle;
             float floor;
             switch (kind)

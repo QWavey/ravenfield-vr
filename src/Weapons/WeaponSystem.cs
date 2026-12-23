@@ -167,6 +167,8 @@ namespace RavenfieldVR.Weapons
             }
             RegripPassedWeapon();
             HandLoading.Update(this); // (a magazine's trigger before the gun's: the gun hand's own is never taken)
+            ScriptedModes.Update(this);
+            FeelCharge();
 
             if (Held != null)
             {
@@ -966,6 +968,28 @@ namespace RavenfieldVR.Weapons
         }
 
 
+        private int _chargeStep;
+
+        /// <summary>
+        /// A weapon that is drawn before it shoots (a bow, a charged gun: the game's useChargeTime): felt in the hand as it comes, a tick each
+        /// quarter, and firmly once it is ready. Its own sound was all there was, and on a silent bow nothing said it could be let go.
+        /// </summary>
+        private void FeelCharge()
+        {
+            Weapon w = Held?.ActiveWeapon;
+            if (w == null || w.configuration == null || !w.configuration.useChargeTime || !w.holdingFire)
+            {
+                _chargeStep = 0;
+                return;
+            }
+            int step = w.IsCharged() ? 4 : Mathf.Clamp(Mathf.FloorToInt(w.chargeAction.Ratio() * 4f), 0, 3);
+            if (step > _chargeStep)
+            {
+                Rig.Dominant.HapticTell(step == 4 ? 0.04f : 0.01f, step == 4 ? 220f : 120f + 20f * step, step == 4 ? 0.7f : 0.12f + 0.08f * step);
+            }
+            _chargeStep = step;
+        }
+
         /// <summary>The support hand's trigger fired the launcher last frame (for the dry-fire click's edge).</summary>
         private bool _supportFireLast;
 
@@ -1044,6 +1068,7 @@ namespace RavenfieldVR.Weapons
             ScriptKey scripted = ScriptKeys.Find(weapon, ScriptKeyPurpose.FireMode);
             if (scripted != null)
             {
+                ScriptedModes.Tapped(weapon); // (before the script has it: the mode it is in now)
                 ScriptKeys.Tap(scripted.Key, scripted.Script);
                 Rig.Dominant.Haptic(0.02f, 200f, 0.5f);
                 return true;

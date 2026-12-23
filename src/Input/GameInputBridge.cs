@@ -413,6 +413,7 @@ namespace RavenfieldVR.Input
             ScriptKey script = ScriptKeys.Find(weapon, ScriptKeyPurpose.FireMode);
             if (script != null)
             {
+                Weapons.ScriptedModes.Tapped(weapon);
                 ScriptKeys.Tap(script.Key, script.Script); // the script's two-mode toggle once more
             }
             else if (weapon.HasAnySubWeapons())
