@@ -187,6 +187,8 @@ namespace RavenfieldVR.Rig
         }
 
 
+        private static float _nextTap;
+
         /// <summary>The seat's own gun fired by the player (a helicopter's rockets, a tank's cannon): a thump by its kick in the hands.</summary>
         internal static void OnSeatShot(Weapon w)
         {
@@ -196,6 +198,16 @@ namespace RavenfieldVR.Rig
                 return;
             }
             // (By its time between shots: a cannon or a rocket pod thumps, a chain gun taps, and never two in one.)
+            // (On a Touch controller a tap is never shorter than 45 ms: a gun of 900 rounds a minute was one long buzz. Ten a second at most there.)
+            const float touchGap = 0.1f;
+            if (w.configuration.cooldown < touchGap && (Input.VRInput.HandIsTouch(rig.Dominant.Side) || Input.VRInput.HandIsTouch(rig.Off.Side)))
+            {
+                if (Time.unscaledTime < _nextTap)
+                {
+                    return;
+                }
+                _nextTap = Time.unscaledTime + touchGap;
+            }
             float heavy = Mathf.InverseLerp(0.08f, 1.5f, w.configuration.cooldown);
             Rumble(rig, Mathf.Lerp(0.02f, 0.14f, heavy), Mathf.Lerp(150f, 60f, heavy), Mathf.Lerp(0.35f, 0.9f, heavy));
         }

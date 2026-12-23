@@ -38,9 +38,8 @@ namespace RavenfieldVR.Weapons
         public bool TwoHanded { get; private set; }
         private float _twoHandBlend;
 
-        // Recoil spring (gun-frame offsets).
-        private Vector3 _recoilPos, _recoilPosVel;
-        private Vector2 _recoilRot, _recoilRotVel;
+        /// <summary>The kick's springs (in the bore's frame).</summary>
+        private readonly RecoilSpring _recoil = new RecoilSpring();
 
         // Handling by weapon class: how much harder it kicks in one hand, how far it sags and how slowly it follows
         // the wrist when nothing supports the front.
@@ -1246,7 +1245,9 @@ namespace RavenfieldVR.Weapons
         }
 
         /// <summary>How quick this gun is back from a shot (GunPhysics.Return), how hard it strikes and how stiff its slide is: 1 for one with no figures.</summary>
-        private float ReturnShare => _specKnown && _weaponClass != WeaponClass.Launcher ? GunPhysics.Return(_spec.Loaded, Rig.Data.Handgun) : 1f;
+        private float ReturnShare => ReturnOf(Rig.Data, _weaponClass);
+        internal static float ReturnOf(WeaponRigData d, WeaponClass c) =>
+            c != WeaponClass.Launcher && GunPhysics.TryGet(d.Key, out GunSpec s) ? GunPhysics.Return(s.Loaded, d.Handgun) : 1f;
         internal float BlowShare => _specKnown ? GunPhysics.Blow(_spec.Loaded * WeightShare()) : Rig.Data.Handgun ? 0.6f : Rig.Data.IsMachineGun ? 1.4f : 1f;
         internal float DrawShare => _specKnown ? GunPhysics.Draw(_spec.Impulse, Rig.Data.Handgun) : 1f;
 
@@ -2055,21 +2056,9 @@ namespace RavenfieldVR.Weapons
                 kick *= Mathf.Pow(WeightShare(), -0.4f); // (the last rounds of a belt from a lighter gun: as GunPhysics.Kick's weight)
             }
             float random = Mathf.Clamp(c.randomKick, 0f, 5f);
-            // Critically damped spring peak = v0 / (omega * e), omega ~ 12 (StepRecoil): ~0.9 m/s per kick unit gives ~2.7 cm
-            // back, ~180 deg/s per kick unit ~5.4 degrees of muzzle climb per shot, before the hand factors (a rifle in two
-            // hands about 3.5 degrees and 2 cm, in one hand about 9; a pistol in one hand about 10). The stiffer spring and
-            // smaller impulses before made it a 1-degree flick hardly anyone saw in the headset (Tasks 238). A pistol's kick is
-            // more flip than push, a heavy rifle's more push than flip.
-            _recoilPosVel += new Vector3(0f, 0.1f * kick, -0.9f * kick * Mathf.Max(0.3f, 2f - climbShare)) * strength;
-            // A suppressor's weight out at the muzzle holds its flip down a little (c.loud off: the game's suppressed guns).
-            // (Where the gun's own figures are known, its suppressor's weight is in its climb already: GunPhysics.Climb.)
-            float muzzleWeight = c.loud || GunPhysics.TryGet(fd.Key, out GunSpec shotSpec) && shotSpec.Device == MuzzleDevice.Suppressor ? 1f : SuppressedClimb;
-            _recoilRotVel += new Vector2(-(180f * kick * climbShare * muzzleWeight + Random.Range(0f, 40f * random)), Random.Range(-25f, 25f) * random) * strength;
-            PeakShotImpulse = Mathf.Max(PeakShotImpulse, 180f * kick * climbShare * muzzleWeight * strength);
-            _burstClimb = AddBurstClimb(_burstClimb, kick * climbShare * muzzleWeight * strength, Random.Range(-1f, 1f) * random * strength);
-            // A little twist about the bore with each shot (H3VR's rotation kicks have roll too): a pistol in one hand most, held in
-            // two hands or a shoulder much less.
-            _recoilRollVel += Random.Range(-1f, 1f) * RollKick * kick * strength * (Supported || Shouldered ? 0.4f : 1f);
+            float muzzleWeight = MuzzleWeight(c, fd);
+            // (A twist about the bore with each shot, H3VR's rotation kicks have roll too: in one hand most, held in two hands or a shoulder much less.)
+            PeakShotImpulse = Mathf.Max(PeakShotImpulse, _recoil.Shot(kick, climbShare, muzzleWeight, strength, random, Supported || Shouldered ? 0.4f : 1f));
 
             // (Softer with the kick taken: braced or rested, the hand's thump was as full as ever while the gun moved less; scout.)
             float amp = Mathf.Clamp01((0.35f + kick * 0.15f) * Mathf.Clamp(strength / Mathf.Max(0.01f, VRConfig.RecoilStrength.Value), 0.5f, 1f));
@@ -2248,8 +2237,7 @@ namespace RavenfieldVR.Weapons
             float mass = _specKnown && _spec.Loaded > 0f ? Mathf.Clamp(Mathf.Pow(GunPhysics.RifleMass / (_spec.Loaded * WeightShare()), 0.45f), 0.5f, 1.5f)
                 : Rig.Data.Handgun ? 1.3f : Rig.Data.IsMachineGun ? 0.6f : 1f;
             Vector3 local = Runtime.RigidPose.Conjugate(GripWorld.rotation) * velocityWorld;
-            _recoilPosVel += Vector3.ClampMagnitude(local * mass, 0.5f);
-            _recoilRotVel.x += dip * mass;
+            _recoil.Nudge(Vector3.ClampMagnitude(local * mass, 0.5f), dip * mass);
         }
 
         /// <summary>Self-test: the furthest the gun was moved off the hand (metres) since <see cref="ResetKick"/>.</summary>
@@ -2351,50 +2339,6 @@ namespace RavenfieldVR.Weapons
         }
 
         /// <summary>
-        /// The recoil spring's stiffness (critically damped) by how the gun is held: 90 one-handed long gun, 150 one hand otherwise (as
-        /// before), 210 with the second hand on it, 200 shouldered in one hand and 260 with both, 320 laid on something solid. Higher settles sooner.
-        /// </summary>
-        internal static float RecoveryStiffness(bool oneHandLong, bool supported, bool shouldered, bool rested)
-        {
-            if (rested)
-            {
-                return 320f;
-            }
-            if (shouldered)
-            {
-                return supported ? 260f : 200f;
-            }
-            if (supported)
-            {
-                return 210f;
-            }
-            return oneHandLong ? 90f : 150f;
-        }
-
-        /// <summary>
-        /// What a burst leaves of the climb (degrees: x up as the kick, negative; y aside): each shot's kick is back in a quarter second,
-        /// but a little of it stays and adds up over quick shots, as hands that cannot quite bring it back (H3VR's full auto walks up).
-        /// It bleeds off at a fifth of the kick's own recovery rate: held well (both hands, the shoulder, rested) a burst stays
-        /// on target, a long gun in one hand climbs off it.
-        /// </summary>
-        private Vector2 _burstClimb;
-
-        /// <summary>How quickly (1/s) the burst's climb bleeds off at a recoil spring's stiffness: 1.5/s one-handed long gun, 5.3/s rested.</summary>
-        internal static float BurstRecovery(float stiffness) => stiffness / 60f;
-
-        /// <summary>The burst's climb after one more shot of kick <paramref name="climb"/> and sideways <paramref name="aside"/> (-1..1 times the gun's random kick): up to <see cref="BurstClimbMax"/> degrees, each shot adding less near it.</summary>
-        internal static Vector2 AddBurstClimb(Vector2 burst, float climb, float aside)
-        {
-            float room = Mathf.Clamp01(1f + burst.x / BurstClimbMax); // (burst.x is negative: up)
-            burst.x = Mathf.Max(burst.x - BurstClimbPerKick * climb * room, -BurstClimbMax);
-            burst.y = Mathf.Clamp(burst.y + 0.25f * aside * room, -BurstClimbMax * 0.4f, BurstClimbMax * 0.4f);
-            return burst;
-        }
-
-        /// <summary>Degrees of lasting climb per unit of kick (a rifle in two hands about 0.4 a shot), and the most a burst climbs.</summary>
-        internal const float BurstClimbPerKick = 0.7f, BurstClimbMax = 9f;
-
-        /// <summary>
         /// How far apart the hands hold a supported long gun (m, grip to support palm): 0 for a pistol or one hand. The further, the
         /// longer the lever the support hand steadies it with (H3VR and real rifles: a hand out on the handguard against one at the
         /// magazine well).
@@ -2432,32 +2376,9 @@ namespace RavenfieldVR.Weapons
         /// <summary>A suppressed gun's climb against the same gun's unsuppressed (the weight at its muzzle).</summary>
         internal const float SuppressedClimb = 0.85f;
 
-        /// <summary>How many steps a recoil spring takes over <paramref name="dt"/>: 8 ms each at most (8 steps at most, the frame's 50 ms cap).</summary>
-        internal static int SpringSteps(float dt) => Mathf.Clamp(Mathf.CeilToInt(dt / 0.008f), 1, 8);
-
-        /// <summary>
-        /// One critically damped spring (stiffness <paramref name="k"/>) over <paramref name="dt"/>, stepped as StepRecoil steps the
-        /// kick's: for the offline checks that it settles and does not grow in a long frame.
-        /// </summary>
-        internal static void SpringStep(ref float x, ref float v, float k, float dt)
-        {
-            int steps = SpringSteps(dt);
-            float h = dt / steps, c = 2f * Mathf.Sqrt(k);
-            for (int i = 0; i < steps; i++)
-            {
-                v += (-k * x - c * v) * h;
-                x += v * h;
-            }
-        }
-
-        /// <summary>The furthest (m) the kick pushes the gun off the hand, however long the burst.</summary>
-        internal const float RecoilPushMax = 0.06f;
-
-        /// <summary>The kick's twist about the bore (degrees) and its speed: a spring of its own, as stiff as the climb's.</summary>
-        private float _recoilRoll, _recoilRollVel;
-
-        /// <summary>The twist's speed (deg/s) per unit of kick at most, either way: about 1.5 degrees on a pistol in one hand.</summary>
-        internal const float RollKick = 50f;
+        /// <summary>How much of a shot's climb its muzzle's weight leaves: a suppressor of no known gun holds it down a little (c.loud off: the game's suppressed guns; a known one's is in GunPhysics.Climb).</summary>
+        internal static float MuzzleWeight(Weapon.Configuration c, WeaponRigData fired) =>
+            c.loud || GunPhysics.TryGet(fired.Key, out GunSpec s) && s.Device == MuzzleDevice.Suppressor ? 1f : SuppressedClimb;
 
         /// <summary>Where the drawn grip was last frame against the hand (m), for <see cref="WatchOffHand"/>.</summary>
         private Vector3 _lastGripOff;
@@ -2502,52 +2423,20 @@ namespace RavenfieldVR.Weapons
         {
             // Critically damped springs: snappy kick, quick settle. A long gun in one hand comes back down more slowly (and
             // climbs more: the kick is stronger one-handed, see _oneHandRecoil).
-            // The stiffness by how it is held (RecoveryStiffness): the kick stays in view long enough to be seen and felt, and comes back in about
-            // a quarter second.
-            // Recovery by how it is held (H3VR's grip-state recovery: none, foregrip, two hands; docs/research/h3vr-gun-feel.md): one
-            // hand on a long gun slowest, a pistol in one hand as before, a second hand on it quicker, a stock in the shoulder quicker
-            // still, laid on something solid quickest. The push back settles a little before the muzzle's climb (the hands take it).
-            bool oneHandLong = VRConfig.WeaponWeight.Value && !Rig.Data.Handgun && !Supported && !Shouldered;
-            float stiffness = RecoveryStiffness(oneHandLong, Supported, Shouldered, _recoilRested) * ReturnShare;
+            // The stiffness by how it is held: the kick stays in view long enough to be seen and felt, and comes back in about a quarter second
+            // (H3VR's grip-state recovery: none, foregrip, two hands; docs/research/h3vr-gun-feel.md): one hand on a long gun slowest, a pistol
+            // in one hand, a second hand on it quicker, a stock in the shoulder quicker still, laid on something solid quickest.
+            float stiffness = RecoilSpring.Stiffness(VRConfig.WeaponWeight.Value && !Rig.Data.Handgun && !Supported && !Shouldered, Supported, Shouldered, _recoilRested) * ReturnShare;
             if (Supported && !Rig.Data.Handgun)
             {
                 stiffness *= 2f - SpreadKick(HandSpread()); // hands far apart bring it back quicker too
             }
-            float posStiffness = stiffness * 1.25f;
-            // In steps of 8 ms at most (SpringStep): the stiffer springs (up to 400) in one 50 ms step of a hitch grew instead of
-            // settling (review, 2026-11-28; the old 150 just stayed stable). Each axis on its own, critically damped.
-            SpringStep(ref _recoilPos.x, ref _recoilPosVel.x, posStiffness, dt);
-            SpringStep(ref _recoilPos.y, ref _recoilPosVel.y, posStiffness, dt);
-            SpringStep(ref _recoilPos.z, ref _recoilPosVel.z, posStiffness, dt);
-            SpringStep(ref _recoilRot.x, ref _recoilRotVel.x, stiffness, dt);
-            SpringStep(ref _recoilRot.y, ref _recoilRotVel.y, stiffness, dt);
-            SpringStep(ref _recoilRoll, ref _recoilRollVel, stiffness, dt);
-            if (Mathf.Abs(_recoilRoll) > 8f)
-            {
-                _recoilRoll = Mathf.Sign(_recoilRoll) * 8f;
-                _recoilRollVel = Mathf.Sign(_recoilRoll) == Mathf.Sign(_recoilRollVel) ? 0f : _recoilRollVel; // (the way out spent, as the climb's)
-            }
-            _burstClimb *= Mathf.Exp(-BurstRecovery(stiffness) * dt);
-            if (_recoilRested && _recoilRot.sqrMagnitude < 0.01f && _recoilRotVel.sqrMagnitude < 1f && _recoilPos.sqrMagnitude < 1e-6f)
+            _recoil.Step(stiffness, dt);
+            if (_recoilRested && _recoil.Still)
             {
                 _recoilRested = false; // settled: what nudges it next (a rack, a magazine) settles as the hold is now
             }
-            // At the limits the way out is spent too: left in, a big kick sat pinned there about a tenth of a second until it had bled off,
-            // and came back from a flat top rather than a curve (motion scout, 2026-11-04).
-            // (6 cm at most: one-handed long bursts piled up to 12 and the gun stood 14 cm off the hand, the apc45 in the log of 2026-12-01.)
-            if (_recoilPos.sqrMagnitude > RecoilPushMax * RecoilPushMax)
-            {
-                Vector3 way = _recoilPos.normalized;
-                _recoilPos = way * RecoilPushMax;
-                _recoilPosVel -= way * Mathf.Max(0f, Vector3.Dot(_recoilPosVel, way));
-            }
-            if (_recoilRot.sqrMagnitude > 25f * 25f)
-            {
-                Vector2 way = _recoilRot.normalized;
-                _recoilRot = way * 25f;
-                _recoilRotVel -= way * Mathf.Max(0f, Vector2.Dot(_recoilRotVel, way));
-            }
-            float climbNow = Mathf.Abs(_recoilRot.x);
+            float climbNow = _recoil.Flip;
             if (climbNow > PeakKick)
             {
                 _peakAt = Time.unscaledTime;
@@ -2558,8 +2447,8 @@ namespace RavenfieldVR.Weapons
                 SettleSeconds = Time.unscaledTime - _peakAt; // back within a tenth of its climb
             }
             PeakKick = Mathf.Max(PeakKick, climbNow);
-            PeakBack = Mathf.Max(PeakBack, -_recoilPos.z);
-            PeakShift = Mathf.Max(PeakShift, _recoilPos.magnitude);
+            PeakBack = Mathf.Max(PeakBack, -_recoil.Push.z);
+            PeakShift = Mathf.Max(PeakShift, _recoil.Push.magnitude);
         }
 
         /// <summary>Self-test: the largest muzzle climb (degrees) and push back (metres) since <see cref="ResetKick"/>.</summary>
@@ -2569,7 +2458,7 @@ namespace RavenfieldVR.Weapons
         {
             PeakKick = PeakBack = PeakShotImpulse = PeakShift = 0f;
             SettleSeconds = -1f;
-            _burstClimb = Vector2.zero; // (each measured shot on its own: a burst's lasting climb is not carried into the next)
+            _recoil.ClearBurst(); // (each measured shot on its own: a burst's lasting climb is not carried into the next)
         }
 
         /// <summary>Self-test: seconds from the climb's peak back to a tenth of it since <see cref="ResetKick"/> (-1: not back yet). How quickly the hold brings it back.</summary>
@@ -2738,14 +2627,13 @@ namespace RavenfieldVR.Weapons
 
             // Recoil rotates the gun about its grip and pushes it back along the barrel: in the bore's frame (the palm's
             // frame is the same unless a sandbox pose turned the hand on the gun; then the kick followed the fingers).
-            Vector2 kicked = Vector2.ClampMagnitude(_recoilRot + _burstClimb, 25f); // (the kick's own 25 degrees for the sum too: with a burst on top it reached 34; settings scout)
-            Quaternion recoil = Quaternion.Euler(kicked.x, kicked.y, _recoilRoll);
+            Quaternion recoil = _recoil.Turn(out Vector2 kicked);
             Quaternion boreInGun = Quaternion.LookRotation(d.AimAxis, d.Up);
             Quaternion boreFrame = gunRot * boreInGun * recoil;
             Quaternion unkicked = gunRot;
             gunRot = boreFrame * Runtime.RigidPose.Conjugate(boreInGun);
             Quaternion aimFrame = gunRot * gripInGun.rotation;
-            _recoilWorld = boreFrame * _recoilPos;
+            _recoilWorld = boreFrame * _recoil.Push;
             if (_stockButt.HasValue && kicked.sqrMagnitude > 1e-4f && Shouldered)
             {
                 // In the shoulder the gun climbs about the stock's butt, not the grip (H3VR's shouldered rifle): the butt stays in the

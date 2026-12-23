@@ -665,8 +665,9 @@ namespace RavenfieldVR.Tests
         {
             Type held = mod.GetType("RavenfieldVR.Weapons.HeldWeapon");
             var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
-            System.Reflection.MethodInfo k = held?.GetMethod("RecoveryStiffness", flags), lift = held?.GetMethod("LiftDrive", flags);
-            Check(k != null && lift != null, "Gun feel: RecoveryStiffness and LiftDrive found");
+            Type recoil = mod.GetType("RavenfieldVR.Weapons.RecoilSpring");
+            System.Reflection.MethodInfo k = recoil?.GetMethod("Stiffness", flags), lift = held?.GetMethod("LiftDrive", flags);
+            Check(k != null && lift != null, "Gun feel: Stiffness and LiftDrive found");
             if (k == null || lift == null)
             {
                 return;
@@ -683,7 +684,7 @@ namespace RavenfieldVR.Tests
             Check(up.x == 1f && up.z == 3f && down.x == 1f && down.z == 3f, "Gun feel: sideways and forward unchanged");
 
             // A burst's lasting climb: it adds up over quick shots toward its cap, never past it, and comes off quicker held better.
-            System.Reflection.MethodInfo add = held.GetMethod("AddBurstClimb", flags), rec = held.GetMethod("BurstRecovery", flags);
+            System.Reflection.MethodInfo add = recoil.GetMethod("AddBurstClimb", flags), rec = recoil.GetMethod("BurstRecovery", flags);
             Check(add != null && rec != null, "Gun feel: AddBurstClimb and BurstRecovery found");
             if (add == null || rec == null)
             {
@@ -701,8 +702,8 @@ namespace RavenfieldVR.Tests
 
             // The recoil spring, as StepRecoil steps it: at every stiffness of the grip states, in 11 ms frames and in 50 ms hitches, a kick
             // settles (to under 2% of its peak in a second) and never grows; a stiffer hold settles sooner.
-            System.Reflection.MethodInfo spring = held.GetMethod("SpringStep", flags);
-            Check(spring != null, "Gun feel: SpringStep found");
+            System.Reflection.MethodInfo spring = recoil.GetMethod("Spring", flags);
+            Check(spring != null, "Gun feel: Spring found");
             if (spring != null)
             {
                 float Settle(float k, float frame)
@@ -710,10 +711,10 @@ namespace RavenfieldVR.Tests
                     float x = 0f, v = -100f, peak = 0f; // a kick of 100 deg/s
                     for (float t = 0f; t < 1f; t += frame)
                     {
-                        object[] a = { x, v, k, frame };
+                        object[] a = { new UnityEngine.Vector3(x, 0f, 0f), new UnityEngine.Vector3(v, 0f, 0f), k, 25f, frame };
                         spring.Invoke(null, a);
-                        x = (float)a[0];
-                        v = (float)a[1];
+                        x = ((UnityEngine.Vector3)a[0]).x;
+                        v = ((UnityEngine.Vector3)a[1]).x;
                         peak = Math.Max(peak, Math.Abs(x));
                         if (float.IsNaN(x) || Math.Abs(x) > 100f)
                         {
@@ -729,6 +730,43 @@ namespace RavenfieldVR.Tests
                 }
                 Check(all, "Gun feel: the recoil spring settles at every grip state, in 11 ms frames and 50 ms hitches alike");
                 Check(Settle(320f, 1f / 90f) < Settle(90f, 1f / 90f), "Gun feel: a stiffer hold settles sooner");
+
+                // A burst of ten at 700 a minute: how high it stands at the end and how far the last shots still move the gun.
+                void Burst(float k, float kick, float limit, out float top, out float moves)
+                {
+                    UnityEngine.Vector3 x = default, v = default;
+                    float next = 0f, high = 0f, low = float.MaxValue;
+                    top = moves = 0f;
+                    int shots = 0;
+                    for (float t = 0f; shots < 11; t += 1f / 90f)
+                    {
+                        if (t >= next)
+                        {
+                            if (shots >= 8)
+                            {
+                                moves = Math.Max(moves, high - low);
+                            }
+                            high = 0f;
+                            low = float.MaxValue;
+                            v.x -= kick;
+                            shots++;
+                            next += 60f / 700f;
+                        }
+                        object[] a = { x, v, k, limit, 1f / 90f };
+                        spring.Invoke(null, a);
+                        x = (UnityEngine.Vector3)a[0];
+                        v = (UnityEngine.Vector3)a[1];
+                        high = Math.Max(high, -x.x);
+                        low = Math.Min(low, -x.x);
+                        top = Math.Max(top, -x.x);
+                    }
+                }
+                Burst(90f, 195f, 25f, out float oneHandTop, out float oneHandMoves); // an M4 in one hand
+                Burst(210f, 100f, 25f, out float twoTop, out float twoMoves); // and in two
+                Check(oneHandTop < 24f && oneHandMoves > 1.5f, "Gun feel: a burst in one hand never stands pinned, each shot still moves the gun (" + oneHandTop + ", " + oneHandMoves + ")");
+                Check(twoTop < 8f && twoMoves > 1f && twoTop < oneHandTop * 0.6f, "Gun feel: held in two hands the burst stays low (" + twoTop + ", " + twoMoves + ")");
+                Burst(112f, 1.05f, 0.06f, out float pushed, out float pushMoves);
+                Check(pushed < 0.058f && pushMoves > 0.004f, "Gun feel: nor is it pinned at the furthest push (" + pushed + ", " + pushMoves + ")");
             }
 
             System.Reflection.MethodInfo tire = held.GetMethod("StepFatigue", flags);

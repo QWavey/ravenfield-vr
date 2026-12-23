@@ -621,7 +621,9 @@ namespace RavenfieldVR.Weapons
                         continue;
                     }
                     prop.FollowHand();
-                    if (!h.GrabHeld && h.Tracked && !StowAtPouch(h, prop)) // (out of view: the hand keeps it as the gun's grip does, a tracking gap is no let-go)
+                    // (Out of view: the hand keeps it as the gun's grip does, a tracking gap is no let-go. A controller gone for good lets go after
+                    // three seconds: its magazine hung in the air.)
+                    if (!h.GrabHeld && (h.Tracked ? !StowAtPouch(h, prop) : Time.unscaledTime - h.LastTrackedAt > 3f))
                     {
                         prop.Drop(h.ThrowVelocity(), h.AngularVelocity);
                     }

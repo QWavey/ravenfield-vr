@@ -20,7 +20,12 @@ $BepInExCore = Join-Path $Root 'tools/bepinex/pkg/BepInEx/core'
 # when all are done. The multiplayer's timing checks (net-tests.ps1) run after them on their own: a busy PC is a slow link to them.
 $logs = Join-Path $out 'logs'
 New-Item -ItemType Directory -Force $logs | Out-Null
-$python = (Get-Command python).Source
+# The first Python that has what the picture and geometry checks need: a newer one put before it on the PATH had neither, and seven checks
+# failed with nothing wrong (2026-12-23). With none, the first there is: those checks then say what is missing.
+$pythons = @((Get-Command python -All -ErrorAction SilentlyContinue).Source) + @(Get-ChildItem "$env:LOCALAPPDATA\Programs\Python\Python3*\python.exe" -ErrorAction SilentlyContinue | ForEach-Object FullName) |
+    Where-Object { $_ -and $_ -notmatch 'WindowsApps' } | Select-Object -Unique
+$python = $pythons | Where-Object { (Start-Process -FilePath $_ -ArgumentList '-I', '-c', '"import numpy, PIL"' -NoNewWindow -Wait -PassThru -RedirectStandardError (Join-Path $out 'python.err')).ExitCode -eq 0 } | Select-Object -First 1
+if (-not $python) { $python = @($pythons)[0] }
 $jobs = New-Object System.Collections.ArrayList
 # $Last: only the last line is said when it passes. $Zero: passes when its last line starts with "0 " (the export checks, which end
 # with a count), its other lines but those matching $Known said when it does not.

@@ -27,8 +27,7 @@ namespace RavenfieldVR.Weapons
         /// <summary>Its class (pistol, rifle, launcher...), as the gun hand would read it: its grip and its kick.</summary>
         private readonly WeaponClass _class;
         private bool _firing;
-        private Vector3 _kickPos, _kickPosVel;
-        private Vector2 _kickRot, _kickRotVel;
+        private readonly RecoilSpring _recoil = new RecoilSpring();
         private float _reloadDoneAt = -1f;
         private int _reloadRounds;
 
@@ -634,8 +633,9 @@ namespace RavenfieldVR.Weapons
             float kick = HeldWeapon.ShotKick(c, Rig.Data, _class, out float climbShare);
             // Held in one hand: the gun hand's factor for its class held in one (it was 1.6 for every long gun, an SMG kicking 78% over the gun hand's).
             float strength = VRConfig.RecoilStrength.Value * (Rig.Data.Handgun ? _oneHandRecoil : _oneHandRecoil * (1f - VRConfig.TwoHandRecoilReduction.Value));
-            _kickPosVel += new Vector3(0f, 0.1f * kick, -0.9f * kick * Mathf.Max(0.3f, 2f - climbShare)) * strength;
-            _kickRotVel += new Vector2(-(180f * kick * climbShare), Random.Range(-25f, 25f)) * strength;
+            // (A softer spring goes further for the same blow: the blow less, so only the way back is slower; as the gun hand's.)
+            strength *= Mathf.Sqrt(HeldWeapon.ReturnOf(Rig.Data, _class));
+            _recoil.Shot(kick, climbShare, HeldWeapon.MuzzleWeight(c, Rig.Data), strength, Mathf.Clamp(c.randomKick, 0f, 5f), 1f);
             bool launcher = _class == WeaponClass.Launcher;
             // (The gun hand's last-rounds tell in this hand too: the thump thins as the magazine runs low, not a launcher's; wave 56.)
             HeldWeapon.LastRounds(Weapon.ammo, Weapon.configuration.ammo, out float tell, out bool _);
@@ -677,11 +677,7 @@ namespace RavenfieldVR.Weapons
             {
                 // (Its kick settled while the hand is not tracked: shots in the gap stored it, and it all came out in one jolt with the
                 // pose; recoil scout, 2026-11-26.)
-                float idle = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
-                _kickPosVel *= Mathf.Exp(-20f * idle);
-                _kickRotVel *= Mathf.Exp(-20f * idle);
-                _kickPos *= Mathf.Exp(-20f * idle);
-                _kickRot *= Mathf.Exp(-20f * idle);
+                _recoil.Ease(Mathf.Min(Time.unscaledDeltaTime, 0.05f));
                 _carried = false; // (back, it is in the hand at once: it swung in from where it last was, a snap turn since not counted)
                 return;
             }
@@ -689,26 +685,9 @@ namespace RavenfieldVR.Weapons
             // frame while out: an animator writes these parts' scale too.
             ShowMagazine(Ammo == null || !Ammo.UsesDetachableMag || Ammo.MagInserted);
             float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
-            const float stiffness = 150f;
-            float damping = 2f * Mathf.Sqrt(stiffness);
-            _kickPosVel += (-stiffness * _kickPos - damping * _kickPosVel) * dt;
-            _kickPos += _kickPosVel * dt;
-            _kickRotVel += (-stiffness * _kickRot - damping * _kickRotVel) * dt;
-            _kickRot += _kickRotVel * dt;
-            // At the limits the way out is spent too, as on the gun hand's (HeldWeapon): clamped alone, a big kick sat pinned at the limit
-            // and came back from a flat top (aiming scout, 2026-11-11).
-            if (_kickPos.sqrMagnitude > 0.12f * 0.12f)
-            {
-                Vector3 way = _kickPos.normalized;
-                _kickPos = way * 0.12f;
-                _kickPosVel -= way * Mathf.Max(0f, Vector3.Dot(_kickPosVel, way));
-            }
-            if (_kickRot.sqrMagnitude > 25f * 25f)
-            {
-                Vector2 way = _kickRot.normalized;
-                _kickRot = way * 25f;
-                _kickRotVel -= way * Mathf.Max(0f, Vector2.Dot(_kickRotVel, way));
-            }
+            // (Held in one hand, a long gun comes back slowest, as in the gun hand; at the world's pace with slowed hands.)
+            float stiffness = RecoilSpring.Stiffness(VRConfig.WeaponWeight.Value && !Rig.Data.Handgun, false, false, false) * HeldWeapon.ReturnOf(Rig.Data, _class);
+            _recoil.Step(stiffness, VRConfig.SlowedHands ? dt * Time.timeScale : dt);
 
             if (Armed && _modPin != null)
             {
@@ -718,9 +697,9 @@ namespace RavenfieldVR.Weapons
             RigidPose hand = HeldWeapon.HoldFrame(Hand, d);
             Quaternion gripInGun = d.HasGripRotation ? d.GripRotation : Quaternion.LookRotation(d.AimAxis, d.Up);
             Quaternion held = Weighed(hand.rotation * Runtime.RigidPose.Conjugate(gripInGun), d, dt);
-            Quaternion aimFrame = held * gripInGun * Quaternion.Euler(_kickRot.x, _kickRot.y, 0f);
+            Quaternion aimFrame = held * gripInGun * _recoil.Turn(out Vector2 _);
             Quaternion gunRot = aimFrame * Runtime.RigidPose.Conjugate(gripInGun);
-            Vector3 off = aimFrame * _kickPos + _weight.Offset;
+            Vector3 off = aimFrame * _recoil.Push + _weight.Offset;
             Vector3 gripWorld = hand.position + off;
             var gunBody = new RigidPose(gripWorld - gunRot * d.GripPoint, gunRot);
             Transform root = Weapon.transform;

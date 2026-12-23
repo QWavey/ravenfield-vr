@@ -60,8 +60,7 @@ namespace RavenfieldVR.Weapons
         private bool _lastShotB;
         private float _lastTapAt = -1f; // (the second pistol's last-rounds tap: one round left in it)
         private bool _domWas, _offWas;
-        private Vector3 _kickPos, _kickPosVel;
-        private Vector2 _kickRot, _kickRotVel;
+        private readonly RecoilSpring _recoil = new RecoilSpring();
         /// <summary>The free hand's pose of the gun (its gun body, as the gun hand's would be), this frame.</summary>
         private RigidPose _gunOff;
 
@@ -656,10 +655,7 @@ namespace RavenfieldVR.Weapons
             }
             _hand = null;
             // (The kick of the last shot is not carried into the next take: frozen while let go, it snapped the pistol at the grip; wave 56)
-            _kickPos = Vector3.zero;
-            _kickPosVel = Vector3.zero;
-            _kickRot = Vector2.zero;
-            _kickRotVel = Vector2.zero;
+            _recoil.Clear();
             Restore();
         }
 
@@ -740,22 +736,15 @@ namespace RavenfieldVR.Weapons
                 return;
             }
             float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
-            const float stiffness = 150f;
-            float damping = 2f * Mathf.Sqrt(stiffness);
-            _kickPosVel += (-stiffness * _kickPos - damping * _kickPosVel) * dt;
-            _kickPos += _kickPosVel * dt;
-            _kickRotVel += (-stiffness * _kickRot - damping * _kickRotVel) * dt;
-            _kickRot += _kickRotVel * dt;
-            _kickPos = Vector3.ClampMagnitude(_kickPos, 0.08f);
-            _kickRot = Vector2.ClampMagnitude(_kickRot, 20f);
+            _recoil.Step(RecoilSpring.Stiffness(false, false, false, false) * HeldWeapon.ReturnOf(Rig.Data, WeaponClass.Pistol), VRConfig.SlowedHands ? dt * Time.timeScale : dt);
 
             // As the free hand's second weapon is held (SecondWeapon.BeforeRender): the grip in the hand's hold frame, the gun body from it.
             WeaponRigData d = Rig.Data;
             RigidPose hand = HeldWeapon.HoldFrame(_hand, d);
             Quaternion gripInGun = d.HasGripRotation ? d.GripRotation : Quaternion.LookRotation(d.AimAxis, d.Up);
-            Quaternion aimFrame = hand.rotation * Quaternion.Euler(_kickRot.x, _kickRot.y, 0f);
+            Quaternion aimFrame = hand.rotation * _recoil.Turn(out Vector2 _);
             Quaternion gunRot = aimFrame * RigidPose.Conjugate(gripInGun);
-            Vector3 gripWorld = hand.position + aimFrame * _kickPos;
+            Vector3 gripWorld = hand.position + aimFrame * _recoil.Push;
             _gunOff = new RigidPose(gripWorld - gunRot * d.GripPoint, gunRot);
             // Each part where the first pistol's would be in this hand: its place moved onto the first's (the two lie side by side).
             var onFirst = new RigidPose(_shift, Quaternion.identity);
@@ -770,7 +759,7 @@ namespace RavenfieldVR.Weapons
             }
             if (_hand.Model != null)
             {
-                _hand.Model.FollowOffset = aimFrame * _kickPos;
+                _hand.Model.FollowOffset = aimFrame * _recoil.Push;
                 _hand.Model.FollowFrame = Time.frameCount;
                 // On the weapon's own grip pose, moved from the first pistol in the gun hand to this one, mirrored for a left hand.
                 RigidPose gunDom = RigidPose.Of(Rig.GunBody);
@@ -809,8 +798,15 @@ namespace RavenfieldVR.Weapons
         {
             _lastShotB = true;
             Ammo.OnShot(Rig.Data.LockOnEmpty);
-            _kickRotVel += new Vector2(-Random.Range(70f, 110f), Random.Range(-25f, 25f));
-            _kickPosVel += Vector3.back * 0.6f;
+            // (The gun's own kick at the player's strength, as the first pistol's: it was the same for a .32 and a Desert Eagle, and stayed with recoil off.)
+            Weapon.Configuration c = Weapon.configuration;
+            float kick = HeldWeapon.ShotKick(c, Rig.Data, WeaponClass.Pistol, out float climbShare);
+            HeldWeapon.Handling(Rig.Data, Weapon, out float oneHand, out _, out _);
+            float strength = VRConfig.RecoilStrength.Value * oneHand * Mathf.Sqrt(HeldWeapon.ReturnOf(Rig.Data, WeaponClass.Pistol));
+            if (InOffHand) // (lying with the first pistol its springs stand still: the shots would come out at the next grip)
+            {
+                _recoil.Shot(kick, climbShare, HeldWeapon.MuzzleWeight(c, Rig.Data), strength, Mathf.Clamp(c.randomKick, 0f, 5f), 1f);
+            }
             // (Its own last-rounds tell, and the one barrel warmed: the free hand's shots had neither; wave 53.)
             HeldWeapon.LastRounds(Ammo.Loaded, Ammo.Capacity + 1, out float tell, out bool lastTap);
             _sys.Held?.WarmBarrel();
