@@ -154,7 +154,10 @@ namespace RavenfieldVR.Net
             NetPlayer from = NetGame.SessionNow?.Player(sender);
             string name = from != null && from.Info != null && !string.IsNullOrEmpty(from.Info.Name) ? from.Info.Name : "Your friend";
             UI.UISystem.Instance?.Notice?.Show(back ? $"{name} had no room for it: {took} rounds back in your reserve." : $"{name} handed you a magazine (+{took} rounds).", 3f);
-            Weapons.WeaponSystem.Instance?.Sounds?.Play(Weapons.MechSound.MagIn, me.Position(), 0.6f); // (the catch heard: the game's own magazine sound, at him)
+            if (!back) // (nothing is caught when the rounds come back)
+            {
+                Weapons.WeaponSystem.Instance?.Sounds?.Play(Weapons.MechSound.MagIn, me.Position(), 0.6f); // (the catch heard: the game's own magazine sound, at him)
+            }
             if (VRManager.Active && Rig.VRRig.Instance != null)
             {
                 foreach (Rig.VRHand hand in Rig.VRRig.Instance.Hands)

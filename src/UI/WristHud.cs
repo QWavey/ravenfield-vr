@@ -156,8 +156,9 @@ namespace RavenfieldVR.UI
 
             WeaponSystem ws = WeaponSystem.Instance;
             HeldWeapon held = ws?.Held;
-            AmmoState a = ws != null && ws.Second != null && ws.Second.Hand == off
-                ? (ws.Second.Ammo != null && ws.Second.Ammo.Participates ? ws.Second.Ammo : null) // (the wrist of the free hand's own gun: its count, not the gun hand's)
+            // (The wrist of the free hand's own gun: its count, not the gun hand's. With a grenade or a knife in it, which count nothing, the gun hand's.)
+            AmmoState a = ws != null && ws.Second != null && ws.Second.Hand == off && ws.Second.Ammo != null && ws.Second.Ammo.Participates
+                ? ws.Second.Ammo
                 : held != null && held.ActiveAmmo != null && held.ActiveAmmo.Participates ? held.ActiveAmmo : null;
             float hp = Mathf.Max(0f, actor.health);
             string counter = a != null ? a.CounterText() : null;

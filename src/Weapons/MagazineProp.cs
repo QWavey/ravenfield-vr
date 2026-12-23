@@ -1062,7 +1062,9 @@ namespace RavenfieldVR.Weapons
             if (Kind == PropKind.Magazine)
             {
                 // By what is in it now: a full box of belt is a brick, the empty one it leaves a tin (GunPhysics).
-                _body.mass = GunPhysics.MagazineMass(WeaponKey, Rounds / (float)Mathf.Max(1, Capacity), _usualMass);
+                // (Its own gun's room: the pair's count is both pistols', and a full one weighed half.)
+                float full = Fill;
+                _body.mass = GunPhysics.MagazineMass(WeaponKey, full >= 0f ? full : Rounds / (float)Mathf.Max(1, Capacity), _usualMass);
             }
             _body.velocity = velocity;
             _body.angularVelocity = angularVelocity;

@@ -68,7 +68,7 @@ namespace RavenfieldVR.Rig
             {
                 if (hand != null && hand.Tracked)
                 {
-                    hand.Haptic(pulse.x, pulse.y, pulse.z);
+                    hand.HapticTell(pulse.x, pulse.y, pulse.z); // (its strength says how hard: on Touch every one from 3 to 5.6 m/s was the same)
                 }
             }
         }

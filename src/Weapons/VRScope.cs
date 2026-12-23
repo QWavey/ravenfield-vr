@@ -638,7 +638,7 @@ namespace RavenfieldVR.Weapons
             {
                 _camera.enabled = false;
                 _lensMaterial.color = new Color(0.05f, 0.06f, 0.07f, 1f);
-                _reticleMaterial.color = _lensMaterial.color; // (dark with its glass: left at its last brightness, it glowed at the hip)
+                LightReticle(_lensMaterial.color); // (dark with its glass: left at its last brightness, it glowed at the hip)
                 return;
             }
             Camera vr = _vrRig.Camera;
@@ -728,7 +728,22 @@ namespace RavenfieldVR.Weapons
                 _noShadows.enabled = noShadows;
             }
             _lensMaterial.color = new Color(brightness, brightness, brightness, 1f);
-            _reticleMaterial.color = _lensMaterial.color; // (the reticle is part of the picture: it dims with it, not an overlay on the glass)
+            LightReticle(_lensMaterial.color); // (the reticle is part of the picture: it dims with it, not an overlay on the glass)
+        }
+
+        private static readonly int TintColor = Shader.PropertyToID("_TintColor");
+
+        /// <summary>The reticle as bright as its glass; a glowing picture's shader (Particles/Additive) has a tint, doubled, and no colour.</summary>
+        private void LightReticle(Color glass)
+        {
+            if (_reticleMaterial.HasProperty(TintColor))
+            {
+                _reticleMaterial.SetColor(TintColor, new Color(glass.r * 0.5f, glass.g * 0.5f, glass.b * 0.5f, 0.5f));
+            }
+            else
+            {
+                _reticleMaterial.color = glass;
+            }
         }
 
         /// <summary>The eye nearer the sight line through <paramref name="eyePoint"/> (the headset's own eye distance, 64 mm if unknown).</summary>
