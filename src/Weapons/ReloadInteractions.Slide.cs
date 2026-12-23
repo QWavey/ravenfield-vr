@@ -208,7 +208,10 @@ namespace RavenfieldVR.Weapons
                 {
                     // Unlocked: one click as the handle clears the lock point, edge-triggered once per crossing (Tasks 431), felt and heard.
                     off.Haptic(0.01f, 180f, 0.3f);
-                    GameSounds.PlayPart(Data, MechSound.SlideBack, RackPointWorld, 0f, 0.2f, 0.25f);
+                    if (turn < 0.9f) // (all the way up in this very frame: that has its own, below)
+                    {
+                        GameSounds.PlayPart(Data, MechSound.SlideBack, RackPointWorld, 0f, 0.2f, 0.25f);
+                    }
                 }
                 _held.SlideOffset = 0f;
                 if (turn >= 0.9f)

@@ -312,9 +312,15 @@ namespace RavenfieldVR.Weapons
                 }
                 else if (!HasShape(e))
                 {
-                    if (Prepare(e) && (HasShape(e) || IdleTried.Add(e)))
+                    if (!IdleTried.TryGetValue(e, out float first))
                     {
-                        IdleBuilds.Enqueue(e); // and its analysis, if the model took its parked parts from the cache (a model no shape comes of: once more, not every turn for good)
+                        IdleTried[e] = first = now;
+                    }
+                    if (Prepare(e) && (HasShape(e) || now - first < 5f))
+                    {
+                        // And its analysis, if the model took its parked parts from the cache. (A shape read back from the graphics card comes some
+                        // frames later; a model none comes of is left after five seconds, not prepared every turn for good.)
+                        IdleBuilds.Enqueue(e);
                     }
                     else
                     {
@@ -363,7 +369,7 @@ namespace RavenfieldVR.Weapons
         /// <summary>Types whose shape could not be prepared while idle: their drops fit the shape late, on their own.</summary>
         private static readonly HashSet<WeaponManager.WeaponEntry> IdleFailed = new HashSet<WeaponManager.WeaponEntry>();
         /// <summary>Types prepared once with no shape to show for it: prepared once more, then left (<see cref="IdleFailed"/>).</summary>
-        private static readonly HashSet<WeaponManager.WeaponEntry> IdleTried = new HashSet<WeaponManager.WeaponEntry>();
+        private static readonly Dictionary<WeaponManager.WeaponEntry, float> IdleTried = new Dictionary<WeaponManager.WeaponEntry, float>();
         private static float _nextIdleBuild, _nextCarriedLook;
 
         /// <summary>The types the living soldiers carry whose dropped model, shape or analysis is not ready, queued for <see cref="BuildWhileIdle"/>.</summary>

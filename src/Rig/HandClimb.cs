@@ -253,7 +253,7 @@ namespace RavenfieldVR.Rig
             }
             Vector3 ahead = rig.Head != null ? Vector3.ProjectOnPlane(rig.Head.forward, Vector3.up).normalized : Vector3.zero;
             MoveVelocity(player.controller) = new Vector3(0f, player.controller.m_JumpSpeed, 0f);
-            Carry = ahead * 1.5f;
+            Carry = ahead * (1.5f / Mathf.Max(Time.timeScale, 0.05f)); // (as far in slow motion, as a let-go's swing)
         }
 
         /// <summary>The sideways part of a let-go swing (game m/s), moved each physics step and fading (<see cref="ClimbHoldsMovementPatch"/>).</summary>

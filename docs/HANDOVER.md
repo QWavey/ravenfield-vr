@@ -1,5 +1,11 @@
 # Handover
 
+## 2026-12-23 night: 1.20.18 (Tasks 488), stopped at the user's word at weekly 47
+
+1.20.17 is on GitHub (main 743a2393). **The way back**: tags v1.20.16 (the state before the big run) and v1.20.14 (the last version the user played); their setups are still in dist/. 1.20.18 = 1.20.17 with the regressions a review of the whole day found, packaged, its commits local (push only when the user says so). Neither has been tried in the headset, and the game has no mod installed since the PC reset. Both PCs need the same version for the gun-in-a-seat to be seen.
+
+Next: the user plays; read his log; the Berettas' "not split into two pistols" line; the open points at the end of Tasks 488.
+
 ## RUN 2026-12-22 (work-until-limit 85 by the clock, 20:46 to 01:01; state in .claude/wul-ravenfield-*)
 
 The PC was reset; the project lives in Documents/Laptop_Backup_2026-12/projects/3_Games/ravenfield-vr and is linked from Downloads/NewApps. The game is a fresh install (build 27380233) without BepInEx or the mod. Tasks 487 holds the run: per-gun physics table, cartridges, native-feel round 1. Swarm scripts and their results: .claude/swarm (read.py, adopt.py, seen.py list findings; apply.py and sub.py apply exact edits). Nothing of it has been tried in the headset.

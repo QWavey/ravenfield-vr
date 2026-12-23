@@ -960,7 +960,7 @@ namespace RavenfieldVR.Rig
                 // The seat's neutral pose taken again (the player settled, VRRig.SettleInSeat): the cabin moved to it. A small settling, the
                 // usual one, only moves it (the hull's cut has that much room); a larger one builds it again round him, a hitch mid-ride.
                 Quaternion heading = Quaternion.Euler(0f, _rig.NeutralHead.rotation.eulerAngles.y, 0f);
-                if (Vector3.Distance(_rig.NeutralHead.position, _root.transform.localPosition) < 0.06f && Quaternion.Angle(heading, _root.transform.localRotation) < 8f)
+                if (Vector3.Distance(_rig.NeutralHead.position, _builtAt.position) < 0.06f && Quaternion.Angle(heading, Quaternion.Euler(0f, _builtAt.rotation.eulerAngles.y, 0f)) < 8f)
                 {
                     _builtNeutral = VRRig.NeutralVersion;
                     _root.transform.localPosition = _rig.NeutralHead.position;
@@ -1166,6 +1166,7 @@ namespace RavenfieldVR.Rig
             _root.transform.SetParent(_rig.Root, false);
             // At the head's neutral place and heading in the rig (the seat's or the sight's way), whatever way he looked as he sat.
             RigidPose neutral = _rig.NeutralHead;
+            _builtAt = neutral; // (the pose the parts and the hull's cut were made round: a small settle moves the cabin at most 6 cm from here)
             _root.transform.localPosition = neutral.position;
             _root.transform.localRotation = Quaternion.Euler(0f, neutral.rotation.eulerAngles.y, 0f);
             Materials(_seat.vehicle);
@@ -1417,6 +1418,8 @@ namespace RavenfieldVR.Rig
 
         /// <summary>The rig's neutral pose version the cabin was built round (VRRig.NeutralVersion).</summary>
         private int _builtNeutral = -1;
+        /// <summary>The head pose the cabin was built round (its hull cut is made for it); small settles move the cabin at most 6 cm from it.</summary>
+        private RigidPose _builtAt;
 
         /// <summary>
         /// A see-through part of the hull within 4 m of the eyes and over 20 cm across (glass: drawn after the opaque queue), not a

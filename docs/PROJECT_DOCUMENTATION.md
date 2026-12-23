@@ -1630,4 +1630,8 @@ guesses to tune from the user's feel.
 - **Cartridges** (`Cartridges.cs`): case outline, bullet, masses, steel or brass. `Casings.Kind` values from `Named` on are a cartridge's
   place in the list; `MeshOf` turns each once, when first needed. A gun's own round or shell model still goes before it.
 - Offline: `GunPhysicsTests`. The setting `Weapons/RealGunPhysics` off gives the kinds' numbers back.
-
+- **Second look (Tasks 488)**: `FAMILIES` (one real gun in several models: one bare weight, one loaded magazine) is laid over the scouts'
+  figures before `MANUAL` (a single gun's). `barrels: 2` doubles the push of a gun that fires both at a pull. A suppressed gun's length is its
+  model's (at most 25 cm over the maker's), but for those with the suppressor built in. `rig.json`'s `magazine` is a transform path, never a count.
+- **Also from the figures**: `Return` (the recoil spring's stiffness; the shot's impulse times its root, so the peak stays), `Blow` (melee with a
+  gun, by the weight it has now), `Draw` (the slide's haptics and tug). `tools/export_checks/gun_feel.py [--sort kick] [--grep text]` prints them all.

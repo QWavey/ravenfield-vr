@@ -610,7 +610,7 @@ namespace RavenfieldVR.Weapons
             }
             Vector3 across = Vector3.Cross(d.Up, d.AimAxis).normalized;
             Quaternion target = _sagDegrees > 0f ? Quaternion.AngleAxis(_sagDegrees, gunRot * across) * gunRot : gunRot;
-            _carriedRot = _carried ? Quaternion.Slerp(_carriedRot, target, 1f - Mathf.Exp(-_followRate * dt)) : target;
+            _carriedRot = _carried && _sagDegrees > 0f ? Quaternion.Slerp(_carriedRot, target, 1f - Mathf.Exp(-_followRate * dt)) : target;
             _carried = true;
             return Quaternion.AngleAxis(_weight.Pitch, _carriedRot * across) * _carriedRot;
         }

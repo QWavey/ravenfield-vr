@@ -544,6 +544,7 @@ namespace RavenfieldVR.Weapons
                     swimmer.CancelPath(isMovementOverride: true);
                 }
                 Attach(i, hand, best, palm);
+                WeaponSystem.Instance?.Sounds?.Play(MechSound.Holster, palm, 0.35f, pitch: 0.85f); // (a fist closing on webbing; not at a neck let down to the body)
             }
             catch (System.Exception e)
             {
@@ -678,7 +679,6 @@ namespace RavenfieldVR.Weapons
                 hand.Model.SolidVersion++;
             }
             hand.Haptic(0.08f, 80f, 0.8f);
-            WeaponSystem.Instance?.Sounds?.Play(MechSound.Holster, palm, 0.35f, pitch: 0.85f); // (a fist closing on webbing: the grab made no sound)
             Log.InfoOnce("bodygrab", $"Took hold of {best.name} by {bone.name} ({(best.dead ? "dead" : "alive")}), "
                                      + $"the palm {(palm - grabPoint).magnitude * 100f:0} cm {(Vector3.Dot(palm - grabPoint, outward) >= 0f ? "off" : "inside")} its surface.");
         }

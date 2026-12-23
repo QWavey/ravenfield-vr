@@ -291,7 +291,7 @@ namespace RavenfieldVR.Rig
             }
             if (ReloadsByHand(_gun) && _gun.ammo <= 0 && !_gun.reloading && (_gun.HasSpareAmmo() || _gun.HasInfiniteSpareAmmo()))
             {
-                if (!_toldEmpty && held == 0)
+                if (!_toldEmpty) // (as it runs dry, the hands still on it: that is when he wonders)
                 {
                     _toldEmpty = true;
                     UI.UISystem.Instance?.Notice?.Show("Empty: pull the cocking handle on the gun's right side back to reload.", 3f);
@@ -595,10 +595,10 @@ namespace RavenfieldVR.Rig
                 }
                 else if (_cockHand == i && _frame != null && _pivotT != null && _gun != null)
                 {
-                    Vector3 cock = CockPoint();
-                    Vector3 fwd = Muzzle().forward;
-                    float back = Mathf.Clamp(-Vector3.Dot(hand.PalmCentre - cock, fwd), 0f, 0.1f); // (the bolt slides back only: never past its home)
-                    at = cock - fwd * back;
+                    // (As far back as it has been pulled, which is what reloads the gun; never past its home. From the knob itself, a hand
+                    // that took it a few centimetres before it stood still for the first part of its pull.)
+                    float back = Mathf.Clamp(Vector3.Dot(PalmInFrame(hand) - _cockStart, -AimNow()), 0f, 0.1f);
+                    at = CockPoint() - Muzzle().forward * back;
                 }
                 CockpitPin.Set(this, hand, at);
             }

@@ -508,7 +508,11 @@ namespace RavenfieldVR.Input
                 // The trigger that got out may be the gun hand's: still pulled on foot it fired the gun as it came up (vehicles scout, 2026-11-05).
                 _fireHeldThroughSwap = true;
                 _useHeldThroughSwap = true; // (and as Use on foot: let go first; scout)
-                hand?.Haptic(0.05f, 120f, 0.6f); // (the leave confirmed in the hand, as the entry is)
+                if (_leaveTicks < 6) // (once: the game may keep him in a few frames more)
+                {
+                    _leaveTicks = 6;
+                    hand?.Haptic(0.05f, 120f, 0.6f); // (the leave confirmed in the hand, as the entry is)
+                }
                 return true; // stays held: the game sees one press, and nothing more on foot until the trigger is let go
             }
             int tick = Mathf.FloorToInt(t * 5f);

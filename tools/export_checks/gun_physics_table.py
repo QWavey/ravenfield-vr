@@ -108,7 +108,7 @@ MANUAL = {
     'AF2011A1_AF2011A1': {'weightEmptyKg': 1.85, 'magEmptyKg': 0.18, 'magLoadedKg': 0.52, 'barrels': 2},  # (two 1911s in one: both barrels at one pull)
     'INGRESS_700_Walther_ppk': {'modelLengthM': 0.155},  # (its model is drawn two thirds too big; the pistol is not)
     'FA1911_20R_FA1911_20R': {'magLoadedKg': 0.4},
-    'FNX-45__FLASH__SUP__FNX-45_Silenced_Flashlight': {'balanceForwardM': 0.075},
+    'mw-vector_rds_No_script__vector_rds_originalshaking': {'overallLengthM': 0.78, 'modelLengthM': 0.78},
     'Panzerfaust_3_Panzerfaust_3_ANI': {'weightEmptyKg': 12.9},  # (2.3 kg is the grip and sight without the round)
     'HK416-D_HK416-D': {'balanceForwardM': 0.19},  # (the grenade launcher hangs 36 cm before the hand)
     'HK416-D_S_HK416-D_S': {'balanceForwardM': 0.2},
@@ -120,6 +120,18 @@ FAMILIES = [
     (r'^BRN180_L_S_', {'weightEmptyKg': 3.1}),
     (r'MP9_', {'weightEmptyKg': 1.4, 'magEmptyKg': 0.1, 'magLoadedKg': 0.46}),
     (r'^ARS_Glock_19', {'weightEmptyKg': 0.61, 'magEmptyKg': 0.07, 'magLoadedKg': 0.25}),
+    # (Loaded magazines by the rounds they hold: rig.json's "magazine": "0/21" is a path in the model, not a count, and several scouts
+    # had weighed 21 rounds, or the bullets without their cases.)
+    (r'^f2000_|^Suzuya_s_Custom_AR-15|^m733_pro', {'magEmptyKg': 0.12, 'magLoadedKg': 0.48}),
+    (r'^mwii-m4holo', {'magEmptyKg': 0.15, 'magLoadedKg': 0.51}),
+    (r'^ak74m_Zenit', {'magEmptyKg': 0.2, 'magLoadedKg': 0.52}),
+    (r'^NVO-228E', {'magEmptyKg': 0.2, 'magLoadedKg': 0.68}),
+    (r'^asval(okp7|pkas|pso)', {'magEmptyKg': 0.12, 'magLoadedKg': 0.58}),
+    (r'1911|PX9105', {'magEmptyKg': 0.07, 'magLoadedKg': 0.24}),
+    (r'^(comm_)?92g|^AUTOMATICO_', {'magEmptyKg': 0.1, 'magLoadedKg': 0.28}),
+    (r'^mwii-g17', {'magEmptyKg': 0.078, 'magLoadedKg': 0.28}),
+    (r'^GLOCK_43X', {'magEmptyKg': 0.065, 'magLoadedKg': 0.185}),
+    (r'^GLOCK_43X-S__FA_', {'magEmptyKg': 0.085, 'magLoadedKg': 0.265}),
 ]
 
 
@@ -237,6 +249,8 @@ def main():
         forward = s['balanceForwardM']
         if -0.15 <= forward < 0.015:
             forward = 0.015  # (a bullpup balances at or behind the hand: it hangs level, never muzzle up)
+        if kind == 'pistol' and re.sub(r'[^a-z]', '', (s['muzzleDevice'] or '').lower()) == 'suppressor':
+            forward = max(forward, 0.075)  # (0.2 kg about 30 cm before the hand: some scouts gave the bare pistol's)
         balance = right('balance', forward, 0.005 <= forward <= balance_most, balance_usual)
         bore = right('bore', s['boreAboveHandM'], 0.015 <= s['boreAboveHandM'] <= 0.14, 0.035 if kind == 'pistol' else 0.06)
         device = {'brake': 'Brake', 'muzzlebrake': 'Brake', 'compensator': 'Compensator', 'suppressor': 'Suppressor'}.get(
