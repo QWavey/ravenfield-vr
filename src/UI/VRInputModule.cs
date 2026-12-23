@@ -32,6 +32,8 @@ namespace RavenfieldVR.UI
 
         public bool HasHit { get; private set; }
         public Vector3 HitPoint { get; private set; }
+        /// <summary>The panel the laser is on (with <see cref="HasHit"/>).</summary>
+        internal Canvas HitCanvas { get; private set; }
         public GameObject HoveredObject => _data?.pointerCurrentRaycast.gameObject;
 
         private PointerEventData _data;
@@ -288,11 +290,13 @@ namespace RavenfieldVR.UI
             {
                 if (ShowsAt(c, p))
                 {
+                    HitCanvas = c;
                     hit = p;
                     return true;
                 }
             }
             hit = _rectHits[0].Point; // a gap between a menu's parts: on the nearest rectangle, as before
+            HitCanvas = _rectHits[0].Canvas;
             return true;
         }
 

@@ -1,5 +1,9 @@
 # Handover
 
+## 2026-12-23 day: 1.20.19 (Tasks 489), run to weekly 85
+
+State in .claude/wul-ravenfield-*. Everything is in Tasks 489; commits local, not pushed. The swarm scripts are in .claude/swarm (untracked). To feel first: a one-handed burst (RecoilSpring), a ladder by hand, a button prompt ("Respawn" on the death screen), the hit cross, the squad button tapped at a soldier.
+
 ## 2026-12-23 night: 1.20.18 (Tasks 488), stopped at the user's word at weekly 47
 
 1.20.17 is on GitHub (main 743a2393). **The way back**: tags v1.20.16 (the state before the big run) and v1.20.14 (the last version the user played); their setups are still in dist/. 1.20.18 = 1.20.17 with the regressions a review of the whole day found, packaged, its commits local (push only when the user says so). Neither has been tried in the headset, and the game has no mod installed since the PC reset. Both PCs need the same version for the gun-in-a-seat to be seen.
