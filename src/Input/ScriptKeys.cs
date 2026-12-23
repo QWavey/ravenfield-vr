@@ -352,7 +352,7 @@ namespace RavenfieldVR.Input
             new Rule(ScriptKeyPurpose.Inspect, "Inspect", @"inspect"),
             new Rule(ScriptKeyPurpose.Skin, "Skin", @"skin|camo"),
             new Rule(ScriptKeyPurpose.Sprint, "Sprint", @"sprint|dash(?!board)"),
-            new Rule(ScriptKeyPurpose.Hud, "HUD", @"hud|feed|killcam|minimap|overlay|scoreboard|crosshair|damageindicator"),
+            new Rule(ScriptKeyPurpose.Hud, "HUD", @"hud|kill ?feed|\bfeed\b|killcam|minimap|overlay|scoreboard|crosshair|damageindicator"),
         };
 
         /// <summary>From the behaviour name, then the source right after the check for this key.</summary>

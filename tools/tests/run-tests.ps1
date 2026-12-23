@@ -126,8 +126,9 @@ foreach ($job in $jobs) {
     if ($job.Zero) { $ok = $ok -and $lines.Count -gt 0 -and $lines[-1] -match '^0 ' }
     if ($ok -and ($job.Last -or $job.Zero)) { $lines | Select-Object -Last 1 }
     else { $lines | Where-Object { $_ -notmatch $job.Known } }
+    # (What it said on the error stream, passed or not: a warning of a passing check was only in its log.)
+    if ((Get-Item -LiteralPath "$($job.Log).err").Length -gt 0) { Get-Content -LiteralPath "$($job.Log).err" -Encoding UTF8 }
     if (-not $ok) {
-        Get-Content -LiteralPath "$($job.Log).err" -Encoding UTF8
         [void]$failed.Add("$($job.Name) (exit $($job.Process.ExitCode))")
     }
 }

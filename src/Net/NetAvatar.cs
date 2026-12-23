@@ -953,9 +953,9 @@ namespace RavenfieldVR.Net
         internal static bool HandsFree(Actor a)
         {
             Seat seat = a != null ? a.seat : null;
-            if (seat == null)
+            if (seat == null || NetGame.IsArmedInSeat(a) || Weapons.DrivingWeapons.Armed && a == Util.GameContext.PlayerActor)
             {
-                return true;
+                return true; // (with his own gun drawn, at the wheel too: his hands are where he told them)
             }
             try
             {

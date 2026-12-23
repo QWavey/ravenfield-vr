@@ -249,7 +249,7 @@ namespace RavenfieldVR.Weapons
                 FireSelector.ShowLever(weapon);
                 Inertia(rig.Data, weapon, out _inertiaOmega, out _inertiaLever);
                 // (Not when it is passed from hand to hand: it was never put down, and dipped 5 cm and 6 degrees; aiming scout.)
-                if (_inertiaOmega > 0f && _inertiaOmega < 14f && !system.PassHoldNow(weapon).HasValue)
+                if (_inertiaOmega > 0f && (_inertiaOmega < 14f || IsLauncher(rig.Data, weapon)) && !system.PassHoldNow(weapon).HasValue)
                 {
                     // Picked up, a heavy weapon (a machine gun, a launcher) comes up into the hand over about half a second.
                     _weight.From(Vector3.down * 0.05f, 6f);
@@ -1066,9 +1066,13 @@ namespace RavenfieldVR.Weapons
         private Vector3 _recoilWorld;
         internal float InertiaPitch => _weight.Pitch;
 
+        /// <summary>A grenade or a short blade: nothing to lag or droop. A long one (a sabre, a wrench) keeps a long gun's weight.</summary>
+        private static bool Light(WeaponRigData d) =>
+            d.Action == ActionType.Throwable || d.Action == ActionType.Melee && Mathf.Abs(Vector3.Dot(d.MuzzlePoint - d.GripPoint, d.AimAxis)) < 0.32f;
+
         internal static void Inertia(WeaponRigData d, Weapon w, out float omega, out float lever)
         {
-            if (d.Action == ActionType.Melee || d.Action == ActionType.Throwable)
+            if (Light(d))
             {
                 omega = 0f; lever = 0f;
                 return;
@@ -1148,7 +1152,7 @@ namespace RavenfieldVR.Weapons
         /// </summary>
         internal static void Handling(WeaponRigData d, Weapon w, out float oneHandRecoil, out float sag, out float follow)
         {
-            if (d.Action == ActionType.Melee || d.Action == ActionType.Throwable)
+            if (Light(d))
             {
                 oneHandRecoil = 1f; sag = 0f; follow = 60f; // (a knife or a grenade is in the hand: by its length it drooped and trailed as a submachine gun)
                 return;

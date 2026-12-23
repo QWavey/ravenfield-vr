@@ -36,6 +36,18 @@ namespace RavenfieldVR.Net
         internal const int Fallen = 2048;
         /// <summary>Reloading on his owner's PC: the stand-in reloads then, and only then (it kept its own count and ran dry apart).</summary>
         internal const int Reloading = 4096;
+        /// <summary>
+        /// His own gun drawn in a seat the flat game allows none in (DrivingWeapons): the others' game put it away for the seat, and a friend
+        /// firing out of a helicopter sat there with empty hands (journeys, 2026-12-23). An older version does not read it.
+        /// </summary>
+        internal const int ArmedInSeat = 8192;
+
+        /// <summary>Whether <paramref name="a"/> is another PC's player with his own gun drawn in his seat.</summary>
+        internal static bool IsArmedInSeat(Actor a)
+        {
+            Remote r = RemoteOfActor(a);
+            return r != null && r.Is(ArmedInSeat) && r.Is(Seated);
+        }
 
         /// <summary>A soldier owned by another PC, and its stand-in here.</summary>
         internal sealed class Remote
@@ -90,6 +102,8 @@ namespace RavenfieldVR.Net
             /// <summary>Since when his stand-in here lies knocked over while he is told on his feet (-1: it stands).</summary>
             public float FallenSince = -1f;
             public bool ToldReloading;
+            /// <summary>His own gun was drawn in his seat when last looked at (<see cref="ArmedInSeat"/>).</summary>
+            public bool SeatArmed;
             /// <summary>His reload told, not yet started here (the stand-in still drawing its gun): tried each frame until it starts.</summary>
             public bool ReloadPending;
             /// <summary>His owner has put his gun away (on foot): the stand-in holds none and draws none of its own.</summary>
@@ -2946,7 +2960,8 @@ namespace RavenfieldVR.Net
                                  | (wantsFire || FiredJustNow(a) ? Firing : 0) | (c.Aiming() ? Aimed : 0) | (a.IsSeated() ? Seated : 0)
                                  | (a.IsOnLadder() ? OnLadder : 0) | (!a.IsSeated() && !a.IsOnLadder() && !c.OnGround() ? Airborne : 0) | (a.IsSwimming() ? Swimming : 0)
                                  | (a.fallenOver ? Fallen : 0)
-                                 | (a.activeWeapon != null && a.activeWeapon.reloading ? Reloading : 0);
+                                 | (a.activeWeapon != null && a.activeWeapon.reloading ? Reloading : 0)
+                                 | (a == player && Weapons.DrivingWeapons.Armed && a.IsSeated() ? ArmedInSeat : 0);
                         velocity = a.Velocity();
                         facing = c.FacingDirection();
                         // A VR player aims with his hand, not with his head: his soldier on the other PCs points the gun where
@@ -3347,6 +3362,20 @@ namespace RavenfieldVR.Net
                             _switching = false;
                         }
                     }
+                    bool seatArmed = r.Is(ArmedInSeat) && a.IsSeated();
+                    if (r.SeatArmed && !seatArmed && a.IsSeated() && a.activeWeapon != null && !a.activeWeapon.IsMountedWeapon())
+                    {
+                        _switching = true;
+                        try
+                        {
+                            a.HolsterActiveWeapon(); // (put away there: the seat allows it no more, and it stayed in his hands)
+                        }
+                        finally
+                        {
+                            _switching = false;
+                        }
+                    }
+                    r.SeatArmed = seatArmed;
                     if (r.Slot >= 0 && now >= r.NextSlotCheck && !a.fallenOver)
                     {
                         r.NextSlotCheck = now + 0.5f;

@@ -466,13 +466,14 @@ namespace RavenfieldVR.Net
                 {
                     Transform head = a.animator != null ? a.animator.GetBoneTransform(HumanBodyBones.Head) : null;
                     _go.transform.position = head != null ? head.position : a.Position() + Vector3.up * 1.6f;
-                    _source.spatialBlend = 1f;
                 }
-                else
-                {
-                    _source.spatialBlend = 0f;
-                }
+                // (Over a third of a second, the first time at once: a friend shot in mid-sentence jumped from far off to right in the ears.)
+                float placed = a != null && !a.dead ? 1f : 0f;
+                _source.spatialBlend = _followed ? Mathf.MoveTowards(_source.spatialBlend, placed, Time.unscaledDeltaTime * 3f) : placed;
+                _followed = true;
             }
+
+            private bool _followed;
 
             public void Destroy()
             {

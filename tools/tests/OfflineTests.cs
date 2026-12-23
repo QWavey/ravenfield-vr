@@ -267,6 +267,7 @@ namespace RavenfieldVR.Tests
             Check(near(climb(0.06f, 0.85f, 0.11f, false, none), 1f, 0.01f) && near(climb(0.035f, 0.217f, 0.03f, true, none), 1f, 0.01f), "Gun physics: the usual rifle and pistol climb as their kinds do");
             Check(climb(0.06f, 1.05f, 0.15f, false, can) < 0.95f && climb(0.06f, 0.85f, 0.11f, false, comp) < 0.85f && climb(0.06f, 0.6f, 0.03f, false, none) > 1.05f,
                   "Gun physics: weight at the muzzle and a compensator hold it down, a short gun flips more");
+            Check(climb(0.06f, 0.85f, 0.11f, false, can) < 0.92f * climb(0.06f, 0.85f, 0.11f, false, none) && climb(0.035f, 0.217f, 0.03f, true, can) < 0.92f, "Gun physics: a suppressed gun flips less than the same one without");
             Func<float, float, float, float> blend = (real, game, sure) => (float)blendM.Invoke(null, new object[] { real, game, sure });
             Check(blend(1f, 0f, 0.8f) > 0.9f && blend(1f, 9f, 0.8f) < 1.2f && blend(1f, 9f, 0.3f) > blend(1f, 9f, 0.8f), "Gun physics: the real kick leads, less where the gun is unsure");
             // A gun the table lacks: no step between the kinds, heavier as it is longer.

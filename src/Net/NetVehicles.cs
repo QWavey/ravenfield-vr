@@ -89,8 +89,7 @@ namespace RavenfieldVR.Net
             }
             _patched = true;
             harmony.Patch(AccessTools.Method(typeof(Vehicle), nameof(Vehicle.Damage)), prefix: new HarmonyMethod(typeof(NetVehicles), nameof(OnVehicleDamage)));
-            harmony.Patch(AccessTools.Method(typeof(Actor), nameof(Actor.EnterSeat)), prefix: new HarmonyMethod(typeof(NetVehicles), nameof(OnEnterSeat)),
-                          finalizer: new HarmonyMethod(typeof(NetVehicles), nameof(AfterEnterSeat)));
+            harmony.Patch(AccessTools.Method(typeof(Actor), nameof(Actor.EnterSeat)), prefix: new HarmonyMethod(typeof(NetVehicles), nameof(OnEnterSeat)));
             harmony.Patch(AccessTools.Method(typeof(Actor), nameof(Actor.LeaveSeat)), prefix: new HarmonyMethod(typeof(NetVehicles), nameof(OnLeaveSeat)));
             harmony.Patch(AccessTools.Method(typeof(Vehicle), "FixedUpdate"), postfix: new HarmonyMethod(typeof(NetVehicles), nameof(AfterFixedUpdate)));
             harmony.Patch(AccessTools.Method(typeof(Actor), nameof(Actor.SwitchSeat)), prefix: new HarmonyMethod(typeof(NetVehicles), nameof(OnSwitchSeat)));
@@ -138,9 +137,8 @@ namespace RavenfieldVR.Net
         }
 
         /// <summary>A stand-in takes a seat only by its owner's word: its own AI walked it into a vehicle nobody else saw it in.</summary>
-        private static bool OnEnterSeat(Actor __instance, Seat seat, bool kickOutOccupant, ref bool __result, out bool __state)
+        private static bool OnEnterSeat(Actor __instance, Seat seat, bool kickOutOccupant, ref bool __result)
         {
-            __state = false;
             if (!Enabled)
             {
                 return true;
@@ -188,14 +186,6 @@ namespace RavenfieldVR.Net
             return false;
         }
 
-        private static System.Exception AfterEnterSeat(System.Exception __exception, bool __state)
-        {
-            if (__state)
-            {
-                Seating = false;
-            }
-            return __exception;
-        }
 
         /// <summary>Nor leaves one on its own (its AI's own wish to get out); a fall, a death or a wreck still put it out.</summary>
         private static bool OnLeaveSeat(Actor __instance, bool forcedByFallingOver)

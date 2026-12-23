@@ -1735,6 +1735,11 @@ namespace RavenfieldVR.Rig
                 return;
             }
             Vector3 local = _root.transform.InverseTransformPoint(palm);
+            if (_hatchHand < 0 && _hatchOpenedAt > 0f && Time.unscaledTime - _hatchOpenedAt > 0.6f)
+            {
+                _hatchOpenedAt = -10f;
+                _hatch.localPosition = _hatchAt; // (still in the seat: not let out yet, the bar is up again)
+            }
             if (_hatchHand < 0)
             {
                 bool onBar = Mathf.Abs(local.x - _hatchAt.x) < 0.13f && Mathf.Abs(local.y - _hatchAt.y) < HatchReach && Mathf.Abs(local.z - _hatchAt.z) < HatchReach;
@@ -1764,12 +1769,14 @@ namespace RavenfieldVR.Rig
             {
                 hand.Haptic(0.08f, 60f, 1f); // (the hatch thrown open)
                 _hatchFrames = 3;
-                ReleaseHatch();
+                ReleaseHatch(thrownOpen: true);
             }
         }
 
-        private void ReleaseHatch()
+        /// <summary>The hand off the hatch's bar, back at its rest; <paramref name="thrownOpen"/>: it stays down as he goes out (it sprang back up in the frame it was pulled).</summary>
+        private void ReleaseHatch(bool thrownOpen = false)
         {
+            _hatchOpenedAt = thrownOpen ? Time.unscaledTime : -10f;
             if (_hatchHand >= 0)
             {
                 VRHand hand = _rig.Hands[_hatchHand];
@@ -1783,11 +1790,14 @@ namespace RavenfieldVR.Rig
                 }
                 _hatchHand = -1;
             }
-            if (_hatch != null)
+            if (_hatch != null && !thrownOpen)
             {
                 _hatch.localPosition = _hatchAt;
             }
         }
+
+        /// <summary>When the hatch was last thrown open (the game may keep him in a moment longer: the bar goes back up then).</summary>
+        private float _hatchOpenedAt = -10f;
 
         private Transform _aimMark;
         private Material _markMat;

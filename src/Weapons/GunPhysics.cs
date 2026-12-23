@@ -152,7 +152,8 @@ namespace RavenfieldVR.Weapons
             float turn = length * length / 12f + balance * balance;
             float usual = pistol ? 0.217f * 0.217f / 12f + 0.03f * 0.03f : 0.85f * 0.85f / 12f + RifleBalance * RifleBalance;
             float slow = Mathf.Pow(Mathf.Max(0.0005f, turn) / usual, pistol ? -0.15f : -0.3f);
-            return Mathf.Clamp(high * slow, 0.7f, 1.35f) * (device == MuzzleDevice.Compensator ? 0.8f : 1f);
+            // (A suppressor: its length and weight are in the figures, its slower gas is not; every suppressed gun held 15% of its flip before.)
+            return Mathf.Clamp(high * slow, 0.7f, 1.35f) * (device == MuzzleDevice.Compensator ? 0.8f : device == MuzzleDevice.Suppressor ? 0.88f : 1f);
         }
 
         /// <summary>The game's own kick for the gun and its real one as one: the real one leads, the maker's tuning stays in it.</summary>
